@@ -173,6 +173,9 @@ export default function KeyPerformanceHighlightsTable({
 
   return (
     <div className={className}>
+      <style>{['Spatial Resolution','Dynamic Range','Timbre Matching','Bass Performance'].map(area =>
+        `.kph-table tr[data-row-area="${area}"] + tr[data-row-area="${area}"] .kph-category {display:none !important;}`
+      ).join('\n')}</style>
       <table className="kph-table kph-table--summary w-full border-collapse">
         <thead>
           <tr>
@@ -192,8 +195,11 @@ export default function KeyPerformanceHighlightsTable({
             // The row's own identity travels with it, so the measured compositor
             // can decide which rows a one-sheet summary carries without this
             // component knowing anything about the sheet it is printed on.
-            <tr key={row.key} data-row-key={row.key} data-row-area={row.area}>
-              <td className={`${CELL} text-[#1B1A1A]`} style={proposalRoleStyle('body')}>{row.area}</td>
+            <tr key={row.key} data-row-key={row.key} data-row-area={row.category || row.area} data-success-score={row.category ? row.score : undefined}>
+              <td className={`${CELL} text-[#1B1A1A]`} style={proposalRoleStyle('body')}>
+                {row.category && <strong className="kph-category" style={{display:'block',color:'#213428',fontSize:'0.9em'}}>{row.category}</strong>}
+                {row.area}
+              </td>
               {/* The result states the parameter it came from, beside the level and
                   the figure: one entry per line, so a row that carries three
                   results reads as three stated results rather than one anonymous
