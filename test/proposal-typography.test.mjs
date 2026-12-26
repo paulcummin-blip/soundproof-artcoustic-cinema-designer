@@ -90,8 +90,8 @@ test('header style: uppercase, tracking +100, leading 1.2, light weight', () => 
   }
 });
 
-test('body style: sentence case, tracking +50, leading 1.4, regular weight', () => {
-  assert.equal(PROPOSAL_TRACKING_BODY, '0.05em');
+test('body style: sentence case, normal spacing, leading 1.4, regular weight', () => {
+  assert.equal(PROPOSAL_TRACKING_BODY, 'normal');
   assert.equal(PROPOSAL_LEADING_BODY, 1.4);
   for (const role of ['body', 'caption']) {
     const style = proposalRoleStyle(role);
