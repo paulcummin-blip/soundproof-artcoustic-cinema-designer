@@ -253,6 +253,10 @@ export function planProposalImages({ assets = [], sectionSlots = [], coverAssetI
     && !cropUsed(asset, crop)
     && (pagePosition - lastUsed(asset)) >= MIN_PAGE_GAP;
 
+  const closingRoom = closingIndex < 0 ? null : narrativeSources.find(a =>
+    a.id && a !== coverAsset && !isSupportingPresentation(a) &&
+    (a.artcoustic_category === 'cinema' || a.image_purpose === 'whole_room') &&
+    (!sectionTargetOf(a) || sectionTargetOf(a) === entries[closingIndex].section_type));
   const placements = [];
   const add = (asset, role, sectionId, pagePosition, extra = {}) => {
     if (!asset || !asset.id) return null;
@@ -286,7 +290,7 @@ export function planProposalImages({ assets = [], sectionSlots = [], coverAssetI
     // photographs stay with the section their own purpose names (step 4 below) and
     // are never promoted to a page's hero.
     const candidates = narrativeSources.filter(
-      (asset) => asset.id && eligible(asset, pagePosition, CROP_ORIENTATION.LANDSCAPE_FULL)
+      (asset) => asset.id && asset !== closingRoom && eligible(asset, pagePosition, CROP_ORIENTATION.LANDSCAPE_FULL)
         && !isSupportingPresentation(asset),
     );
     // THE DELIBERATE RETURN. The cover source takes a body landscape only when its
@@ -466,7 +470,7 @@ export function planProposalImages({ assets = [], sectionSlots = [], coverAssetI
   // 6. The closing page: a full-width landscape from the source least recently used.
   const closingEntry = closingIndex >= 0 ? entries[closingIndex] : null;
   const closingFeature = closingEntry
-    ? add(pickLandscape(closingEntry.page), EDITORIAL_ROLE.CLOSING_FEATURE, closingEntry.section_id, closingEntry.page)
+    ? add(closingRoom && eligible(closingRoom,closingEntry.page,CROP_ORIENTATION.LANDSCAPE_FULL) ? closingRoom : pickLandscape(closingEntry.page), EDITORIAL_ROLE.CLOSING_FEATURE, closingEntry.section_id, closingEntry.page)
     : null;
 
   // Every selected source the document has not placed in the body. An image's
