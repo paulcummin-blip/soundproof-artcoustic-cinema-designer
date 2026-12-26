@@ -348,6 +348,10 @@ export default function ProposalPackStyles() {
          and on the closing rule, and nothing is decorative.
          The whole page is ONE A4 sheet (register section 22): the rows move as
          one block, so these gaps must leave clear room at the foot. ── */
+      body.proposal-export-mode .proposal-print-portal .pp-page--method {
+        padding: 14mm 16mm !important;
+        --pp-body-leading: 1.42;
+      }
          .proposal-print-portal .pp-page--method .pp-header {
          margin-bottom: 4mm;
          }
@@ -369,8 +373,8 @@ export default function ProposalPackStyles() {
       }
       .proposal-print-portal .pp-method__row {
         display: grid;
-        grid-template-columns: 50mm 1fr;
-        gap: 6mm;
+        grid-template-columns: 40mm 1fr;
+        gap: 5mm;
         border-top: 1px solid var(--pp-rule);
         padding-top: 2.4mm;
         margin-top: 2.6mm;
@@ -399,8 +403,8 @@ export default function ProposalPackStyles() {
       .proposal-print-portal .pp-method__body {
         min-width: 0;
         font-family: var(--pp-body) !important;
-        font-size: 9pt !important;
-        line-height: 1.42 !important;
+        font-size: var(--pp-body-size) !important;
+        line-height: var(--pp-body-leading) !important;
         color: var(--pp-slate) !important;
       }
       .proposal-print-portal .pp-method__body p {
@@ -409,17 +413,15 @@ export default function ProposalPackStyles() {
       .proposal-print-portal .pp-method__body p:last-child {
         margin-bottom: 0 !important;
       }
-      /* The closing statement is the page's own conclusion rather than a fourth
-         quality: a heavier green rule separates it, and it is set a size larger
-         than the explanations, in the page's own ink colour. */
+      /* The rule separates the closing statement. Keep its text on the same scale. */
       .proposal-print-portal .pp-method__row--closing {
         border-top: 2px solid var(--pp-green);
         padding-top: 3.2mm;
         margin-top: 2.6mm;
       }
       .proposal-print-portal .pp-method__row--closing .pp-method__body {
-        font-size: 10pt !important;
-        line-height: 1.5 !important;
+        font-size: var(--pp-body-size) !important;
+        line-height: var(--pp-body-leading) !important;
         color: var(--pp-ink) !important;
       }
       .proposal-print-portal .pp-method__row--closing .pp-method__body p {
