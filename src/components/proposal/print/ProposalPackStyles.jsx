@@ -556,7 +556,7 @@ export default function ProposalPackStyles() {
         padding-top: var(--pp-gap-section);
       }
       .proposal-print-portal .pp-header--continued .pp-header__title {
-        font-size: 15pt !important;
+        font-size:var(--pp-section-size) !important;
       }
       .proposal-print-portal .pp-header--continued .pp-header__rule {
         margin-top: 5mm;
@@ -802,7 +802,7 @@ ${proposalPackPageBreakCss()}
       }
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--system_design_summary .pp-header__title,
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-header__title {
-        font-size: 23pt !important;
+        font-size:var(--pp-title-size) !important;
         letter-spacing: .085em !important;
         line-height: 1.14 !important;
       }
@@ -812,11 +812,8 @@ ${proposalPackPageBreakCss()}
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--system_design_summary .pp-header__kicker {
         color:#795f54 !important;
       }
-      body.proposal-export-mode .proposal-print-portal .pp-page [data-editorial-section="system_design_summary"][data-editorial-composition="opening"] .pp-body > p:first-of-type {
-        color: #332c28 !important; font-size: 13pt !important; line-height: 1.38 !important;
-      }
       body.proposal-export-mode .proposal-print-portal .pp-page:is(.pp-page--spatial_resolution,.pp-page--dynamic_range,.pp-page--timbre_matching) .pp-header__title {
-        font-size: 19pt !important; letter-spacing:.105em !important;
+        font-size:var(--pp-title-size) !important; letter-spacing:.105em !important;
         color:#522730 !important;
       }
       body.proposal-export-mode .proposal-print-portal .pp-page:is(.pp-page--spatial_resolution,.pp-page--dynamic_range,.pp-page--timbre_matching) .pp-header__rule,
@@ -836,15 +833,99 @@ ${proposalPackPageBreakCss()}
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-header__title {
         color:#fffdfa !important;
       }
-      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-body p {
-        font-size:13pt !important;line-height:1.45 !important;
-      }
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design figcaption {
         color:#d8caba !important;
       }
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-header__rule {
         width:23mm; background-color:#d8caba !important;
       }
+      /* One physical type scale for the editor, measured sheets and PDF.
+         No introductory, continuation or closing paragraph has its own size. */
+      .proposal-print-portal {
+        --pp-title-size:20pt;
+        --pp-section-size:14pt;
+        --pp-label-size:8.5pt;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page .pp-header__title {
+        font-size:var(--pp-title-size) !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page :is(.pp-header--continued .pp-header__title, .pp-body h2, .pp-body h3) {
+        font-size:var(--pp-section-size) !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page :is(.pp-body p,.pp-body li,.pp-endnote__body p,.pp-header__lead,.pp-method__intro p,.pp-method__body p,.pp-method__lede,.pp-cinema-notes p,.pp-cinema-facts) {
+        font-family:var(--pp-body) !important;
+        font-size:var(--pp-body-size) !important;
+        line-height:var(--pp-body-leading) !important;
+        font-weight:400 !important;
+        letter-spacing:normal !important;
+        -webkit-text-size-adjust:100%;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page :is(figcaption,.pp-media__caption,.pp-header__number,.pp-header__kicker,.pp-pillars__title,.pp-method__heading,.pp-facts-group__title,.pp-cinema-tag,.pp-cinema-key,.pp-cinema-list th) {
+        font-family:var(--pp-heading) !important;
+        font-size:var(--pp-label-size) !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-cinema {
+        background-color:#f3f0eb !important;
+        color:#393834;
+        --glance-height:75mm;
+        --glance-space:7mm;
+        print-color-adjust:exact; -webkit-print-color-adjust:exact;
+      }
+      .proposal-print-portal .pp-cinema-top { margin-bottom:var(--glance-space); }
+      .proposal-print-portal .pp-cinema-tag {
+        letter-spacing:.16em !important; line-height:1.32 !important;
+        text-transform:uppercase; color:#6b4e40 !important;
+        font-weight:400 !important; margin:0 !important;
+      }
+      .proposal-print-portal .pp-cinema-top .pp-cinema-tag {
+        display:flex;align-items:baseline;justify-content:space-between;gap:5mm;
+      }
+      .proposal-print-portal .pp-cinema-tag span:first-child { flex-shrink:0; }
+      .proposal-print-portal .pp-cinema-tag span:last-child { text-align:right;overflow-wrap:anywhere; }
+      body.proposal-export-mode .proposal-print-portal .pp-cinema .pp-header__title {
+        color:#592632 !important;margin:5mm 0 2mm !important;
+      }
+      .proposal-print-portal .pp-cinema-photo { margin:0; break-inside:avoid; }
+      .proposal-print-portal .pp-cinema-photo > div {
+        height:var(--glance-height);overflow:hidden;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-cinema-photo img {
+        display:block;width:100% !important;height:100% !important;max-height:none !important;
+        object-fit:cover !important;object-position:center;
+      }
+      .proposal-print-portal .pp-cinema-photo figcaption {
+        text-align:right;font-weight:400;margin:1.5mm 0 0;line-height:1.3;color:#705746;
+      }
+      .proposal-print-portal .pp-cinema-details {
+        margin:var(--glance-space) 0;
+        display:flex;align-items:center;gap:8mm;break-inside:avoid;
+      }
+      .proposal-print-portal .pp-cinema-room[hidden] { display:none !important; }
+      .proposal-print-portal .pp-cinema-room {flex:0 0 84mm;min-width:0;text-align:center;}
+      .proposal-print-portal .pp-cinema-view { margin:3mm auto 2mm; }
+      body.proposal-export-mode .proposal-print-portal .pp-cinema-view img {
+        display:block;width:100% !important;height:auto !important;max-height:58mm !important;object-fit:contain !important;
+      }
+      .proposal-print-portal .pp-cinema-key {color:#6b5b51;line-height:1.3;}
+      .proposal-print-portal .pp-cinema-notes {min-width:0;flex:1;}
+      .proposal-print-portal .pp-cinema-notes div+div { margin-top:3.5mm; }
+      .proposal-print-portal .pp-cinema-notes p { margin:1mm 0 0 !important; color:#353435; }
+      .proposal-print-portal .pp-cinema-room[hidden]+.pp-cinema-notes > div {
+        display:grid;grid-template-columns:40mm 1fr;align-items:baseline;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-cinema .pp-cinema-list {
+        width:100%;border-top:1px solid #967b69;border-collapse:collapse; margin:0;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-cinema .pp-cinema-list :is(th,td) {
+        background:transparent !important;padding:1.8mm 0 !important;
+        border-bottom:1px solid #d8cfc5;font-weight:400 !important;overflow-wrap:anywhere;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-cinema .pp-cinema-list td {
+        font-size:var(--pp-body-size) !important;line-height:1.3 !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-cinema-list :is(th,td):last-child {text-align:right;}
+      body.proposal-export-mode .proposal-print-portal .pp-cinema-list :is(th,td):first-child {width:57% !important;padding-right:3mm !important;}
+      body.proposal-export-mode .proposal-print-portal .pp-cinema-list th:nth-child(2) {width:auto !important;}
     `}</style>
   );
 }
