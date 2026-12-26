@@ -75,7 +75,7 @@ function ResultRow({group, detail, active}) {
 function BassPreview({motion}) {
   const curve = motion.bass?.rspCurve;
   const samples = (Array.isArray(curve) ? curve : []).filter(p=>p.frequency>=20 && p.frequency<=200 && Number.isFinite(p.spl));
-  if (motion.updating || samples.length<2) return <div style={row}>{motion.updating ? 'Updating bass preview…' : 'Bass grades follow the bass calculation.'}</div>;
+  if (motion.updating || samples.length<2) return <div style={row}>{motion.updating && !samples.length ? 'Updating bass preview…' : 'Bass grades follow the bass calculation.'}</div>;
   const peak = Math.max(...samples.map(p=>p.spl));
   const points = samples.map(p=>[Math.log10(p.frequency/20)*230,Math.min(47,2+1.5*(peak-p.spl))].join(',')).join(' ');
   return <div style={row}>RSP preview · 20–200 Hz
@@ -94,7 +94,8 @@ export default function SeatingDragImpactCard({baseline, live, seatingPositions=
   const groups = sub ? [] : impactChanges(baseline,live,seatingPositions,fmtPrecise,isActive);
   const bass = !isActive && baselineP20Results.length && currentP20Results.length
     ? buildP20BeforeAfter(seatingPositions,baselineP20Results,currentP20Results) : null;
-  const showBass = bass && (bass.summary.upCount || bass.summary.downCount);
+  const showBass = bass && (bass.summary.upCount || bass.summary.downCount)
+    && [...bass.beforeRows, ...bass.afterRows].every(r => r.seats.every(s => s.level !== '—'));
   const shown = isActive ? groups.slice(0,detail ? 3 : 5) : groups;
   const interactive = isPostDrag && !isActive;
   return <div data-testid="live-impact-card" style={{
