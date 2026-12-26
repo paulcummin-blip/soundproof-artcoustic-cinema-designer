@@ -67,6 +67,7 @@ export default function ProposalImagePlacement({
     <figure className={`pp-media pp-media--${treatment}${closingClass}${presentationClass} ${className}`.trim()}>
       <img
         data-photo-slot={!protectedDrawing && !detail && (!fullWidth || !!closingClass) && placement.source_asset_id && ['landscape','portrait'].includes(treatment)?'slot-'+placement.source_asset_id:undefined}
+        data-stock={placement.is_artcoustic_fallback ? "yes" : undefined}
         src={placement.source_file_url}
         alt={description || ''}
         // A detail image is shown whole: the frame takes the image's own
