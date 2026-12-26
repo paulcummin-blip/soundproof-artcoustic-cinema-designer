@@ -191,13 +191,15 @@ export default function KeyPerformanceHighlightsTable({
           </tr>
         </thead>
         <tbody>
-          {list.map((row) => (
+          {list.flatMap((row,i) => [
+            row.category && row.category !== list[i-1]?.category ?
+              <tr key={'heading-'+row.category}><th colSpan={3} style={{textAlign:'left',background:'#e4ebe6',color:'#20382c',letterSpacing:'0.09em',textTransform:'uppercase',padding:'1.25mm 2mm',fontSize:'10pt',fontWeight:600}}>{row.category}</th></tr> : null,
             // The row's own identity travels with it, so the measured compositor
             // can decide which rows a one-sheet summary carries without this
             // component knowing anything about the sheet it is printed on.
             <tr key={row.key} data-row-key={row.key} data-row-area={row.category || row.area} data-success-score={row.category ? row.score : undefined}>
               <td className={`${CELL} text-[#1B1A1A]`} style={proposalRoleStyle('body')}>
-                {row.category && <strong className="kph-category" style={{display:'block',color:'#213428',fontSize:'0.9em'}}>{row.category}</strong>}
+                
                 {row.area}
               </td>
               {/* The result states the parameter it came from, beside the level and
@@ -207,7 +209,7 @@ export default function KeyPerformanceHighlightsTable({
               <td className={`${CELL} text-[#1B1A1A] whitespace-pre-line`} style={proposalRoleStyle('body')}>{row.level && selected !== null ? <span style={{display:'inline-flex',alignItems:'center',gap:'0.4em',flexWrap:'wrap'}}><span>P{row.id}</span><RP22GradingPill level={row.level} variant={printed ? 'print' : 'app'} /><span>{row.result}</span></span> : row.result}</td>
               <td className={`${CELL} text-[#625143]`} style={proposalRoleStyle('body')}>{row.gain}</td>
             </tr>
-          ))}
+          ])}
         </tbody>
       </table>
 
