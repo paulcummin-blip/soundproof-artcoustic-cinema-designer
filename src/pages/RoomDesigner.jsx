@@ -898,7 +898,7 @@ function RoomDesignerWithState() {
   // ── END Stage 2 ────────────────────────────────────────────────────────────
 
   // ✅ analysisResult uses internal overlay calculation (no props needed)
-  const analysisResult = useRP22AnalysisEngine({
+  const rp22Inputs = {
     diagnosticOwner: "room-designer-authority",
     // P14–P20 are owned by BassBackgroundAnalysisOwner and its workers.
     // Do not run the retired synchronous bass simulator in this geometry pass.
@@ -947,7 +947,8 @@ function RoomDesignerWithState() {
       sevenBedLayoutType: appState?.sevenBedLayoutType,
       getSpeakerVisibility: appState?.getSpeakerVisibility,
     }
-  });
+  };
+  const analysisResult = useRP22AnalysisEngine(rp22Inputs);
 
 
   // Canonical rendering authority: derive front/rear rendering arrays directly
@@ -2279,6 +2280,7 @@ function RoomDesignerWithState() {
                   ref={visualisationRef}
                   mlpPoint={mlpAnchorEffective}
                   analysisResult={analysisResult || {}}
+                  impactInputs={safeLiveImpactMode === 'off' ? null : rp22Inputs}
                   placedSpeakers={placedSpeakers}
                   frontSubs={frontSubsForRendering}
                   rearSubs={rearSubsForRendering}
