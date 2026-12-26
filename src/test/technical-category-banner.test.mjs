@@ -17,6 +17,7 @@
  * decision is recalculated here.
  */
 import { test } from "vitest";
+import { reportTypeSize } from "../components/report/typography/reportTypography.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -51,12 +52,12 @@ test("1-3 — each category carries its own section-identity colour", () => {
 
 test("4 — the category name is bold and larger than the card heading", () => {
   assert.match(BANNER, /fontWeight: 700/);
-  const bannerSize = Number(/fontSize: "(\d+(?:\.\d+)?)pt"/.exec(BANNER)?.[1]);
+  assert.ok(BANNER.includes('fontSize: reportTypeSize("sectionHeading")'));
+  const bannerSize = parseFloat(reportTypeSize("sectionHeading"));
   assert.equal(Number.isFinite(bannerSize), true);
   assert.ok(bannerSize >= 12, `banner heading must be at least 12pt, got ${bannerSize}`);
-  // The card's own human title is 10.5pt and weight 400.
-  assert.match(CARD, /fsTitle: "10\.5pt"/);
-  assert.ok(bannerSize > 10.5);
+  assert.ok(CARD.includes('fsTitle: reportTypeSize("parameterTitle")'));
+  assert.ok(bannerSize > parseFloat(reportTypeSize("parameterTitle")));
   assert.match(BANNER, /textTransform: "uppercase"/);
 });
 
