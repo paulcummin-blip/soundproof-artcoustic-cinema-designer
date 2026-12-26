@@ -173,7 +173,7 @@ export default function KeyPerformanceHighlightsTable({
 
   return (
     <div className={className}>
-      <style>{['Spatial Resolution','Dynamic Range','Timbre Matching','Bass Performance'].map(area =>
+      <style>{['Spatial Resolution','Dynamic Range','Timbre Matching'].map(area =>
         `.kph-table tr[data-row-area="${area}"] + tr[data-row-area="${area}"] .kph-category {display:none !important;}`
       ).join('\n')}</style>
       <table className="kph-table kph-table--summary w-full border-collapse">
