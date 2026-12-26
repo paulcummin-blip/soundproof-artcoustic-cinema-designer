@@ -72,17 +72,17 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
    const art=ending.dataset.stock==='yes'||library||original?.artcoustic_library_id||original?.artcoustic_label;
    const protectedPhoto=original?.privateReference||original?.comparison_group||original?.image_purpose==='whole_room'||
      ending.dataset.purpose==='layout_drawing'||ending.dataset.presentation==='detail'||original?.section_target==='overall_design'||original?.section_target==='conclusion';
-   if(art&&!protectedPhoto&&!layout[slot]&&!rooms.includes(library)){
+   if(art&&!protectedPhoto&&!layout[slot]?.id&&!layout[slot]?.url&&!rooms.includes(library)){
      // An approved wide cinema view can also reprise the front cover in
      // landscape when no additional room photograph is available.
      const room=rooms.find(r=>!used.has(r.file_url));
      const url=room?.file_url||APPROVED_DEALER_BRANDING.hero_background_url;
      ending.dataset.photoSlot=slot;
      ending.dataset.roomIllustration='yes';
-     automatic[slot]={url,id:room?.id||null,x:50,y:50,zoom:1};
+     automatic[slot]={url,id:room?.id||null,x:layout[slot]?.x??50,y:layout[slot]?.y??50,zoom:layout[slot]?.zoom??1};
    }
  }
- applyPhotos(clone,{...automatic,...layout});
+ applyPhotos(clone,{...layout,...automatic});
  const doc=frame.contentDocument;
  if(!doc)throw Error('Review window unavailable.');
  doc.open();doc.write(captureDocumentHtml({nodeHtml:clone.outerHTML,styles,bodyClass:'proposal-export-mode'}));doc.close();
@@ -128,7 +128,7 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
    const key=img.dataset.photoSlot;
    const rect=img.getBoundingClientRect();
    const slot=key==='cover'?img.closest('.proposal-print-cover'):img;
-   if(slot)activate(slot,{slot:key,url:img.src,ratio:img.offsetWidth/img.offsetHeight||rect.width/rect.height,photo:layout[key]||automatic[key]},key==='cover'?'Edit cover photograph':'Edit photograph');
+   if(slot)activate(slot,{slot:key,url:img.src,ratio:img.offsetWidth/img.offsetHeight||rect.width/rect.height,photo:automatic[key]||layout[key]},key==='cover'?'Edit cover photograph':'Edit photograph');
  }
  doc.addEventListener('drop',e=>e.preventDefault());
  for(const {box,page,slot,ratio} of targets){
