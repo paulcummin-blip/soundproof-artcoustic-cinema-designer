@@ -117,15 +117,13 @@ test("G — the three categories use distinct on-brand colours", () => {
   const spatial = getCategoryColour("Spatial Resolution");
   const dynamic = getCategoryColour("Dynamic Range");
   const timbre = getCategoryColour("Timbre Matching");
-  assert.deepEqual([spatial, dynamic, timbre], ["#213428", "#625143", "#3E4349"]);
+  assert.deepEqual([spatial, dynamic, timbre], ["#213428", "#3E4349", "#625143"]);
   assert.equal(new Set([spatial, dynamic, timbre]).size, 3);
   assert.equal(Object.keys(PARAM_CATEGORY_COLOURS).length >= 3, true);
 });
 
-test("G — the category banner carries its own section-identity palette", () => {
-  // Green for Spatial Resolution, slate for Dynamic Range, warm brown for
-  // Timbre Matching. The parameter card's own small category label keeps the
-  // palette asserted above, unchanged.
+test("G — banner and card colours come from one shared category palette", () => {
+  assert.strictEqual(PARAM_CATEGORY_BANNER_COLOURS, PARAM_CATEGORY_COLOURS);
   assert.deepEqual(
     [
       getCategoryBannerColour("Spatial Resolution"),
