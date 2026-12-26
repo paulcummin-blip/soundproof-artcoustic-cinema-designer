@@ -144,8 +144,9 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    if(layer?.photo_layout) translatedPhotos=JSON.stringify(resolvePhotoLayout(JSON.parse(layer.photo_layout),projectPhotos));
  }catch{translatedPhotos=null;}
  const translate=translatedPhotos!==null&&!shared&&v?.valid&&<TranslateProposalButton proposal={p} identity={identity} projectName={context.projectName} versionNames={versions} photoLayout={translatedPhotos} className={soft04} disabled={!context.projectName||!!comparisonBlock}/>;
+ const canShowLayoutFixture=import.meta.env.DEV||location.hostname==='preview--sound-proof-cinema-designer.base44.app';
  async function previewLayouts(){
-   if(!import.meta.env.DEV||shared||!v?.valid||!context.projectName||!layer.document_issued)return;
+   if(!canShowLayoutFixture||shared||!v?.valid||!context.projectName||!layer.document_issued)return;
    const box=document.createElement('iframe');
    box.style.cssText='position:fixed;top:0;left:-2000px;width:860px;height:1100px';
    box.setAttribute('sandbox','allow-same-origin');document.body.appendChild(box);let res;
@@ -159,7 +160,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     const artifact=await captureCompositionToPdf({...res.snapshot,onProgress:({message})=>status(message)});
     if(artifact.pageCount!==res.snapshot.compositionInventory.length)throw Error('Page mismatch');
     setProof({artifact,filename:'Layout-proof.pdf'});
-    status(artifact.pageCount+' sheets. '+info);
+    status(artifact.pageCount+' sheets. '+info+' '+(doc.querySelector('.pp-cinema')?.dataset.checkDrawing||''));
    }catch(e){status('Proof failed '+e.message)}
    finally{res?.dispose?.();box.remove()}
  }
@@ -169,7 +170,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     <p>The approved PDF is in the Project Library. Start a new revision to make changes. The original stays as issued.</p>
     <div className="flex flex-wrap gap-3 mt-6"><button className={soft04} onClick={library}>Project Library</button>
       {translate}
-      <button className={action04} onClick={revise}>New revision</button></div>{import.meta.env.DEV&&!shared&&v?.valid&&<div className="py-6"><button className={soft04} onClick={previewLayouts}>Preview layout proof</button><p>{busy}</p>{proof?.artifact&&<button className={soft04} onClick={download}>Save proof PDF</button>}</div>}{pages}</article>;
+      <button className={action04} onClick={revise}>New revision</button></div>{canShowLayoutFixture&&!shared&&v?.valid&&<div className="py-6"><button className={soft04} onClick={previewLayouts}>Preview layout proof</button><p>{busy}</p>{proof?.artifact&&<button className={soft04} onClick={download}>Save proof PDF</button>}</div>}{pages}</article>;
  const editing=stage==='edit',checking=stage==='proof';
  return <div className="h-screen flex flex-col min-h-0 bg-[#ecece8] text-[#202e25]">
   <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white py-4 px-6">
