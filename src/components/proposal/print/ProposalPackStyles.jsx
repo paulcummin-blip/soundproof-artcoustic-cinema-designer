@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { REPORT_TYPE_ROLES } from '@/components/report/typography/reportTypography';
 import { proposalPackPageBreakCss } from './proposalPageBreakRules';
 
 export default function ProposalPackStyles() {
@@ -491,7 +492,7 @@ export default function ProposalPackStyles() {
          every narrative page, so no section reads narrower, larger or tighter
          than its neighbour. ── */
       .proposal-print-portal {
-        --pp-body-size: 11pt;
+        --pp-body-size: ${REPORT_TYPE_ROLES.body.size};
         --pp-body-leading: 1.55;
         --pp-paragraph-gap: 4.2mm;
       }
