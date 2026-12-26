@@ -325,6 +325,23 @@ describe('Key Performance Highlights — one A4 sheet, closing note included', (
     expect(pageMeasurement(page).availableMm - pageMeasurement(page).usedMm).toBeGreaterThanOrEqual(1.5);
   });
 
+  it('keeps the RP22 key and category headings when a crowded sheet needs one fewer result', () => {
+    const { page, body, wrapper } = highlightsPage({ rows: [], note: false });
+    for (const [area, scores] of [['Spatial Resolution', [80, 60]], ['Dynamic Range', [10]], ['Timbre Matching', [90, 50]]]) {
+      body.append(new FakeNode({ tag: 'tr', dataset: { highlightHeading: 'true' }, text: area }));
+      for (const score of scores) {
+        body.append(new FakeNode({ tag: 'tr', dataset: {
+          rowArea: area, rowKey: String(score), successScore: String(score),
+        } }));
+      }
+    }
+    const key = wrapper.append(new FakeNode({ tag: 'aside', heightMm: 48, text: 'CEDIA RP22' }));
+    const measure = () => ({ fits: body.children.length <= (wrapper.children.includes(key) ? 7 : 8) });
+    expect(fitHighlightsSection(page, measure)).toBe(true);
+    expect(wrapper.children.includes(key)).toBe(true);
+    expect(rowKeys(body)).toEqual([undefined, '80', '60', undefined, '10', undefined, '90']);
+  });
+
   it('C. accepts a client summary without an internal reassurance note', () => {
     const { page, body } = highlightsPage({ note: false });
     const before = rowText(body);
