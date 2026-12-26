@@ -89,7 +89,11 @@ import { useToast } from '@/components/ui/ToastProvider';
  * The Proposal Editor is no longer tied to the active project; proposals
  * are created from the Proposal Centre wizard and opened here by ID.
  */
+import { useAuth } from '@/lib/AuthContext';
+
 export default function ProposalEditor() {
+  const { user: proposalViewer } = useAuth();
+  const adminCreatorId = proposalViewer?.role === 'admin' ? proposalViewer.id : null;
   useMeasurementPreferenceVersion(); // restate dimensions if the account's units arrive after the page
   const [searchParams] = useSearchParams();
   const proposalId = searchParams.get('proposalId');
@@ -262,13 +266,19 @@ export default function ProposalEditor() {
     const account = accountResult.status === 'fulfilled' ? accountResult.value?.[0] : null;
     // Resolves the dealer's own hero/logo when set, otherwise the approved
     // Sound Proof / Artcoustic defaults — so the cover is always professional.
-    const presentation = resolveDealerBrandPresentation(brand, proposalRecord.account_id);
+    // An administrator's own unstamped design has no confirmed dealer identity.
+    // Never borrow a trading name from the workspace used to create it.
+    const internalDesign = adminCreatorId && project?.created_by_id === adminCreatorId &&
+      !project.dealer_account_id && !project.dealer_name;
+    const showDealer = !internalDesign && !!account?.id && project?.account_id === account.id &&
+      proposalRecord.account_id === account.id;
+    const presentation = resolveDealerBrandPresentation(showDealer ? brand : null, proposalRecord.account_id);
     // Dealer identity is presented only for a partner/dealer account. Sound
     // Proof's own admin and internal accounts are platform identities and must
     // never appear as the dealer on a client-facing cover. The approved
     // Artcoustic default name is not a fallback either — Artcoustic is the
     // partner brand in the lockup, not the dealer.
-    const dealerName = resolveDealerIdentityName(account, brand);
+    const dealerName = showDealer ? resolveDealerIdentityName(account, brand) : null;
     // Every populated project identity field is carried into the exported
     // filename: dealer/account, project name, client name and reference.
     const filenameDetails = resolveReportFilenameDetails(project, account);
@@ -277,7 +287,7 @@ export default function ProposalEditor() {
       projectName: project?.name || null,
       clientName: project?.client_name || null,
       dealerName,
-      filenameDealerName: filenameDetails.dealerName,
+      filenameDealerName: showDealer ? filenameDetails.dealerName : null;
       filenameClientName: filenameDetails.clientName,
       projectReference: project?.project_reference || null,
       coverImageUrl: cover?.file_url || null,
@@ -285,7 +295,7 @@ export default function ProposalEditor() {
       logoUrl: presentation.dealerLogo,
       projectImages, imageNotice,
     });
-  }, [shared]);
+  }, [shared, adminCreatorId]);
 
   // ── Load proposal + sections by ID ──
   const load = useCallback(async () => {
