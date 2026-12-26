@@ -27,7 +27,7 @@ import {
 import ProposalTypographyStyles from '@/components/proposal/typography/ProposalTypographyStyles';
 import { proposalRoleStyle } from '@/components/proposal/typography/proposalTypography';
 import { resolveDealerBrandPresentation } from '@/components/account/defaultDealerBranding';
-import { resolveDealerIdentityName } from '@/components/account/dealerIdentityDisplay';
+
 import ProposalWorkspaceToolbar from '@/components/proposal/ProposalWorkspaceToolbar';
 import TranslateProposalButton from '@/components/documentTranslation/TranslateProposalButton';
 import ProposalCoverPage from '@/components/proposal/cover/ProposalCoverPage';
@@ -55,7 +55,7 @@ import { resolveCoverAsset, resolvePackImages } from '@/components/library/image
 import { withArtcousticFallback } from '@/components/proposal/images/artcousticFallbackAuthority';
 import { useArtcousticFallbackRecords } from '@/components/proposal/images/useArtcousticFallbackRecords';
 import { buildVersionNameMap } from '@/components/library/libraryVersionLabels';
-import { resolveReportFilenameDetails, logReportExportIdentity } from '@/components/report/reportFilenameIdentity';
+import { logReportExportIdentity } from '@/components/report/reportFilenameIdentity';
 import { proposalReportTypeToken } from '@/components/report/reportPdfTitle';
 import { Loader2 } from 'lucide-react';
 import ProposalEditorState from '@/components/proposal/editor/ProposalEditorState';
@@ -89,11 +89,10 @@ import { useToast } from '@/components/ui/ToastProvider';
  * The Proposal Editor is no longer tied to the active project; proposals
  * are created from the Proposal Centre wizard and opened here by ID.
  */
-import { useAuth } from '@/lib/AuthContext';
+
 
 export default function ProposalEditor() {
-  const { user: proposalViewer } = useAuth();
-  const adminCreatorId = proposalViewer?.role === 'admin' ? proposalViewer.id : null;
+
   useMeasurementPreferenceVersion(); // restate dimensions if the account's units arrive after the page
   const [searchParams] = useSearchParams();
   const proposalId = searchParams.get('proposalId');
@@ -231,7 +230,7 @@ export default function ProposalEditor() {
   useEffect(()=>()=>{photoVisit.current++; releasePhotos(localPhotos.current);localPhotos.current=[];},[proposalId]);
   const loadProjectContext = useCallback(async (proposalRecord) => {
     const visit=++photoVisit.current;
-    const [projectResult, brandResult, coverResult, accountResult] = await Promise.allSettled([
+    const [projectResult, brandResult, coverResult] = await Promise.allSettled([
       proposalRecord.project_id
         ? (shared ? readProjectRecord(proposalRecord.project_id).then(row => [row]) : base44.entities.Project.filter({ id: proposalRecord.project_id }))
         : Promise.resolve([]),
@@ -243,9 +242,7 @@ export default function ProposalEditor() {
       proposalRecord.project_id
         ? base44.entities.ProposalAsset.filter({ project_id: proposalRecord.project_id })
         : Promise.resolve([]),
-      proposalRecord.account_id
-        ? base44.entities.Account.filter({ id: proposalRecord.account_id })
-        : Promise.resolve([]),
+
     ]);
     const project = projectResult.status === 'fulfilled' ? projectResult.value?.[0] : null;
     const brand = brandResult.status === 'fulfilled' ? brandResult.value?.[0] : null;
@@ -263,39 +260,24 @@ export default function ProposalEditor() {
     // the project-wide cover when that version has none. A comparison opens with
     // the shared project-wide cover.
     const cover = resolveCoverAsset(projectImages, proposalVersionIds(proposalRecord));
-    const account = accountResult.status === 'fulfilled' ? accountResult.value?.[0] : null;
-    // Resolves the dealer's own hero/logo when set, otherwise the approved
-    // Sound Proof / Artcoustic defaults — so the cover is always professional.
-    // An administrator's own unstamped design has no confirmed dealer identity.
-    // Never borrow a trading name from the workspace used to create it.
-    const internalDesign = adminCreatorId && project?.created_by_id === adminCreatorId &&
-      !project.dealer_account_id && !project.dealer_name;
-    const showDealer = !internalDesign && !!account?.id && project?.account_id === account.id &&
-      proposalRecord.account_id === account.id;
-    const presentation = resolveDealerBrandPresentation(showDealer ? brand : null, proposalRecord.account_id);
-    // Dealer identity is presented only for a partner/dealer account. Sound
-    // Proof's own admin and internal accounts are platform identities and must
-    // never appear as the dealer on a client-facing cover. The approved
-    // Artcoustic default name is not a fallback either — Artcoustic is the
-    // partner brand in the lockup, not the dealer.
-    const dealerName = showDealer ? resolveDealerIdentityName(account, brand) : null;
-    // Every populated project identity field is carried into the exported
-    // filename: dealer/account, project name, client name and reference.
-    const filenameDetails = resolveReportFilenameDetails(project, account);
+    const presentation = resolveDealerBrandPresentation(brand, proposalRecord.account_id);
+    // Only the three editable Projects fields identify a proposal.
+    const dealerName = null;
+    const filenameDetails = {projectName: project?.name?.trim() || null, clientName: project?.client_name?.trim() || null, projectReference: project?.project_reference?.trim() || null, dealerName};
     logReportExportIdentity(filenameDetails, proposalReportTypeToken(proposalRecord.proposal_type));
     setProjectContext({
-      projectName: project?.name || null,
-      clientName: project?.client_name || null,
+      projectName: filenameDetails.projectName,
+      clientName: filenameDetails.clientName,
       dealerName,
-      filenameDealerName: showDealer ? filenameDetails.dealerName : null;
+      filenameDealerName: null,
       filenameClientName: filenameDetails.clientName,
-      projectReference: project?.project_reference || null,
+      projectReference: filenameDetails.projectReference,
       coverImageUrl: cover?.file_url || null,
       heroImageUrl: presentation.heroBg,
       logoUrl: presentation.dealerLogo,
       projectImages, imageNotice,
     });
-  }, [shared, adminCreatorId]);
+  }, [shared]);
 
   // ── Load proposal + sections by ID ──
   const load = useCallback(async () => {
@@ -1326,7 +1308,7 @@ export default function ProposalEditor() {
                   <div>
                     <div className="rounded-xl overflow-hidden shadow-lg" style={{ aspectRatio: '4/5' }}>
                       <ProposalCoverPage
-                        projectName={projectContext.projectName || proposal?.title}
+                        projectName={projectContext.projectName}
                         clientName={projectContext.clientName}
                         versionNames={proposalVersionNames}
                         proposalType={proposal?.proposal_type}
@@ -1435,7 +1417,8 @@ export default function ProposalEditor() {
           The application interface is never printed in its place. */}
       {canMountPrintComposition({ proposal, sections: documentSections }) && <ProposalPrintDocument
         proposal={proposal}
-        projectName={projectContext.projectName || proposal?.title}
+        projectClientName={projectContext.clientName}
+        projectName={projectContext.projectName}
         dealerName={projectContext.dealerName}
         projectReference={projectContext.projectReference}
         versionNames={proposalVersionNames}
