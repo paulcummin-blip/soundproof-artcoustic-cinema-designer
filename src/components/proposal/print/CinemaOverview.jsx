@@ -18,9 +18,7 @@ export default function CinemaOverview({ number, projectName, base, snapshot }) 
     </figure>
     <div className="pp-cinema-details">
       <div className="pp-cinema-room" hidden>
-        <div className="pp-cinema-tag">Room layout</div>
         <div className="pp-cinema-view" />
-        <div className="pp-cinema-key">Loudspeakers and listening positions</div>
       </div>
       <div className="pp-cinema-notes">
         {notes.map(([title, body]) => <div key={title}>
