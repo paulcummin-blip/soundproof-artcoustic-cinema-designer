@@ -230,7 +230,7 @@ export default function ProposalEditor() {
   useEffect(()=>()=>{photoVisit.current++; releasePhotos(localPhotos.current);localPhotos.current=[];},[proposalId]);
   const loadProjectContext = useCallback(async (proposalRecord) => {
     const visit=++photoVisit.current;
-    const [projectResult, brandResult, coverResult] = await Promise.allSettled([
+    const [projectResult, brandResult, coverResult, accountResult] = await Promise.allSettled([
       proposalRecord.project_id
         ? (shared ? readProjectRecord(proposalRecord.project_id).then(row => [row]) : base44.entities.Project.filter({ id: proposalRecord.project_id }))
         : Promise.resolve([]),
@@ -241,6 +241,9 @@ export default function ProposalEditor() {
       // Images section are both resolved from the same gallery.
       proposalRecord.project_id
         ? base44.entities.ProposalAsset.filter({ project_id: proposalRecord.project_id })
+        : Promise.resolve([]),
+      proposalRecord.account_id
+        ? base44.entities.Account.filter({ id: proposalRecord.account_id })
         : Promise.resolve([]),
 
     ]);
@@ -260,16 +263,20 @@ export default function ProposalEditor() {
     // the project-wide cover when that version has none. A comparison opens with
     // the shared project-wide cover.
     const cover = resolveCoverAsset(projectImages, proposalVersionIds(proposalRecord));
-    const presentation = resolveDealerBrandPresentation(brand, proposalRecord.account_id);
-    // Only the three editable Projects fields identify a proposal.
-    const dealerName = null;
+    // Authenticate the owning account independently of viewer, brand and editable project labels.
+    const owner = accountResult.status === 'fulfilled' && project?.account_id &&
+      project.account_id === proposalRecord.account_id
+      ? accountResult.value?.find(a => a.id === project.account_id) : null;
+    const presentation = resolveDealerBrandPresentation(owner ? brand : null, owner?.id);
+    const dealerName = owner && ['admin','internal'].includes(owner.account_type)
+      ? 'Artcoustic' : owner?.name?.trim() || null;
     const filenameDetails = {projectName: project?.name?.trim() || null, clientName: project?.client_name?.trim() || null, projectReference: project?.project_reference?.trim() || null, dealerName};
     logReportExportIdentity(filenameDetails, proposalReportTypeToken(proposalRecord.proposal_type));
     setProjectContext({
       projectName: filenameDetails.projectName,
       clientName: filenameDetails.clientName,
       dealerName,
-      filenameDealerName: null,
+      filenameDealerName: dealerName,
       filenameClientName: filenameDetails.clientName,
       projectReference: filenameDetails.projectReference,
       coverImageUrl: cover?.file_url || null,
