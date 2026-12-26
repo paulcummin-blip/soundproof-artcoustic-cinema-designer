@@ -1,7 +1,8 @@
 import {fetchDurablePublication} from '@/components/engineering/versionedEngineeringAuthority';
 import {frozenReportAppState} from '@/components/report/frozenReportAppState';
 import {buildIsometricSceneData} from '@/components/room/isometric/buildIsometricSceneData';
-import {diagramIdentity,matchesDiagram} from './cinemaOverview.js';
+import {buildPackageRows} from './proposalPackAuthority';
+import {diagramIdentity,matchesDiagram,heightLayer} from './cinemaOverview.js';
 
 // Orthographic illustration of the existing isometric scene. Symbols identify
 // listening positions and loudspeakers. No new room or equipment coordinates.
@@ -42,7 +43,7 @@ function illustration({roomDims, screen, speakers, subwoofers, heads}) {
     const [u,v]=point([x,y,z]);
     if (kind==='head' || item.isOverhead || item.round) {
       c.beginPath();
-      c.ellipse(u,v,kind==='head'?9:12,kind==='head'?12:6,0,0,2*Math.PI);
+      c.ellipse(u,v,kind==='head'?9:16,kind==='head'?12:8,0,0,2*Math.PI);
       c.fillStyle=kind==='head'?'#773847':'#213c34';c.fill();
       c.strokeStyle='#faf7f1';c.lineWidth=1.5;c.stroke();continue;
     }
@@ -70,13 +71,16 @@ export async function roomIllustration(proposal) {
   const read = await fetchDurablePublication(id.project,id.version,{engineeringFingerprint:id.fingerprint,joinPending:true});
   if(!matchesDiagram(id,read)) return null;
   const saved=read.publication.report_snapshot;
-  const app=frozenReportAppState({},read.publication);
+  const heights=heightLayer(buildPackageRows(proposal.engineering_snapshot));
+  const app=frozenReportAppState({overheadGlobalModel:heights.model},read.publication);
   const dim=proposal.engineering_snapshot?.room?.dimensions;
   if(![dim?.width_m,dim?.length_m,dim?.height_m].every(v=>Number(v)>0))return null;
   const stableDimensions={widthM:Number(dim.width_m),lengthM:Number(dim.length_m),heightM:Number(dim.height_m)};
-  return illustration(buildIsometricSceneData({
+  const scene=buildIsometricSceneData({
     appState:app, stableDimensions, screen:app.screen, placedSpeakers:saved.placedSpeakers,
     seatingPositions:saved.seatingPositions,roomElements:app.roomElements,
     dolbyLayout:app.dolbyLayout,getSpeakerVisibility:app.getSpeakerVisibility,showRspMarker:false
-  }));
+  });
+  if (heights.count!==null && scene.speakers.filter(s=>s.isOverhead).length!==heights.count) return null;
+  return illustration(scene);
 }
