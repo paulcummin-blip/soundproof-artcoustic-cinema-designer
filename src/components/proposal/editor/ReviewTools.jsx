@@ -67,13 +67,31 @@ export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,on
 
 export function EditPhoto({item,records,save,busy,close}){
  const [photo,change]=useState(item.photo||{x:50,y:50,zoom:1});
+ const drag=useRef(null);
+ function start(e){
+   if(busy||e.button!==0||!e.isPrimary)return;
+   const frame=e.currentTarget,img=frame.querySelector('img');
+   if(!img?.naturalWidth||!img.naturalHeight)return;
+   const {width:w,height:h}=frame.getBoundingClientRect();
+   const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)*photo.zoom;
+   frame.setPointerCapture(e.pointerId);
+   drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:photo.x,top:photo.y,
+    dx:img.naturalWidth*scale-w,dy:img.naturalHeight*scale-h};
+ }
+ function pan(e){
+   const d=drag.current;
+   if(!d||d.id!==e.pointerId||busy)return;
+   const shift=(a,delta,span)=>span<0.5?a:Math.max(0,Math.min(100,Math.round(a-100*delta/span)));
+   change(p=>({...p,x:shift(d.left,e.clientX-d.x,d.dx),y:shift(d.top,e.clientY-d.y,d.dy)}));
+ }
  const [cat,filter]=useState(records.some(a=>a.category==='cinema'&&a.file_url&&!a.archived)?'cinema':'');
  const available=records.filter(r=>r.file_url&&!r.archived);
  const shown=available.filter(r=>!cat||r.category===cat);
  return <div className="space-y-4">
    <h2 className="text-2xl">{item.slot==='cover'?'Cover photograph':'Photograph'}</h2>
-   <div className="overflow-hidden bg-[#e2e4dc] rounded-md mx-auto" style={{aspectRatio:item.ratio,width:'min(100%, '+(34*item.ratio)+'vh)'}}>
-    <img alt="Proposed crop" className="w-full h-full" src={photo.url||item.url} style={photoStyle(photo)}/>
+   <p className="text-sm">Drag the photograph to frame it. Zoom in with the crop slider for more room to move.</p>
+   <div onPointerDown={start} onPointerMove={pan} onLostPointerCapture={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onPointerUp={()=>{drag.current=null}} className="touch-none select-none cursor-grab active:cursor-grabbing overflow-hidden bg-[#e2e4dc] rounded-md mx-auto" style={{aspectRatio:item.ratio,width:'min(100%, '+(34*item.ratio)+'vh)'}}>
+    <img draggable={false} alt="Proposed crop" className="w-full h-full" src={photo.url||item.url} style={photoStyle(photo)}/>
    </div>
    {['x','y','zoom'].map((k,i)=><label className="flex items-center gap-3 text-sm" key={k}><span className="w-24">{['Horizontal','Vertical','Crop'][i]}</span><input type="range" className="flex-1 accent-[#213428]" min={i===2?1:0} max={i===2?2:100} value={photo[k]} step={i===2?0.05:1} onChange={e=>change({...photo,[k]:Number(e.target.value)})}/></label>)}
    <div className="flex gap-2 flex-wrap"><button disabled={busy} className={action04} onClick={()=>save(photo)}>Save image</button>
