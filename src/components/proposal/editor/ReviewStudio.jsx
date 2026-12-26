@@ -133,7 +133,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    const a=document.createElement('a');const url=URL.createObjectURL(proof.artifact.blob);
    a.href=url;a.download=proof.filename.replace(/\.pdf$/i,'')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
- const pages=<>{v&&<ProposalPrintDocument proposal={p} projectName={context.projectName||p.title} dealerName={context.dealerName} projectReference={context.projectReference}
+ const pages=<>{v&&<ProposalPrintDocument proposal={p} projectName={context.projectName} projectClientName={context.clientName} dealerName={context.dealerName} projectReference={context.projectReference}
    versionNames={versions} coverImageUrl={context.coverImageUrl} heroImageUrl={context.heroImageUrl} logoUrl={context.logoUrl}
    sections={snapshot} validatedOptionsCopy={snapshot.some(s=>s.section_type==='presented_options'&&s.is_enabled!==false&&s.body)?'':v.options_text}
    projectImages={images} recoveredComparisonTable={comparison}/>}
