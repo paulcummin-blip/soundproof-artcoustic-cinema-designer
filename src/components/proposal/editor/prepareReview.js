@@ -49,7 +49,7 @@ export function applyPhotos(root,layout){
  }
  root.dataset.selectedImages=JSON.stringify(selected.map(url=>substitutions.get(url)||url));
 }
-export async function prepareReview({frame,documentType,layer,projectPhotos=[],records=[],onSelect,position,valid}){
+export async function prepareReview({frame,proposal,documentType,layer,projectPhotos=[],records=[],onSelect,position,valid}){
  const source=findPrintNode();
  if(!source)throw Error('The document has not opened yet. Try again.');
  const styles=captureStylesMarkup(document);
@@ -63,6 +63,10 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
    .sort((a,b)=>String(a.file_name||a.name).localeCompare(String(b.file_name||b.name),'en',{numeric:true}));
  const used=new Set([...clone.querySelectorAll('img')].map(i=>i.getAttribute('src')));
  const automatic={};
+ const glance=clone.querySelector('.pp-cinema');
+ const drawing=glance && proposal ? import('../print/glanceRoomView.js')
+   .then(module=>module.roomIllustration(proposal))
+   .catch(()=>null) : null;
  const ending=clone.querySelector('.pp-closing img, .pp-media--closing-feature img, [data-editorial-section="overall_design"] figure img, [data-editorial-section="conclusion"] figure img');
  if(ending){
    const src=ending.getAttribute('src');
@@ -94,6 +98,35 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
      const url=room?.file_url||APPROVED_DEALER_BRANDING.hero_background_url;
      ending.dataset.roomIllustration='yes';
      automatic[slot]={url,id:room?.id||null,x:layout[slot]?.x??50,y:layout[slot]?.y??50,zoom:layout[slot]?.zoom??1};
+   }
+ }
+ if(glance){
+   const slot='slot-glance-interior';
+   const reserved=new Set([...used,...Object.values(automatic).map(r=>r.url),...Object.values(layout).map(r=>r.url)]);
+   // The opening photograph is an editable illustration, never a project asset
+   // borrowed from another account. Give the closing photograph first choice.
+   if(!layout[slot]?.url && !layout[slot]?.id){
+     for(const candidate of rooms.filter(r=>!reserved.has(r.file_url)).slice(0,4)){
+       const probe=new Image();
+       probe.src=candidate.file_url;
+       try{await probe.decode();}catch{continue;}
+       if(!valid())return;
+       if(probe.naturalWidth<1.2*probe.naturalHeight)continue;
+       automatic[slot]={url:candidate.file_url,id:candidate.id,x:layout[slot]?.x??50,y:layout[slot]?.y??50,zoom:layout[slot]?.zoom??1};
+       break;
+     }
+   }
+   const url=await drawing;
+   if(!valid())return;
+   if(url){
+     const view=glance.querySelector('.pp-cinema-view');
+     const image=document.createElement('img');
+     image.alt='Isometric room layout for this design';
+     image.dataset.purpose='layout_drawing';
+     image.src=url;
+     view.appendChild(image);
+     view.parentElement.hidden=false;
+     view.parentElement.removeAttribute('hidden');
    }
  }
  applyPhotos(clone,{...layout,...automatic});
