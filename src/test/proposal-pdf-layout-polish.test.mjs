@@ -14,6 +14,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import { REPORT_TYPE_ROLES } from '../components/report/typography/reportTypography.js';
 
 import {
   HIGHLIGHT_DISPLAY_LIMIT,
@@ -96,7 +97,9 @@ describe('A. page vertical rhythm and prose type scale', () => {
   });
 
   it('reads every narrative page at one size, leading and column width', () => {
-    expect(PACK).toMatch(/--pp-body-size: 11pt/);
+    expect(PACK).toContain('--pp-body-size: ${REPORT_TYPE_ROLES.body.size};');
+    expect(REPORT_TYPE_ROLES.body.size).toBe('11pt');
+    expect(REPORT_TYPE_ROLES.body.tracking).toBe('normal');
     expect(PACK).toMatch(/--pp-body-leading: 1\.55/);
     expect(PACK).toMatch(/\.pp-body \{[\s\S]*max-width: 148mm/);
     expect(PACK).toMatch(/\.pp-body p \{[\s\S]*margin: 0 0 var\(--pp-paragraph-gap\)/);
