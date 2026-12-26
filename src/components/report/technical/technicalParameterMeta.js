@@ -42,40 +42,16 @@ export const PARAM_CATEGORIES = {
   21: "Timbre Matching",
 };
 
-/**
- * Category colours — existing Sound Proof brand tones only.
- *   Spatial Resolution  deep green  #213428  (brand green)
- *   Dynamic Range       warm bronze #625143  (brand accent)
- *   Timbre Matching     cool slate  #3E4349  (brand slate)
- * Applied to the category heading strip, its colour bar and the small category
- * label on the parameter card. Deliberately three tones, so the report reads
- * as clearly grouped rather than busy.
- */
+/** One category palette for report banners, cards, overviews and proposal headings. */
 export const PARAM_CATEGORY_COLOURS = Object.freeze({
-  "Spatial Resolution": "#213428",
-  "Dynamic Range": "#625143",
-  "Timbre Matching": "#3E4349",
-  // Screen / Viewing Geometry is governed by RP23 and shares the neutral slate.
-  "Screen / Viewing Geometry": "#3E4349",
-});
-
-/**
- * Category BANNER colours — navigation / section identity only, used by the
- * full-width strip that heads every Technical parameter page.
- *   Spatial Resolution  deep green  #213428
- *   Dynamic Range       slate       #3E4349
- *   Timbre Matching     warm brown  #625143
- * Deliberately separate from PARAM_CATEGORY_COLOURS: the parameter card's own
- * small category label keeps the palette it already used, unchanged. A banner
- * colour is never used for a grade, a level pill, a threshold or any result.
- */
-export const PARAM_CATEGORY_BANNER_COLOURS = Object.freeze({
   "Spatial Resolution": "#213428",
   "Dynamic Range": "#3E4349",
   "Timbre Matching": "#625143",
-  // Screen / Viewing Geometry is governed by RP23 and shares the neutral slate.
   "Screen / Viewing Geometry": "#3E4349",
 });
+
+// Keep the existing public banner name as an alias, never a second palette.
+export const PARAM_CATEGORY_BANNER_COLOURS = PARAM_CATEGORY_COLOURS;
 
 /** Text on a category banner — white, the strip itself being a brand tone. */
 export const PARAM_CATEGORY_BANNER_TEXT = "#FFFFFF";
@@ -115,7 +91,7 @@ export function getCategoryColour(category) {
 }
 
 export function getCategoryBannerColour(category) {
-  return PARAM_CATEGORY_BANNER_COLOURS[category] || DEFAULT_CATEGORY_COLOUR;
+  return getCategoryColour(category);
 }
 
 export function getHumanTitleForParam(paramId) {
