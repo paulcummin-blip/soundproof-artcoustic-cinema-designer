@@ -545,6 +545,8 @@ const benefits = {
   20: 'The weight of the bass varies less between the assessed seats.'
 };
 
+import { PILLAR_ORDER as overviewOrder, PILLAR_RANGES as overviewRanges } from '@/components/rp22/performanceOverviewPillarLimits';
+
 export function selectProposalSuccesses(snapshot) {
   const rp = snapshot?.rp22;
   if (!Array.isArray(rp?.parameter_headlines)) return null;
@@ -565,9 +567,9 @@ export function selectProposalSuccesses(snapshot) {
   const list = [...candidates.values()];
   // Choose independently within each client-facing area. A strong bass result
   // must never crowd out a successful lower-target screen or surround result.
-  return [HIGHLIGHT_AREA.SPATIAL,HIGHLIGHT_AREA.DYNAMIC,HIGHLIGHT_AREA.TIMBRE,HIGHLIGHT_AREA.BASS]
-    .flatMap(category => {
-      const group = list.filter(r => (r.id === 1 ? HIGHLIGHT_AREA.SPATIAL : ROW_PRESENTATION[r.key]?.area) === category);
+  return overviewOrder.flatMap(category => {
+      const [first,last] = overviewRanges[category];
+      const group = list.filter(r => r.id >= first && r.id <= last);
       const top = Math.max(0, ...group.map(r => r.n));
       return group.filter(r => r.n >= top - 1)
         .sort((a,b) => b.score - a.score || b.n - a.n || a.id - b.id)
