@@ -144,34 +144,13 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    if(layer?.photo_layout) translatedPhotos=JSON.stringify(resolvePhotoLayout(JSON.parse(layer.photo_layout),projectPhotos));
  }catch{translatedPhotos=null;}
  const translate=translatedPhotos!==null&&!shared&&v?.valid&&<TranslateProposalButton proposal={p} identity={identity} projectName={context.projectName} versionNames={versions} photoLayout={translatedPhotos} className={soft04} disabled={!context.projectName||!!comparisonBlock}/>;
- const canShowLayoutFixture=import.meta.env.DEV||location.hostname==='preview--sound-proof-cinema-designer.base44.app';
- async function previewLayouts(){
-   if(!canShowLayoutFixture||shared||!v?.valid||!context.projectName||!layer.document_issued)return;
-   const box=document.createElement('iframe');
-   box.style.cssText='position:fixed;top:0;left:0;width:860px;height:740px;visibility:hidden;pointer-events:none';
-   box.setAttribute('sandbox','allow-same-origin');document.body.appendChild(box);let res;
-   try{
-    status('Preparing layout proof…');
-    res=await prepareReview({frame:box,proposal:p,documentType:type,layer,projectPhotos,records,onSelect:()=>{},position:0,valid:()=>true});
-    const doc=box.contentDocument;
-    const info=['.pp-cinema-view img','.pp-cinema-photo img','.pp-body p','.pp-cinema-notes p','.pp-header__title','.pp-body h2','.pp-method__body p'].map(s=>{
-     const els=Array.from(doc.querySelectorAll(s));return s+' '+els.length+' '+[...new Set(els.map(e=>doc.defaultView.getComputedStyle(e).fontSize))].join('/');
-    }).join(' | ');
-    const debug=res.pages.map(x=>x.label).join(' / ');
-    const artifact=await captureCompositionToPdf({...res.snapshot,onProgress:({message})=>status(message)});
-    if(artifact.pageCount!==res.snapshot.compositionInventory.length)throw Error('Page mismatch');
-    setProof({artifact,viewUrl:URL.createObjectURL(artifact.blob),filename:'Layout-proof.pdf'});
-    status(artifact.pageCount+' sheets. '+info+' '+debug);
-   }catch(e){status('Proof failed '+e.message+' drawing '+!!box.contentDocument.querySelector('.pp-cinema-view img'))}
-   finally{res?.dispose?.();box.remove()}
- }
  if(layer?.document_issued&&!saved)return <article className="bg-white mx-auto my-16 p-10 max-w-xl">
     <span className="uppercase tracking-widest text-xs">Issued proposal</span>
     <h1 className="text-2xl my-4">{p.title}</h1>
     <p>The approved PDF is in the Project Library. Start a new revision to make changes. The original stays as issued.</p>
     <div className="flex flex-wrap gap-3 mt-6"><button className={soft04} onClick={library}>Project Library</button>
       {translate}
-      <button className={action04} onClick={revise}>New revision</button></div>{canShowLayoutFixture&&!shared&&v?.valid&&<div className="py-6"><button className={soft04} onClick={previewLayouts}>Preview layout proof</button><p>{busy}</p>{proof?.artifact&&<a className={soft04} target="_blank" rel="noopener" href={proof.viewUrl}>Open layout proof PDF</a>}</div>}{pages}</article>;
+      <button className={action04} onClick={revise}>New revision</button></div>{pages}</article>;
  const editing=stage==='edit',checking=stage==='proof';
  return <div className="h-screen flex flex-col min-h-0 bg-[#ecece8] text-[#202e25]">
   <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white py-4 px-6">
