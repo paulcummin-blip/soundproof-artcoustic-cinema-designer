@@ -20,7 +20,8 @@ function previewRsp({ inputs, app, seats, marker, kind }) {
   const derived = computeMLPAndPrimary(seats, width, dims.length ?? dims.lengthM, 'front');
   const rsp = computeEffectiveRsp({ rspMode: mode, designatedRspSeat: seat, roomWidthM: width,
     rowDerivedRspYByMode: derived?.rowDerivedRspYByMode, currentMlpY_m: anchor?.y });
-  return { ...anchor, x: rsp.effectiveRspX_m ?? anchor?.x, y: rsp.effectiveRspY_m ?? anchor?.y };
+  const z = mode === 'seat_bound' && Number.isFinite(seat?.z) ? seat.z : anchor?.z;
+  return { ...anchor, x: rsp.effectiveRspX_m ?? anchor?.x, y: rsp.effectiveRspY_m ?? anchor?.y, z };
 }
 
 // Only mounted while moving. No setters, autosave, bass solver or publication.
