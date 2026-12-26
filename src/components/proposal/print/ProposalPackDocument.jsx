@@ -78,7 +78,7 @@ const STRUCTURE_SECTIONS = new Set(['spatial_resolution', 'dynamic_range', 'timb
 export default function ProposalPackDocument({
   proposal,
   projectName,
-  dealerName,
+  projectClientName,
   projectReference,
   // The exact saved names of the versions this document was built from: one name
   // for a single-version document, every name for a comparison.
@@ -93,14 +93,16 @@ export default function ProposalPackDocument({
   // rebuilt read-only from each version's own frozen engineering evidence.
   recoveredComparisonTable = null,
 }) {
-  const snapshot = proposal?.engineering_snapshot || null;
+  const source = proposal?.engineering_snapshot;
+  const clientName = projectClientName?.trim() || null;
+  const snapshot = source ? {...source, project: {...source.project, project_name: projectName?.trim() || null, client_name: clientName, project_reference: projectReference?.trim() || null}} : null;
   const reportType = proposal?.proposal_type;
   const reportTypeLabel = getProposalTypeLabel(reportType);
   // Held across renders, so a placement rule that is broken is reported once
   // rather than on every re-render of the editor.
   const reportedPlanRef = React.useRef(null);
   const generatedDate = proposal?.proposal_date || proposal?.created_date;
-  const clientName = statementValue(snapshot?.project?.client_name) || null;
+
   const isDesignedPack = reportType !== 'single';
   // A high-channel-count design (9.1.6, or 15 or more discrete channels) never
   // prints an added-speaker or spacing upgrade: a report generated before that
@@ -812,7 +814,7 @@ export default function ProposalPackDocument({
         <ProposalCoverPage
           projectName={projectName}
           clientName={clientName}
-          dealerName={dealerName}
+
           projectReference={projectReference}
           versionNames={versionNames}
           proposalType={reportType}
