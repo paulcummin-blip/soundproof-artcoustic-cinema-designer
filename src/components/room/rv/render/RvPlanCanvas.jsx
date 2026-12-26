@@ -21,6 +21,7 @@ import RvSeatLayer from "@/components/room/rv/render/RvSeatLayer";
 import PlanMessages from "@/components/room/PlanMessages";
 import RvSeatHudLayer from "@/components/room/rv/render/RvSeatHudLayer";
 import SpeakerInfoTooltip from "@/components/room/speakerInfo/SpeakerInfoTooltip";
+import { LiveImpactPreview } from "@/components/room/LiveImpactPreview";
 import SeatingDragImpactCard from "@/components/room/SeatingDragImpactCard";
 import RvRoomElementDragDims from "@/components/room/rv/render/RvRoomElementDragDims";
 import RvMlpDragDims from "@/components/room/rv/render/RvMlpDragDims";
@@ -270,6 +271,16 @@ export default function RvPlanCanvas({
   );
 
   // C3.28B — overhead lateral compromise warning (uses canonical lateralMode metadata)
+  const kind = dragImpact?.kind;
+  const moving = dragImpact?.cardVisible && dragImpact.isActive && !measureMode;
+  const previewGeometry = moving && dragImpact.inputs && ['speaker', 'seat', 'mlpMarker'].includes(kind);
+  const ImpactCard = previewGeometry ? LiveImpactPreview : SeatingDragImpactCard;
+  const movingItem = !moving ? null : kind === 'speaker'
+    ? placedLive?.find(s => s.id === (draggedItemId ?? liveById?.keys().next().value))
+    : kind === 'seat' ? seatsLive?.find(s => s.id === draggedItemId)
+    : kind === 'sub' ? frontLive?.find((s,i) => (s.id || 'front-sub-'+i) === draggedItemId)
+      || rearLive?.find((s,i) => (s.id || 'rear-sub-'+i) === draggedItemId)
+    : kind === 'mlpMarker' ? mlpDragInfo : null;
   const overheadLateralMode = overheadZones?.lateralMode || null;
   const overheadWarningText =
     overheadLateralMode === "outer-seats-excluded"
@@ -849,7 +860,13 @@ export default function RvPlanCanvas({
 
         {/* UNIVERSAL DRAG RP22/RP23 IMPACT CARD */}
         {!measureMode && dragImpact?.cardVisible && (
-          <SeatingDragImpactCard
+          <ImpactCard
+            key={kind || 'settled'}
+            draft={previewGeometry ? { inputs: dragImpact.inputs, app: appState, speakers: placedLive,
+              seats: seatsLive, kind, marker: mlpDragInfo,
+              tick: kind === 'speaker' ? liveById : kind === 'seat' ? seatDragTick : mlpDragInfo } : undefined}
+            motion={moving ? { kind, item: movingItem, projector: projectorDragInfo, element: roomElementDragInfo,
+              bass: dragImpact.bass, updating: dragImpact.bassUpdating } : null}
             baseline={dragImpact.baseline}
             live={dragImpact.live}
             seatingPositions={seatingPositions}
