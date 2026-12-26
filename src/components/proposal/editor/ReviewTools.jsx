@@ -65,7 +65,7 @@ export function EditPassage({item,layer,reviewAccess,onSaved,onClose,disabled,on
  </div>
 }
 
-export function EditPhoto({item,records,save,busy,close}){
+export function EditPhoto({item,records,projectPhotos=[],save,busy,close}){
  const [photo,change]=useState(item.photo||{x:50,y:50,zoom:1});
  const drag=useRef(null);
  function start(e){
@@ -89,13 +89,23 @@ export function EditPhoto({item,records,save,busy,close}){
  const shown=available.filter(r=>!cat||r.category===cat);
  return <div className="space-y-4">
    <h2 className="text-2xl">{item.slot==='cover'?'Cover photograph':'Photograph'}</h2>
-   <p className="text-sm">Drag the photograph to frame it. Zoom in with the crop slider for more room to move.</p>
+   <p className="text-sm">Choose a photograph below, then drag to frame it. Use the crop slider to zoom in.</p>
    <div onPointerDown={start} onPointerMove={pan} onLostPointerCapture={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onPointerUp={()=>{drag.current=null}} className="touch-none select-none [-webkit-touch-callout:none] cursor-grab active:cursor-grabbing overflow-hidden bg-[#e2e4dc] rounded-md mx-auto" style={{aspectRatio:item.ratio,width:'min(100%, '+(34*item.ratio)+'vh)'}}>
     <img draggable={false} alt="Proposed crop" className="w-full h-full" src={photo.url||item.url} style={photoStyle(photo)}/>
    </div>
    {['x','y','zoom'].map((k,i)=><label className="flex items-center gap-3 text-sm" key={k}><span className="w-24">{['Horizontal','Vertical','Crop'][i]}</span><input type="range" className="flex-1 min-w-0 h-11 accent-[#213428]" min={i===2?1:0} max={i===2?2:100} value={photo[k]} step={i===2?0.05:1} onChange={e=>change({...photo,[k]:Number(e.target.value)})}/></label>)}
    <div className="flex gap-2 flex-wrap"><button disabled={busy} className={action04} onClick={()=>save(photo)}>Save image</button>
+    <button disabled={busy} type="button" className={soft04} onClick={()=>change(p=>({...p,x:50,y:50,zoom:1}))}>Reset crop</button>
     <button disabled={busy} className={soft04} onClick={()=>save(null)}>{item.slot.startsWith("slot-extra-")?"Remove image":"Restore original"}</button><button className={soft04} onClick={close} disabled={busy}>Cancel</button></div>
+   {projectPhotos.length>0&&<section>
+    <h3 className="mb-2">Project photographs</h3>
+    <div className="grid grid-cols-2 gap-2">{projectPhotos.map((a,i)=><button key={a.id} type="button" disabled={busy}
+      aria-label={'Choose project photograph '+(i+1)} aria-pressed={photo.source==='project'&&photo.id===a.id}
+      className={'rounded overflow-hidden min-h-11 '+(photo.id===a.id?'ring-2 ring-[#35513c]':'')}
+      onClick={()=>change({source:'project',id:a.id,url:a.file_url,x:50,y:50,zoom:1})}>
+      <img draggable={false} alt={a.caption||a.slot||'Project photograph'} loading="lazy" className="object-cover w-full aspect-[3/2]" src={a.file_url}/>
+    </button>)}</div>
+   </section>}
    <div className="flex items-center justify-between gap-2"><h3>Artcoustic Library</h3>
    <select aria-label="Image category" className="border rounded px-2 py-1 bg-white text-sm" value={cat} onChange={e=>filter(e.target.value)}>
    <option value="">All images</option>{[...new Set(available.map(r=>r.category).filter(Boolean))].map(c=><option key={c} value={c}>{c.replaceAll('_',' ')}</option>)}</select></div>
