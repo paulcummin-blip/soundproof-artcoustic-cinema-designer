@@ -161,6 +161,39 @@ export function selectArtcousticFallbackImages({ records = [], seed = '', limit 
  */
 export function withArtcousticFallback({ projectImages = [], fallbackRecords = [], seed = '' } = {}) {
   const project = Array.isArray(projectImages) ? projectImages : [];
+  // Reserve different installation views for the two ends of a stock photography
+  // sequence. Private photographs, dedicated placements and drawings keep priority.
+  const selected = project.filter(isUsableInProposal);
+  const stock = selected.filter(a => a.usage !== 'cover');
+  const libraryOnly = stock.every(a => (a.artcoustic_library_id || a.artcoustic_label)
+    && !a.section_target && (!a.image_purpose || a.image_purpose==='other') && !a.comparison_group && !a.seating_style
+    && (!a.image_presentation || ['full_width','full-width'].includes(a.image_presentation)));
+  if (libraryOnly && (!selected.length || stock.length)) {
+    const approved = (fallbackRecords || []).filter(r => r.file_url && !r.archived);
+    const rooms = approved.filter(r => ['cinema','media_room'].includes(r.category) &&
+      !r.product_model && !/spitfire|sub\s*\d|loudspeaker|evolve|detail|equipment/i.test(r.name||''))
+      .sort((a,b)=>String(a.file_name||a.name).localeCompare(String(b.file_name||b.name),'en',{numeric:true}));
+    const used = new Set(project.map(a=>a.file_url));
+    const extras = [];
+    for (const r of rooms) {
+      if(used.has(r.file_url))continue;
+      const stem = String(r.file_name||r.id).replace(/\s*\(\d+\)(?=\.)/,'');
+      if(used.has(stem))continue;
+      used.add(stem);used.add(r.file_url);
+      extras.push({id:'artcoustic-image-'+r.id,file_url:r.file_url,usage:'gallery',
+        is_artcoustic_fallback:true,artcoustic_category:r.category,caption:ARTCOUSTIC_IMAGE_CAPTION,
+        roomRole:extras.length?'opening':'closing'});
+      if(extras.length===2)break;
+    }
+    if(extras.length){
+      const enriched = project.map(a=>{
+        const record=approved.find(r=>r.id===a.artcoustic_library_id||r.file_url===a.file_url);
+        return {...a, editorialSubject:[record?.product_model,record?.name,a.artcoustic_label].filter(Boolean).join(' ')};
+      });
+      const others = selected.length ? [] : selectArtcousticFallbackImages({records:approved.filter(r=>!used.has(r.file_url)),seed,limit:3});
+      return [...enriched,...extras,...others];
+    }
+  }
   if (hasProjectSpecificImagery(project)) return project;
   const fallback = selectArtcousticFallbackImages({ records: fallbackRecords, seed });
   return fallback.length > 0 ? [...project, ...fallback] : project;
