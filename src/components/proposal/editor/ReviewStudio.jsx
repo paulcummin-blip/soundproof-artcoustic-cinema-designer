@@ -157,28 +157,10 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     const info=['.pp-cinema-view img','.pp-cinema-photo img','.pp-body p','.pp-cinema-notes p','.pp-header__title','.pp-body h2','.pp-method__body p'].map(s=>{
      const els=Array.from(doc.querySelectorAll(s));return s+' '+els.length+' '+[...new Set(els.map(e=>doc.defaultView.getComputedStyle(e).fontSize))].join('/');
     }).join(' | ');
-    let debug='';
-    if(!doc.querySelector('.pp-cinema-view img')){
-     try{
-      const {diagramIdentity,matchesDiagram}=await import('../print/cinemaOverview.js');
-      const i=diagramIdentity(p);
-      if(!i)debug='No diagram id '+[!!p.version_id,!!p.engineering_snapshot?.identity?.engineeringFingerprint,!!p.metadata?.source_identity?.engineering_fingerprint];
-      else{
-        const f=await import('@/components/engineering/versionedEngineeringAuthority');
-        const rec=await f.fetchDurablePublication(i.project,i.version,{engineeringFingerprint:i.fingerprint});
-        const rm=rec.publication?.report_snapshot?.report_project;
-        debug='Drawing status '+[rec.status,rec.readState,!!rec.acknowledgement?.durably_published,rec.version?.id===i.version,rec.publication?.engineering_fingerprint===i.fingerprint,rm?.project_id===i.project,rm?.version_id===i.version];
-        if(matchesDiagram(i,rec)){
-          const {roomIllustration}=await import('../print/glanceRoomView.js');
-          debug+=' canvas '+!!(await roomIllustration(p));
-        }
-      }
-     }catch(err){debug='Diagram: '+err.message}
-    }
-    status(info+debug);
+    const debug=res.pages.map(x=>x.label).join(' / ');
     const artifact=await captureCompositionToPdf({...res.snapshot,onProgress:({message})=>status(message)});
     if(artifact.pageCount!==res.snapshot.compositionInventory.length)throw Error('Page mismatch');
-    setProof({artifact,filename:'Layout-proof.pdf'});
+    setProof({artifact,viewUrl:URL.createObjectURL(artifact.blob),filename:'Layout-proof.pdf'});
     status(artifact.pageCount+' sheets. '+info+' '+debug);
    }catch(e){status('Proof failed '+e.message+' drawing '+!!box.contentDocument.querySelector('.pp-cinema-view img'))}
    finally{res?.dispose?.();box.remove()}
@@ -189,7 +171,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     <p>The approved PDF is in the Project Library. Start a new revision to make changes. The original stays as issued.</p>
     <div className="flex flex-wrap gap-3 mt-6"><button className={soft04} onClick={library}>Project Library</button>
       {translate}
-      <button className={action04} onClick={revise}>New revision</button></div>{canShowLayoutFixture&&!shared&&v?.valid&&<div className="py-6"><button className={soft04} onClick={previewLayouts}>Preview layout proof</button><p>{busy}</p>{proof?.artifact&&<button className={soft04} onClick={download}>Save proof PDF</button>}</div>}{pages}</article>;
+      <button className={action04} onClick={revise}>New revision</button></div>{canShowLayoutFixture&&!shared&&v?.valid&&<div className="py-6"><button className={soft04} onClick={previewLayouts}>Preview layout proof</button><p>{busy}</p>{proof?.artifact&&<a className={soft04} target="_blank" rel="noopener" href={proof.viewUrl}>Open layout proof PDF</a>}</div>}{pages}</article>;
  const editing=stage==='edit',checking=stage==='proof';
  return <div className="h-screen flex flex-col min-h-0 bg-[#ecece8] text-[#202e25]">
   <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white py-4 px-6">
