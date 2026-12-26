@@ -23,7 +23,7 @@ import {
 } from '@/components/report/typography/reportTypography';
 
 const BODY = '#3E4349';
-const LEVELS = [
+export const RP22_LEVEL_DEFINITIONS = [
   ['Level 1', 'The minimum level of performance necessary to convey basic artistic intent.'],
   ['Level 2', 'A higher level of performance that more accurately conveys artistic intent.'],
   ['Level 3', 'Meets or exceeds reference commercial cinema exhibition standards.'],
@@ -69,7 +69,7 @@ export default function HowToReadThisReportPage() {
       </div>
 
       <Section title="CEDIA RP22 - Immersive Audio Performance Levels">
-        {LEVELS.map(([level, meaning]) => (
+        {RP22_LEVEL_DEFINITIONS.map(([level, meaning]) => (
           <div key={level} style={{ fontSize: '10pt', lineHeight: 1.55, marginTop: '1mm' }}>
             <strong>{level}</strong> – {meaning}
           </div>
