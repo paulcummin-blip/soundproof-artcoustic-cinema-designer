@@ -527,7 +527,7 @@ export default function ProposalPackDocument({
                 dangerouslySetInnerHTML={{ __html: body }}
               />
             ) : null}
-            <KeyPerformanceHighlightsTable
+            <KeyPerformanceHighlightsTable printed
               rows={section.metadata?.highlight_rows}
               comparisonRows={comparisonRows}
               comparisonVersions={comparisonVersions}
