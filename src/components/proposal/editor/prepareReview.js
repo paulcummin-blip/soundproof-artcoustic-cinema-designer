@@ -74,6 +74,12 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
    const product=library?.category==='product'||library?.category==='detail'||/Artcoustic (product|detail) photography/i.test(ending.alt);
    const protectedPhoto=original?.privateReference||original?.comparison_group||(original?.image_purpose==='whole_room'&&!product)||
      ending.dataset.purpose==='layout_drawing'||ending.dataset.presentation==='detail'||original?.section_target==='overall_design'||original?.section_target==='conclusion';
+   if(art&&!protectedPhoto&&!rooms.includes(library)){
+     ending.dataset.photoSlot=slot;
+     ending.style.setProperty('width','100%','important');
+     ending.style.setProperty('height','124mm','important');
+     ending.style.setProperty('max-height','none','important');
+   }
    if(art&&!protectedPhoto&&!layout[slot]?.id&&!layout[slot]?.url&&!rooms.includes(library)){
      // An approved wide cinema view can also reprise the front cover in
      // landscape when no additional room photograph is available.
@@ -86,11 +92,7 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
        if(probe.naturalWidth>=1.2*probe.naturalHeight){room=candidate;break;}
      }
      const url=room?.file_url||APPROVED_DEALER_BRANDING.hero_background_url;
-     ending.dataset.photoSlot=slot;
      ending.dataset.roomIllustration='yes';
-     ending.style.setProperty('width','100%','important');
-     ending.style.setProperty('height','124mm','important');
-     ending.style.setProperty('max-height','none','important');
      automatic[slot]={url,id:room?.id||null,x:layout[slot]?.x??50,y:layout[slot]?.y??50,zoom:layout[slot]?.zoom??1};
    }
  }
