@@ -151,6 +151,7 @@ export function selectArtcousticFallbackImages({ records = [], seed = '', limit 
     usage: 'gallery',
     is_artcoustic_fallback: true,
     artcoustic_category: record.category,
+    editorialSubject: [record.product_model,record.name].filter(Boolean).join(' '),
   }));
 }
 
@@ -190,7 +191,15 @@ export function withArtcousticFallback({ projectImages = [], fallbackRecords = [
         const record=approved.find(r=>r.id===a.artcoustic_library_id||r.file_url===a.file_url);
         return {...a, editorialSubject:[record?.product_model,record?.name,a.artcoustic_label].filter(Boolean).join(' ')};
       });
-      const others = selected.length ? [] : selectArtcousticFallbackImages({records:approved.filter(r=>!used.has(r.file_url)),seed,limit:3});
+      const pool = approved.filter(r=>!used.has(r.file_url));
+      const others = [];
+      if(!selected.length){
+        for(const subject of [/architect|overhead|ceiling|surround|evolve/i,/sub\s*\d|subwoofer/i,/spitfire|\bq\s*\d/i]){
+          const choice=pool.find(r=>!used.has(r.file_url)&&subject.test([r.product_model,r.name].join(' ')));
+          if(choice){used.add(choice.file_url);others.push(...selectArtcousticFallbackImages({records:[choice],seed,limit:1}));}
+        }
+        if(others.length<3)others.push(...selectArtcousticFallbackImages({records:pool.filter(r=>!used.has(r.file_url)),seed,limit:3-others.length}));
+      }
       return [...enriched,...extras,...others];
     }
   }
