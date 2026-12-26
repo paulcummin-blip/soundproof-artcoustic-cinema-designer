@@ -61,8 +61,10 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
  for(const [role,pattern] of [['overall_design',null],['system_design_summary',null],
    ['dynamic_range',/sub\s*\d/i],['timbre_matching',/spitfire|\bq\s*\d/i]]){
    const sheet=clone.querySelector('[data-editorial-section="'+role+'"]')?.closest('.pp-page')||clone.querySelector('.pp-page--'+role);
-   const img=sheet?.querySelector('figure.pp-media img');
-   if(!img||!/^Artcoustic (?:.*product photography|detail photography|imagery)/i.test(img.alt))continue;
+   const img=clone.querySelector('[data-editorial-section="'+role+'"] figure.pp-media img') ||
+      (role==='overall_design'?clone.querySelector('img[data-photo-slot][alt*="product photography"].pp-media--closing-feature, .pp-media--closing-feature img'):null) ||
+      sheet?.querySelector('figure.pp-media img');
+   if(!img||Object.hasOwn(automatic,img.dataset.photoSlot)||!/^Artcoustic (?:.*product photography|detail photography|imagery)/i.test(img.alt))continue;
    const slot=img.dataset.photoSlot;
    if(layout[slot]||img.dataset.purpose==='layout_drawing'||img.dataset.presentation==='detail')continue;
    const original=projectPhotos.find(a=>a.file_url===img.getAttribute('src'));
@@ -70,7 +72,7 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
    const subject=r=>[r.product_model,r.name].join(' ');
    const catalogue=stock.find(r=>r.id===original?.artcoustic_library_id||r.file_url===img.getAttribute('src'));
    if(pattern&&catalogue&&pattern.test(subject(catalogue)))continue;
-   const text=sheet.textContent||'';
+   const text=sheet?.textContent||'';
    const normalise=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
    const match=pattern?stock.find(r=>r.category==='product'&&pattern.test(subject(r))&&
       !used.has(r.file_url)&&normalise(r.product_model||r.name).length>=3&&
