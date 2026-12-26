@@ -148,7 +148,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
  async function previewLayouts(){
    if(!canShowLayoutFixture||shared||!v?.valid||!context.projectName||!layer.document_issued)return;
    const box=document.createElement('iframe');
-   box.style.cssText='position:fixed;top:0;left:-2000px;width:860px;height:1100px';
+   box.style.cssText='position:fixed;top:0;left:0;width:860px;height:740px;visibility:hidden;pointer-events:none';
    box.setAttribute('sandbox','allow-same-origin');document.body.appendChild(box);let res;
    try{
     status('Preparing layout proof…');
@@ -157,11 +157,30 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     const info=['.pp-cinema-view img','.pp-cinema-photo img','.pp-body p','.pp-cinema-notes p','.pp-header__title','.pp-body h2','.pp-method__body p'].map(s=>{
      const els=Array.from(doc.querySelectorAll(s));return s+' '+els.length+' '+[...new Set(els.map(e=>doc.defaultView.getComputedStyle(e).fontSize))].join('/');
     }).join(' | ');
+    let debug='';
+    if(!doc.querySelector('.pp-cinema-view img')){
+     try{
+      const {diagramIdentity,matchesDiagram}=await import('../print/cinemaOverview.js');
+      const i=diagramIdentity(p);
+      if(!i)debug='No diagram id '+[!!p.version_id,!!p.engineering_snapshot?.identity?.engineeringFingerprint,!!p.metadata?.source_identity?.engineering_fingerprint];
+      else{
+        const f=await import('@/components/engineering/versionedEngineeringAuthority');
+        const rec=await f.fetchDurablePublication(i.project,i.version,{engineeringFingerprint:i.fingerprint});
+        const rm=rec.publication?.report_snapshot?.report_project;
+        debug='Drawing status '+[rec.status,rec.readState,!!rec.acknowledgement?.durably_published,rec.version?.id===i.version,rec.publication?.engineering_fingerprint===i.fingerprint,rm?.project_id===i.project,rm?.version_id===i.version];
+        if(matchesDiagram(i,rec)){
+          const {roomIllustration}=await import('../print/glanceRoomView.js');
+          debug+=' canvas '+!!(await roomIllustration(p));
+        }
+      }
+     }catch(err){debug='Diagram: '+err.message}
+    }
+    status(info+debug);
     const artifact=await captureCompositionToPdf({...res.snapshot,onProgress:({message})=>status(message)});
     if(artifact.pageCount!==res.snapshot.compositionInventory.length)throw Error('Page mismatch');
     setProof({artifact,filename:'Layout-proof.pdf'});
-    status(artifact.pageCount+' sheets. '+info+' '+(doc.querySelector('.pp-cinema')?.dataset.checkDrawing||''));
-   }catch(e){status('Proof failed '+e.message)}
+    status(artifact.pageCount+' sheets. '+info+' '+debug);
+   }catch(e){status('Proof failed '+e.message+' drawing '+!!box.contentDocument.querySelector('.pp-cinema-view img'))}
    finally{res?.dispose?.();box.remove()}
  }
  if(layer?.document_issued&&!saved)return <article className="bg-white mx-auto my-16 p-10 max-w-xl">
