@@ -1357,10 +1357,10 @@ const byId = useEntitiesById({
     liveSpeakerPositions, visiblePlanSpeakers, getCanonicalRole, getSpeakerModelMeta, mlp, lcrAimAngled, widthM,
   });
 
-  // Live Impact consumes the already-computed Room Designer authority passed
-  // through analysisResult. Re-running the complete RP22 engine here duplicated
-  // the canonical calculation on every project load and geometry update.
-  const liveRp22 = analysisResult || {};
+  // The baseline and the released result always come from the settled designer.
+  // Only the card reads the draft during the gesture.
+  const liveRp22 = analysisResult;
+  const impactActive = dragging || mlpGrabbed || !!liveSpeakerPositions;
 
   const {
     baselineRp22,
@@ -1369,7 +1369,8 @@ const byId = useEntitiesById({
     acceptBaseline,
     dismissCard,
     rebaseline,
-  } = useLiveImpactBaseline({ dragging, liveRp22, currentP20Results });
+  } = useLiveImpactBaseline({ dragging: impactActive, liveRp22, currentP20Results,
+    enabled: liveImpactMode !== 'off', scope: [_rvProjectId, _rvVersionId].join('/') });
 
   // Helper to commit draft sub positions to real state.
   // On release, this commits to BOTH:
@@ -2471,10 +2472,13 @@ const idsClip = (ids && ids.clip) ? ids.clip : 'b44_clip_fallback';
         draftSpeakersRef={draftSpeakersRef}
         speakerDragTick={speakerDragTick}
         liveSpeakerPositions={liveSpeakerPositions}
-        dragImpact={{ baseline: baselineRp22, live: liveRp22, baselineP20Results, currentP20Results, isActive: !!dragging, cardVisible: liveImpactMode !== 'off' }}
+        dragImpact={{ baseline: baselineRp22, live: liveRp22, baselineP20Results, currentP20Results,
+          inputs: props.impactInputs, kind: mlpGrabbed ? 'mlpMarker' : dragType || (liveSpeakerPositions ? 'speaker' : null),
+          isActive: impactActive, cardVisible: liveImpactMode !== 'off' && (impactActive || showLiveImpactCard),
+          bass: sharedBassResults?.roomPreviewResult, bassUpdating: sharedBassResults?.roomPreviewUpdating }}
         onAcceptBaseline={acceptBaseline}
         onDismissCard={dismissCard}
-        isPostDrag={!dragging && showLiveImpactCard}
+        isPostDrag={!impactActive && showLiveImpactCard}
         liveImpactMode={liveImpactMode}
         roomElementDragInfo={roomElementDragInfo}
         projectorDragInfo={projectorDragInfo}
