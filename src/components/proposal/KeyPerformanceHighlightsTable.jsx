@@ -1,5 +1,6 @@
 import React from 'react';
 import RP22GradingPill from '@/components/ui/RP22GradingPill';
+import { getCategoryBannerColour, PARAM_CATEGORY_BANNER_TEXT } from '@/components/report/technical/technicalParameterMeta';
 import { RP22_LEVEL_DEFINITIONS } from '@/components/report/HowToReadThisReportPage';
 import { selectProposalSuccesses } from '@/components/proposal/keyPerformanceHighlightsAuthority';
 import { resolveComparisonDisplay } from '@/components/proposal/comparisonDisplayAuthority';
@@ -93,8 +94,8 @@ function RP22LevelKey({ printed }) {
         CEDIA RP22
         <span aria-hidden="true" style={{ flex: 1, borderTop: '1px solid #C1B6AD' }} />
       </div>
-      <div style={{ ...proposalRoleStyle('body'), display: 'grid', rowGap: '1.3mm',
-        ...(printed ? { fontSize: 'var(--pp-body-size, 11pt)' } : {}), lineHeight: 1.35 }}>
+      <div style={{ ...proposalRoleStyle('caption'), display: 'grid', rowGap: '1.3mm', letterSpacing: 'normal',
+        ...(printed ? { fontSize: 'var(--pp-label-size, 8.5pt)' } : {}), lineHeight: 1.35 }}>
         {RP22_LEVEL_DEFINITIONS.map(([name, meaning]) => (
           <div key={name} style={{ display: 'flex', alignItems: 'center', gap: '3mm' }}>
             <RP22GradingPill level={name.replace('Level ', 'L')} variant={printed ? 'print' : 'app'} />
@@ -217,7 +218,7 @@ export default function KeyPerformanceHighlightsTable({
         <tbody>
           {list.flatMap((row,i) => [
             row.category && row.category !== list[i-1]?.category ?
-              <tr key={'heading-'+row.category} data-highlight-heading="true"><th colSpan={3} style={{textAlign:'left',background:'#e4ebe6',color:'#20382c',letterSpacing:'0.09em',textTransform:'uppercase',padding:'1.25mm 2mm',fontSize:'10pt',fontWeight:600}}>{row.category}</th></tr> : null,
+              <tr key={'heading-'+row.category} data-highlight-heading="true"><th colSpan={3} style={{textAlign:'left',background:getCategoryBannerColour(row.category),color:PARAM_CATEGORY_BANNER_TEXT,printColorAdjust:'exact',WebkitPrintColorAdjust:'exact',letterSpacing:'0.09em',textTransform:'uppercase',padding:'1.25mm 2mm',fontSize:'10pt',fontWeight:600}}>{row.category}</th></tr> : null,
             // The row's own identity travels with it, so the measured compositor
             // can decide which rows a one-sheet summary carries without this
             // component knowing anything about the sheet it is printed on.
