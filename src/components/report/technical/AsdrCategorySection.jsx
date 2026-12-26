@@ -16,6 +16,7 @@
  * in print; the detailed parameter section provides the full evidence.
  */
 import React from "react";
+import { getCategoryColour } from "./technicalParameterMeta";
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
 
 import {
@@ -134,7 +135,7 @@ export default function AsdrCategorySection({ label, primary, secondary }) {
         style={{
           fontSize: reportTypeSize("sectionHeading"),
           fontWeight: 700,
-          color: COLORS.primary,
+          color: getCategoryColour(label),
           letterSpacing: "0.08em",
           fontFamily: FONT_HEADING,
           textTransform: "uppercase",
