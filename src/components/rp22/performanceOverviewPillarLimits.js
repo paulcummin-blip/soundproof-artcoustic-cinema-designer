@@ -39,8 +39,8 @@ import {
 
 export const PILLAR_RANGES = Object.freeze({
   "Spatial Resolution": [1, 11],
-  "Dynamic Range": [12, 16],
-  "Timbre Matching": [17, 21],
+  "Dynamic Range": [12, 15],
+  "Timbre Matching": [16, 21],
 });
 
 export const PILLAR_ORDER = Object.keys(PILLAR_RANGES);
