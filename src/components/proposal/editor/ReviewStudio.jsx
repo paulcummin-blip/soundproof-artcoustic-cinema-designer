@@ -65,7 +65,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
   const timeout=setTimeout(()=>{if(live)warn('The pages are taking longer than expected. Check the images and try again.');},35000);
   const tick=requestAnimationFrame(async()=>{
    try{
-    const result=await prepareReview({frame:frame.current,documentType:type,layer,projectPhotos,records,onSelect,position:scroll.current,valid:()=>live});
+    const result=await prepareReview({frame:frame.current,proposal:p,documentType:type,layer,projectPhotos,records,onSelect,position:scroll.current,valid:()=>live});
     if(!live)return;
     dispose=result.dispose;show(result);setReady(true);warn('');
    }catch(e){if(live)warn(messageOf(e));}finally{clearTimeout(timeout);}
