@@ -148,7 +148,13 @@ export function fitHighlightsSection(page, measure = pageMeasurement) {
     guard -= 1;
     const rows = printedRows(table);
     if (!table || rows.length <= HIGHLIGHT_LEGIBLE_FLOOR) break;
-    const key = nextHighlightRowToDrop(rows);
+    // In a curated summary, preserve one success per area and trim the lowest
+    // weighted extra first. An L1 target met is a success, not a limitation.
+    const scored = rows.filter(r => Number(r.node.dataset.successScore) > 0);
+    const key = scored.length && scored.length === rows.length
+      ? scored.filter(r => scored.some(other => other !== r && other.area === r.area))
+          .sort((a,b) => Number(a.node.dataset.successScore) - Number(b.node.dataset.successScore))[0]?.key
+      : nextHighlightRowToDrop(rows);
     const target = rows.find((row) => row.key === key) || rows[rows.length - 1];
     target.node.remove();
     fitted = fitsCompleteComposition(page, measure);
