@@ -21,6 +21,7 @@
  */
 
 import React from 'react';
+import CinemaOverview from './CinemaOverview';
 import ProposalPageHeader from '@/components/proposal/print/ProposalPageHeader';
 import ProposalFactCards from '@/components/proposal/print/ProposalFactCards';
 import ProposalProductTable from '@/components/proposal/print/ProposalProductTable';
@@ -69,6 +70,9 @@ export default function AtAGlancePage({
     && base.systemCards.length === 0
     && base.packageRows.length === 0;
   if (isEmpty) return null;
+  if (!isComparison) {
+    return <CinemaOverview number={number} projectName={projectName} snapshot={snapshot} base={base} />;
+  }
 
   return (
     <section className="proposal-print-section pp-page pp-page--glance">
