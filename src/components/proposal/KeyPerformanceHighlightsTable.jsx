@@ -1,4 +1,6 @@
 import React from 'react';
+import RP22GradingPill from '@/components/ui/RP22GradingPill';
+import { selectProposalSuccesses } from '@/components/proposal/keyPerformanceHighlightsAuthority';
 import { resolveComparisonDisplay } from '@/components/proposal/comparisonDisplayAuthority';
 import { proposalRoleStyle } from '@/components/proposal/typography/proposalTypography';
 import { excludeClientFacingRows } from '@/components/proposal/designIndexRowAuthority';
@@ -88,6 +90,7 @@ export default function KeyPerformanceHighlightsTable({
   proposalComparisonTable = null,
   viewingResult = null,
   snapshot = null,
+  printed = false,
   className = '',
 }) {
   const display = resolveComparisonDisplay(comparisonRows, comparisonVersions, proposalComparisonTable);
@@ -162,7 +165,8 @@ export default function KeyPerformanceHighlightsTable({
   // their ASDR importance, their area's relevance and the result they reached.
   // The selection is a presentation decision — the stored rows are never modified.
   const frozenSummary = buildClientSummaryRows(snapshot);
-  const list = frozenSummary.length > 0
+  const selected = selectProposalSuccesses(snapshot);
+  const list = selected !== null ? selected : frozenSummary.length > 0
     ? frozenSummary
     : buildHighlightDisplayRows(curateSummaryHighlights(rows), { viewingResult });
   if (list.length === 0) return null;
@@ -194,7 +198,7 @@ export default function KeyPerformanceHighlightsTable({
                   the figure: one entry per line, so a row that carries three
                   results reads as three stated results rather than one anonymous
                   run of levels. */}
-              <td className={`${CELL} text-[#1B1A1A] whitespace-pre-line`} style={proposalRoleStyle('body')}>{row.result}</td>
+              <td className={`${CELL} text-[#1B1A1A] whitespace-pre-line`} style={proposalRoleStyle('body')}>{row.level && selected !== null ? <span style={{display:'inline-flex',alignItems:'center',gap:'0.4em',flexWrap:'wrap'}}><span>P{row.id}</span><RP22GradingPill level={row.level} variant={printed ? 'print' : 'app'} /><span>{row.result}</span></span> : row.result}</td>
               <td className={`${CELL} text-[#625143]`} style={proposalRoleStyle('body')}>{row.gain}</td>
             </tr>
           ))}
