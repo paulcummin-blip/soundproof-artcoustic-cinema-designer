@@ -165,7 +165,8 @@ export default function ProposalCoverPage({
           objectFit: 'cover',
           // The crop is framed on the planned focal point; centre / middle until
           // one is chosen, which is the framing the cover has always used.
-          objectPosition: objectPositionForFocalPoint(focalPoint),
+          objectPosition: !coverImageUrl && backgroundSrc === APPROVED_DEALER_BRANDING.hero_background_url
+            ? '0% 50%' : objectPositionForFocalPoint(focalPoint),
           filter: 'brightness(0.94)',
         }}
       />
