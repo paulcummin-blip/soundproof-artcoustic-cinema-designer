@@ -796,6 +796,55 @@ ${proposalPackPageBreakCss()}
           gap: 8mm;
         }
       }
+      /* Client proposal editorial sheets. Shared by review and print before measurement. */
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--system_design_summary:not(.pp-page--continuation) {
+        background-color: #f1eee8 !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--system_design_summary .pp-header__title,
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-header__title {
+        font-size: 23pt !important;
+        letter-spacing: .085em !important;
+        line-height: 1.14 !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--system_design_summary .pp-header__title {
+        color:#53232d !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--system_design_summary .pp-header__kicker {
+        color:#795f54 !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page [data-editorial-section="system_design_summary"][data-editorial-composition="opening"] .pp-body > p:first-of-type {
+        color: #332c28 !important; font-size: 13pt !important; line-height: 1.38 !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page .pp-pillar .pp-header__title {
+        font-size: 19pt !important; letter-spacing:.105em !important;
+        color:#522730 !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page .pp-pillar .pp-header__rule,
+      body.proposal-export-mode .proposal-print-portal .pp-page--system_design_summary .pp-header__rule {
+        width: 23mm; height: 1px; background-color:#937968 !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page .pp-pillar .pp-body {
+        margin-left:auto; max-width: 143mm;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design {
+        background-color:#242321 !important;
+        --pp-ink:#fffdfa; --pp-slate:#f4f1eb; --pp-warm:#d8caba; --pp-stone:#d8caba;
+        print-color-adjust: exact; -webkit-print-color-adjust: exact;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-body,
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-body p,
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-header__title {
+        color:#fffdfa !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-body p {
+        font-size:13pt !important;line-height:1.45 !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design figcaption {
+        color:#d8caba !important;
+      }
+      body.proposal-export-mode .proposal-print-portal .pp-page.pp-page--overall_design .pp-header__rule {
+        width:23mm; background-color:#d8caba !important;
+      }
     `}</style>
   );
 }
