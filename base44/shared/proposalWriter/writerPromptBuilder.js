@@ -231,6 +231,27 @@ export function writerOutputJsonSchema(sections = null) {
  * @param {Object} input.input — buildWriterInput output
  * @returns {string}
  */
+// Project Report and Proposal share teaching material. Select only client
+// guidance from static instructions. Never filter input, evidence or user prose.
+function finishedRoomGuidance(guide) {
+  return guide.split('\n').filter(line=>![
+    '- Language for an honest limitation:', '- Clients trust honesty. A stated limitation',
+    '- If the room introduces a compromise', '- Do not automatically praise the design.',
+    '- If another approach would normally be preferred', '- Explain the design principle that is affected.',
+    '- Acknowledge the practical constraint', '- Explain what the selected arrangement achieves within',
+    'PREFER: "The rear row sets the practical limit', 'Present a real constraint as a considered design decision.',
+    'Make a statement of that kind only where', '=== TRADE-OFFS ARE DESIGN DECISIONS',
+    'CHALLENGE THE DESIGN, DO NOT PRAISE IT', 'WHEN THE DESIGN INVOLVES A COMPROMISE'
+  ].some(prefix=>line.trimStart().startsWith(prefix))).join('\n')
+   .replace('the important practical compromise where one is relevant','the benefit that matters most in daily use')
+   .replace('The relevant constraints and trade-offs.', 'Outstanding decisions that still affect the owner, only if verified.')
+   .replace('the practical constraints of the room;', '')
+   .replace('which lower results are conscious trade-offs;', '')
+   .replace('how the competing priorities were balanced, which decisions carry the most value, why a compromise is reasonable where the interpretation records one,', 'which choices will matter most when watching a film,')
+   .replace("state the design's compromises as honestly as its strengths", "state any outstanding material consequence honestly once")
+   .replace('Suitable clearance around the seating helps reduce the acoustic compromise that comes with sitting hard against a boundary.', 'Where there is space behind a row, rear effects can come from some distance behind the listener.');
+}
+
 export function buildWriterPrompt({ input, briefRevision = null, correction = null } = {}) {
   if (!input || typeof input !== 'object' || !input.evidence_pack?.pack_fingerprint) {
     throw new Error('A writer input built from the frozen evidence pack is required: the writer is given no other source.');
@@ -254,7 +275,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
   const cinema = cinemaReading(input);
   const writingAuthority = isDesignIntent
     ? buildDesignIntentWritingAuthority()
-    : buildProposalWritingAuthority();
+    : finishedRoomGuidance(buildProposalWritingAuthority());
 
   // ADI LANGUAGE. The document decides the document-specific guidance; the
   // sections this input actually carries decide the specialist subjects, and the
@@ -297,7 +318,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     // THE PROFESSIONAL JUDGEMENT the copy is allowed to explain: the Sound Proof
     // design philosophy, carried whole as its own block. It adds no claim, changes
     // no rule and states no figure: the frozen evidence still governs every fact.
-    SOUND_PROOF_DESIGN_PHILOSOPHY,
+    isDesignIntent ? SOUND_PROOF_DESIGN_PHILOSOPHY : finishedRoomGuidance(SOUND_PROOF_DESIGN_PHILOSOPHY),
     'For each important choice, make the connection a client cares about. What do we want them to experience? What in this design makes that possible? Why will it matter when they sit down to watch a film? Weave the answers into the story in natural British English. Vary the order, never print those questions or repeat a three-part formula. For instance, if supported, explain how the screen speakers place a voice with the actor, so a conversation feels believable and the listener can follow the exchange even when the camera cuts away. Clear, crisp dialogue is a listening goal. Localisation alone cannot prove intelligibility. Never invent installer intent, a result or a guarantee. Use this as a way of thinking, never as stock copy.',
     '',
     '=== THE WRITER INPUT (your only source) ===',
@@ -384,10 +405,11 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     ] : []),
     'HUMAN SALES POLISH: no sentence of 10 or more words may appear verbatim in two sections. Never copy a complete evidence sentence between sections or change only a few words. Its statement is evidence, not mandatory prose. Preserve every fact, scope and claim ID while writing naturally.',
     NATURAL_REPETITION_RULE,
-    NATURAL_SECTION_RESPONSIBILITY_RULE,
-    'DESIGN JUDGEMENT: design_interpretation carries a design_philosophy block: what the client wants to achieve, which listening positions the brief or recorded designer reasoning prioritise (the assessment reference position is an engineering reference, never a priority), how the display and the seating were balanced, the practical constraints, the coverage approach, the bass approach, the strongest results, the lower results that are conscious trade-offs, and why the finished design suits this brief. Explain that reasoning where it is recorded, and never invent a reason, a priority, a budget or a decision it does not record. The best design is the one that most effectively satisfies the brief while balancing performance, practicality, aesthetics and cost, so a result below the highest available level is a legitimate design decision rather than a failure. Never present the highest available level as the objective regardless of cost or practical consequence. Where design_decisions carries a confirmed designer reason for a decision, that reason takes priority over a rationale the design_philosophy block inferred from the same evidence: the designer\'s own explanation is the authority for why that decision was made, and a competing inferred rationale is never substituted for it. The same standing belongs to the Optional Design Notes and the answered clarifications (clarification_answers). seating_story is an RP22 Primary-against-Secondary seat ranking and never an RP23 viewing assessment: it is background for your judgement, never a reason to compare rows for the client. The Client Brief sets which priorities the narrative follows; the verified engineering alone decides which performance claims may be made.',
+    isDesignIntent ? NATURAL_SECTION_RESPONSIBILITY_RULE : finishedRoomGuidance(NATURAL_SECTION_RESPONSIBILITY_RULE),
+    isDesignIntent ? 'DESIGN JUDGEMENT: design_interpretation carries a design_philosophy block: what the client wants to achieve, which listening positions the brief or recorded designer reasoning prioritise (the assessment reference position is an engineering reference, never a priority), how the display and the seating were balanced, the practical constraints, the coverage approach, the bass approach, the strongest results, the lower results that are conscious trade-offs, and why the finished design suits this brief. Explain that reasoning where it is recorded, and never invent a reason, a priority, a budget or a decision it does not record. The best design is the one that most effectively satisfies the brief while balancing performance, practicality, aesthetics and cost, so a result below the highest available level is a legitimate design decision rather than a failure. Never present the highest available level as the objective regardless of cost or practical consequence. Where design_decisions carries a confirmed designer reason for a decision, that reason takes priority over a rationale the design_philosophy block inferred from the same evidence: the designer\'s own explanation is the authority for why that decision was made, and a competing inferred rationale is never substituted for it. The same standing belongs to the Optional Design Notes and the answered clarifications (clarification_answers). seating_story is an RP22 Primary-against-Secondary seat ranking and never an RP23 viewing assessment: it is background for your judgement, never a reason to compare rows for the client. The Client Brief sets which priorities the narrative follows; the verified engineering alone decides which performance claims may be made.' :
+    "DESIGN JUDGEMENT. Use design_interpretation and its design_philosophy to understand the recommendation privately. Describe the owner's priorities and strongest supported outcomes. Use confirmed reasons from design_decisions and clarification_answers ahead of inferences. Never invent reasons, budget or priorities. The reference seat is not a priority designation. Never use seating_story to infer viewing performance. The verified engineering alone governs performance claims. Required material disclosures and requested comparisons remain in scope.",
     ...(!isDesignIntent ? [
-      'WHY THIS SPECIFICATION CARRIES THE JUDGEMENT: it is the strongest expression of professional design judgement in the document. It explains why this solution suits this particular room, how the competing priorities were balanced, which decisions carry the most value, why a compromise is reasonable where the interpretation records one, and what the client gains from the finished design. It reads as considered professional judgement from an experienced cinema designer, never as a list of products.',
+      'WHY THIS SPECIFICATION CARRIES THE JUDGEMENT: it is the strongest expression of professional design judgement in the document. It explains why this solution suits this particular room, which choices have the most value and how they affect the experience of watching a film. Go directly to the particular benefit, leaving out any lead-in about balancing competing demands or accommodating equipment. It reads as considered professional judgement from an experienced cinema designer, never as a list of products.',
       'VALUE AND SPECIFICATION DISCUSSION: never volunteer an unsolicited upgrade, invent an alternative specification, or promise a speculative performance improvement, and never write an opportunity as an instruction to change the finished design, a next step, a future correction or an upgrade path. Where the designer\'s brief explicitly asks about performance levels, specification choices or financial considerations, explain that requested subject in the section it belongs to, using only alternatives, trade-offs and considerations the frozen evidence or the design interpretation states. General explanation of a performance level and the practical or financial considerations involved is allowed when the brief requests it; a specific claim that a proposed alternative achieves a particular performance result still requires supporting evidence, cited from the allowed claims. Never invent prices, savings, alternative specifications, engineering outcomes or designer motivations.',
     ] : []),
     recommendationAuthority,
@@ -419,7 +441,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
     // it is written in, and how confidently an established principle is stated.
     NATURAL_SELECTION_RULE,
     NATURAL_ALOUD_RULE,
-    NATURAL_PRINCIPLE_EXPLANATION_RULE,
+    isDesignIntent ? NATURAL_PRINCIPLE_EXPLANATION_RULE : finishedRoomGuidance(NATURAL_PRINCIPLE_EXPLANATION_RULE),
     // THE MEASURED VOCABULARY and the recorded-reason rule: the register the copy
     // is written in, and the one thing it never supplies for a decision whose
     // reason the brief does not record.
@@ -529,6 +551,7 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
       "Read the pages in order without headings. Keep a single thought moving through each paragraph. Join related observations, vary the rhythm and cut any explanation a client can supply unaided. If two sections describe the same effect, keep the stronger passage and give the other a different purpose. Use one short connected introduction to the highlights, drawing attention to an achievement the figures alone might leave unnoticed.",
       "Then read each section alone as a fresh page. Name its subject in the first sentence. Never open with a backward reference such as That's the aim, This, That, It or These unless the subject is explicit in that sentence. Resolve any dangling reference after cutting text. Distinguish actors from loudspeakers. Explain what matching screen channels preserves for the listener before discussing seat consistency.",
       "Describe the character of the picture where justified. An impressive sense of scale, a cinematic picture or an immersive image can be appropriate. Pick one natural expression, never a string of adjectives. Avoid fills your view, field of vision, how much of your view, taking in the screen and similar geometry paraphrases. Do not assert the viewer's reaction. Keep material constraints where they affect the decision, omit speculative obstacles and generic caveats.",
+      "Last pass for the entire proposal. If a sentence is about the effort, demands or practicalities of fitting equipment, take it out. If a clause says what might have been difficult in a different seat or layout, end the sentence before that clause. Keep the verified benefit. Do not invent any scenario, comparison to another activity, or metaphor about how the client sits or lives. The opening and closing should make this particular room desirable in language a British designer would actually use.",
       "Finish on the strongest reason to choose this design for this room. In one brief paragraph, connect the pleasure of watching with something the owner values about the room itself. Let the final line resolve the promise of the opening with a fresh observation. Do not finish on an incidental fitting, a single speaker, a constraint or a generic verdict. When the evidence supports it, give a definite personal recommendation in the designer's voice. Avoid asking for another conversation. No catchphrase, invented habits, pressure, or recap of the equipment. Never imply illustrative photography depicts this project. Keep all evidence, scope and correction restrictions."
     ] : []),
     '=== WHAT TO RETURN ===',
