@@ -122,7 +122,6 @@ import { computeAllSeatSplMetrics, getSeatSplMetrics, getMlpSeat } from "@/compo
 import { computeSeatHudMetrics } from "@/components/utils/computeSeatHudMetrics";
 import { buildSeatHudSnapshot } from "@/components/utils/buildSeatHudSnapshot";
 import { useTooltipData } from '@/components/room/hooks/useTooltipData';
-import SeatingDragImpactCard from "@/components/room/SeatingDragImpactCard";
 import { useOptionalSharedBassResults } from "@/components/room/bass/bassResultsStore";
 import { evaluateAndRecordAll } from "@/components/room/placementZone/evaluateAndRecordAll";
 import { clearAllPlacementWarnings } from "@/components/room/placementZone/placementWarningStore";
@@ -1359,7 +1358,7 @@ const byId = useEntitiesById({
 
   // The baseline and the released result always come from the settled designer.
   // Only the card reads the draft during the gesture.
-  const liveRp22 = analysisResult;
+  const liveRp22 = analysisResult || {};
   const impactActive = dragging || mlpGrabbed || !!liveSpeakerPositions;
 
   const {
