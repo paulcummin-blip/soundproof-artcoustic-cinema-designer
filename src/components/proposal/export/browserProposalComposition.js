@@ -28,6 +28,15 @@ export function composeProposalFrames(pages) {
   pages.forEach((original, frameIndex) => {
     original.dataset.paginationFrame ||= String(frameIndex);
     naturalFrame(original);
+    // Preserve every role and the shared type scale. Give a longer schedule
+    // space by reducing the photograph before considering a page break.
+    if (original.matches?.('.pp-cinema')) {
+      for (const height of [69,62,55,48,40,32]) {
+        if (pageMeasurement(original).fits) break;
+        original.style.setProperty('--glance-height',height+'mm');
+        original.style.setProperty('--glance-space', height>55?'6mm':'4mm');
+      }
+    }
     // The evidence summary is ONE sheet. It is curated by measurement here — the
     // compositor's own frame first, then the table's own spacing, then the least
     // valuable rows, with the closing note inside every measurement — and then
