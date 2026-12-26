@@ -57,9 +57,9 @@ export const REPORT_FONT_HEADING =
 export const REPORT_FONT_BODY =
   "'Didact Gothic', 'Century Gothic', sans-serif";
 
-/** Tracking values (+100 for headings, +50 for body). */
+/** Tracking values (+100 for headings, normal for body). */
 export const REPORT_TRACKING_HEADING = '0.1em';
-export const REPORT_TRACKING_BODY = '0.05em';
+export const REPORT_TRACKING_BODY = 'normal';
 
 /** Line heights for headings and body copy. */
 export const REPORT_LEADING_HEADING = 1.2;
@@ -130,22 +130,22 @@ export const REPORT_TYPE_ROLES = Object.freeze({
   }),
   /** Ordinary body copy and technical explanation. */
   body: Object.freeze({
-    size: '11pt', weight: 400, tracking: '0.01em', leading: 1.4,
+    size: '11pt', weight: 400, tracking: REPORT_TRACKING_BODY, leading: 1.4,
     transform: 'none', colour: '#3E4349', family: REPORT_FONT_BODY,
   }),
   /** The product selection justification beneath a result. */
   productJustification: Object.freeze({
-    size: '11pt', weight: 400, tracking: '0.01em', leading: 1.35,
+    size: '11pt', weight: 400, tracking: REPORT_TRACKING_BODY, leading: 1.35,
     transform: 'none', colour: '#3E4349', family: REPORT_FONT_BODY,
   }),
   /** A specified product name — the same size as its justification, emphasised. */
   productName: Object.freeze({
-    size: '11pt', weight: 700, tracking: '0.01em', leading: 1.35,
+    size: '11pt', weight: 700, tracking: REPORT_TRACKING_BODY, leading: 1.35,
     transform: 'none', colour: '#213428', family: REPORT_FONT_BODY,
   }),
   /** Table cell content. */
   tableContent: Object.freeze({
-    size: '10pt', weight: 400, tracking: '0.01em', leading: 1.35,
+    size: '10pt', weight: 400, tracking: REPORT_TRACKING_BODY, leading: 1.35,
     transform: 'none', colour: '#3E4349', family: REPORT_FONT_BODY,
   }),
   /** Table column and row headings. */
@@ -371,15 +371,15 @@ export function reportSectionHeadingStyle(fontSize, overrides = {}) {
 }
 
 /**
- * The body-copy counterpart: Didact Gothic, sentence case, tracking +50 and the
- * 1.4 leading. A4 report copy is 9pt; a caller passes the size its frame can
+ * The body-copy counterpart: Didact Gothic, sentence case, normal tracking and
+ * 1.4 leading. A4 report copy is 11pt; a caller passes the size its frame can
  * carry, as the fixed Technical Report frames do.
  *
  * @param {string|number} [fontSize]
  * @param {Object} [overrides]
  * @returns {React.CSSProperties}
  */
-export function reportBodyStyle(fontSize = '9pt', overrides = {}) {
+export function reportBodyStyle(fontSize = REPORT_TYPE_ROLES.body.size, overrides = {}) {
   return {
     fontFamily: REPORT_FONT_BODY,
     letterSpacing: REPORT_TRACKING_BODY,
