@@ -21,6 +21,7 @@ import InlineSeatGrades from '../client/InlineSeatGrades';
  */
 
 import React from 'react';
+import { getCategoryColour } from '@/components/report/technical/technicalParameterMeta';
 import AdiPillarParameterRow from './AdiPillarParameterRow';
 import AdiPillarOverviewTable from './AdiPillarOverviewTable';
 import { ADI_PILLARS } from './adiPillarHighlights';
@@ -133,13 +134,14 @@ function PillarSection({ pillar, print = false }) {
         width: print ? '1.2mm' : 3,
         flexShrink: 0,
         alignSelf: 'stretch',
-        background: pillar.colour || INK,
+        background: getCategoryColour(pillar.title),
         borderRadius: 2,
       }} />
 
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{
           ...titleStyle,
+          color: getCategoryColour(pillar.title),
           marginBottom: print ? '1.5mm' : 6,
         }}>
           {pillar.title}
