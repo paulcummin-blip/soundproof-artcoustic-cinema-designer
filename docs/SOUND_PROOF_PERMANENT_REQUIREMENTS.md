@@ -1461,3 +1461,10 @@ Use privateProjectImage for every customer upload. Authenticate each retrieval a
 ### Report and proposal photograph ownership
 
 The report writer, its read-only comparison and proposal validation must restrict photographs by project, account and eligible version even for an administrator. Validate returned rows against that scope before using notes, computing approval revisions or passing any photo to the writer. Never infer ownership from the operator. Keep catalogue files public. A historical storage migration must preserve verified image identity and approval status, with separate checks for genuine replacements and edits.
+
+## 22. Client Proposal Method page (REPORT-06D, 26 December 2026)
+
+- "What makes great cinema sound?" (section identifier, METHOD, heading, two-column introduction, Spatial Resolution, Dynamic Range, Timbre Matching and A considered approach) occupies ONE complete A4 page in every Client Proposal that carries it. The following section starts on a fresh page.
+- The approved English wording is fixed in `METHOD_PAGE` (`proposalPackAuthority.js`), including the picture-quality comparison and the blue snooker ball. ADI never writes or rewrites it. Do not reintroduce the car, church, conversation or orchestra examples.
+- Fit it with this page's own gaps first (`.pp-page--method` / `.pp-method__*` in `ProposalPackStyles.jsx`). Never remove or clip copy, reduce the page margins, scale the page or change global pagination.
+- Regression coverage: `test/report06d-method-page.test.mjs`. It guards wording and spacing only; confirm any change to this page in the composed review and the exported PDF.

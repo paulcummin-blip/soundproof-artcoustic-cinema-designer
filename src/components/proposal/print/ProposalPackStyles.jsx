@@ -345,18 +345,20 @@ export default function ProposalPackStyles() {
          so the eye reads down the labels and across the prose. Generous space
          between rows and a clear three-level hierarchy: heading, opening
          sentence, explanation. Green is spent twice only, on the row headings
-         and on the closing rule, and nothing is decorative. ── */
-      .proposal-print-portal .pp-page--method .pp-header {
-        margin-bottom: 5mm;
-      }
-      .proposal-print-portal .pp-page--method .pp-header__rule {
-        margin-top: 6mm;
-      }
+         and on the closing rule, and nothing is decorative.
+         The whole page is ONE A4 sheet (register section 22): the rows move as
+         one block, so these gaps must leave clear room at the foot. ── */
+         .proposal-print-portal .pp-page--method .pp-header {
+         margin-bottom: 4mm;
+         }
+         .proposal-print-portal .pp-page--method .pp-header__rule {
+         margin-top: 4.5mm;
+         }
       .proposal-print-portal .pp-method__intro {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 6mm;
-        margin-bottom: 5mm;
+        margin-bottom: 3.5mm;
       }
       .proposal-print-portal .pp-method__intro p {
         font-family: var(--pp-body) !important;
@@ -370,8 +372,8 @@ export default function ProposalPackStyles() {
         grid-template-columns: 50mm 1fr;
         gap: 6mm;
         border-top: 1px solid var(--pp-rule);
-        padding-top: 3mm;
-        margin-top: 3.5mm;
+        padding-top: 2.4mm;
+        margin-top: 2.6mm;
         break-inside: avoid;
         page-break-inside: avoid;
       }
@@ -402,7 +404,7 @@ export default function ProposalPackStyles() {
         color: var(--pp-slate) !important;
       }
       .proposal-print-portal .pp-method__body p {
-        margin: 0 0 2.2mm !important;
+        margin: 0 0 1.4mm !important;
       }
       .proposal-print-portal .pp-method__body p:last-child {
         margin-bottom: 0 !important;
@@ -412,8 +414,8 @@ export default function ProposalPackStyles() {
          than the explanations, in the page's own ink colour. */
       .proposal-print-portal .pp-method__row--closing {
         border-top: 2px solid var(--pp-green);
-        padding-top: 4.5mm;
-        margin-top: 3mm;
+        padding-top: 3.2mm;
+        margin-top: 2.6mm;
       }
       .proposal-print-portal .pp-method__row--closing .pp-method__body {
         font-size: 10pt !important;
@@ -421,7 +423,7 @@ export default function ProposalPackStyles() {
         color: var(--pp-ink) !important;
       }
       .proposal-print-portal .pp-method__row--closing .pp-method__body p {
-        margin-bottom: 3mm !important;
+        margin-bottom: 2mm !important;
       }
 
       /* ── Image pages: the hero image leads, with deliberate space above and
