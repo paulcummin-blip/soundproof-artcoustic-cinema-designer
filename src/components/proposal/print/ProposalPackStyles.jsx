@@ -862,7 +862,7 @@ ${proposalPackPageBreakCss()}
         letter-spacing:normal !important;
         -webkit-text-size-adjust:100%;
       }
-      body.proposal-export-mode .proposal-print-portal .pp-page :is(figcaption,.pp-media__caption,.pp-header__number,.pp-header__kicker,.pp-pillars__title,.pp-method__heading,.pp-facts-group__title,.pp-cinema-tag,.pp-cinema-key,.pp-cinema-list th) {
+      body.proposal-export-mode .proposal-print-portal .pp-page :is(figcaption,.pp-media__caption,.pp-header__number,.pp-header__kicker,.pp-pillars__title,.pp-method__heading,.pp-facts-group__title,.pp-cinema-tag,.pp-cinema-list th) {
         font-family:var(--pp-heading) !important;
         font-size:var(--pp-label-size) !important;
       }
@@ -900,15 +900,13 @@ ${proposalPackPageBreakCss()}
       }
       .proposal-print-portal .pp-cinema-details {
         margin:var(--glance-space) 0;
-        display:flex;align-items:center;gap:8mm;break-inside:avoid;
+        display:flex;align-items:center;gap:5mm;break-inside:avoid;
       }
       .proposal-print-portal .pp-cinema-room[hidden] { display:none !important; }
-      .proposal-print-portal .pp-cinema-room {flex:0 0 84mm;min-width:0;text-align:center;}
-      .proposal-print-portal .pp-cinema-view { margin:3mm auto 2mm; }
+      .proposal-print-portal .pp-cinema-room {flex:0 0 105mm;min-width:0;}
       body.proposal-export-mode .proposal-print-portal .pp-cinema-view img {
-        display:block;width:100% !important;height:auto !important;max-height:58mm !important;object-fit:contain !important;
+        display:block;width:100% !important;height:auto !important;max-height:75mm !important;object-fit:contain !important;
       }
-      .proposal-print-portal .pp-cinema-key {color:#6b5b51;line-height:1.3;}
       .proposal-print-portal .pp-cinema-notes {min-width:0;flex:1;}
       .proposal-print-portal .pp-cinema-notes div+div { margin-top:3.5mm; }
       .proposal-print-portal .pp-cinema-notes p { margin:1mm 0 0 !important; color:#353435; }
