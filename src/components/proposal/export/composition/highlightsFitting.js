@@ -106,7 +106,9 @@ function tightenGap(node, millimetres) {
 
 /** The printed summary rows, in the order the table states them. */
 function printedRows(table) {
-  return [...(table?.querySelectorAll('tbody tr') || [])].map((row) => ({
+  // Category headings are fixed labels, never removable or scored rows.
+  return [...(table?.querySelectorAll('tbody tr') || [])]
+    .filter(row => row.dataset.highlightHeading !== 'true').map((row) => ({
     key: row.dataset.rowKey || '',
     area: row.dataset.rowArea || '',
     // A row that states a Level 1 or Level 2 result is a limitation of this
