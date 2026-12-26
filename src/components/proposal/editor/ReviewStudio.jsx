@@ -170,7 +170,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
   <div className="flex flex-1 min-h-0 relative max-md:flex-col">
    <aside className="hidden xl:block w-[188px] shrink-0 bg-white border-r p-5 overflow-auto">
     <h2 className="text-lg">{editing?'Review & Edit':checking?'Final review':'Saved'}</h2>
-    <p className="text-sm my-3 text-[#65695f]">{editing?'Select a paragraph or photograph to change it.':checking?'Approve these pages once to save them to the Project Library.':'The approved PDF is in the Project Library.'}</p>
+    <p className="text-sm my-3 text-[#65695f]">{editing?'Select a paragraph to edit the wording. Tap a photograph to replace it or adjust its crop.':checking?'Approve these pages once to save them to the Project Library.':'The approved PDF is in the Project Library.'}</p>
     {editing&&book?.pages.map((x,i)=><button key={i} className={'block w-full text-left p-2 mb-1 text-[13px] rounded '+(page===i?'bg-[#e7ece6]':'hover:bg-[#f5f4f0]')} onClick={()=>{x.go();see(i);if(x.passage&&!picked)onSelect(x.passage);}}><span className="text-[#73766b] mr-2">{String(i+1).padStart(2,'0')}</span>{x.label}</button>)}
     {!editing&&<p className="text-sm">{proof?.artifact.pageCount} pages</p>}
     {editing&&layer?.document_approved&&<p className="text-sm mt-4">Approved revision</p>}
@@ -184,7 +184,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
      {panel?.brief&&<button className="float-right text-sm underline" disabled={dirty||!!busy} onClick={close}>Close</button>}
      {panel?.brief?<><BriefEditor key={p.id} projectId={p.project_id} versionId={p.version_id} store={brief} onDirty={mark}/>
      <details className="text-sm mt-5"><summary>Brief used for this draft</summary><p className="whitespace-pre-line">{p.client_brief||'Design alone'}</p></details></>:
-     panel?.slot?<EditPhoto key={panel.slot} item={panel} records={records} save={photo} busy={paused||!!busy} close={close}/>:
+     panel?.slot?<EditPhoto key={panel.slot} item={panel} records={records} projectPhotos={photos} save={photo} busy={paused||!!busy} close={close}/>:
      <>
       {currentPanel&&<EditPassage key={currentPanel.section+'-'+currentPanel.index} reviewAccess={reviewAccess} item={currentPanel} layer={layer} onSaved={changed} onDirty={mark} disabled={paused||!!picked||!!busy||!ready||loading}/>}
       <section className="mt-6 border-t pt-5 space-y-3">
