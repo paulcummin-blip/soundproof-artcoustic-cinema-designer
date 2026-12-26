@@ -535,9 +535,9 @@ const benefits = {
   9: 'Sounds above you can be placed more precisely.',
   10: 'Overhead effects retain their balance across the seating.',
   11: 'The two layers help distinguish sounds beside you from those above.',
-  12: 'The front speakers have room for sudden peaks in the score.',
+  12: 'The screen speakers give the score its impact as the music rises.',
   13: 'Effects retain their impact away from the screen.',
-  14: 'The bass system has reserve for short, powerful effects.',
+  14: 'The subwoofers give sudden bass effects their impact.',
   16: 'Voices keep a similar tone across the assessed seats.',
   17: 'Effects keep a similar tone across the assessed seats.',
   18: 'The lowest notes in a film score give it a sense of scale.',
@@ -559,7 +559,7 @@ export function selectProposalSuccesses(snapshot) {
         || /assumed|unavailable|unassessed|not.applicable|pending|failed/i.test(r.state || '')) continue;
     const level = 'L' + n;
     const value = clientDeviationText(id, String(r.formatted_value ?? r.value ?? '').trim());
-    candidates.set(id, {key,id,level,n,area: ROW_PRESENTATION[key]?.parameter || r.title || 'Seating',
+    candidates.set(id, {key,id,level,n,area: ({1:'Seating clearance',12:'Screen output',13:'Surround output',14:'Bass output'})[id] || ROW_PRESENTATION[key]?.parameter || r.title || 'Seating',
       result: value, gain: benefits[id], score: PARAM_WEIGHTS[key] * LEVEL_MULTIPLIERS[level]});
   }
   const list = [...candidates.values()];
