@@ -72,15 +72,16 @@ test("5 — no CONTINUED remains in a category heading", () => {
   assert.doesNotMatch(PAGE, /SegmentHeading/);
 });
 
-test("6-7 — cards and level pills are untouched by the banner", () => {
-  // The card's own small category label keeps the palette it already used.
+test("6-7 — cards share the heading colours and preserve independent grading pills", () => {
+  // Both public names must resolve to the same frozen object.
+  assert.strictEqual(PARAM_CATEGORY_BANNER_COLOURS, PARAM_CATEGORY_COLOURS);
   assert.deepEqual(
     [
       getCategoryColour("Spatial Resolution"),
       getCategoryColour("Dynamic Range"),
       getCategoryColour("Timbre Matching"),
     ],
-    ["#213428", "#625143", "#3E4349"],
+    ["#213428", "#3E4349", "#625143"],
   );
   assert.equal(Object.keys(PARAM_CATEGORY_COLOURS).length >= 3, true);
   // The banner introduces no grade, pill or threshold styling of its own.
