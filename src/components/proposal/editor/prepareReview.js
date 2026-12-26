@@ -61,16 +61,18 @@ export async function prepareReview({frame,documentType,layer,projectPhotos=[],r
  for(const [role,pattern] of [['overall_design',null],['system_design_summary',null],
    ['dynamic_range',/sub\s*\d/i],['timbre_matching',/spitfire|\bq\s*\d/i]]){
    const sheet=clone.querySelector('[data-editorial-section="'+role+'"]')?.closest('.pp-page')||clone.querySelector('.pp-page--'+role);
-   const img=clone.querySelector('[data-editorial-section="'+role+'"] figure.pp-media img') ||
+   const img=(role==='overall_design'?clone.querySelector('.pp-closing img'):null)||clone.querySelector('[data-editorial-section="'+role+'"] figure.pp-media img') ||
       (role==='overall_design'?clone.querySelector('img[data-photo-slot][alt*="product photography"].pp-media--closing-feature, .pp-media--closing-feature img'):null) ||
       sheet?.querySelector('figure.pp-media img');
-   if(!img||Object.hasOwn(automatic,img.dataset.photoSlot)||!/^Artcoustic (?:.*product photography|detail photography|imagery)/i.test(img.alt))continue;
+   if(!img||Object.hasOwn(automatic,img.dataset.photoSlot))continue;
    const slot=img.dataset.photoSlot;
    if(layout[slot]||img.dataset.purpose==='layout_drawing'||img.dataset.presentation==='detail')continue;
    const original=projectPhotos.find(a=>a.file_url===img.getAttribute('src'));
    if(original?.section_target||original?.comparison_group||original?.image_purpose==='whole_room')continue;
    const subject=r=>[r.product_model,r.name].join(' ');
    const catalogue=stock.find(r=>r.id===original?.artcoustic_library_id||r.file_url===img.getAttribute('src'));
+   if(!catalogue && img.dataset.stock!=='yes' && !original?.artcoustic_library_id)continue;
+   if(!pattern && (rooms.includes(catalogue)||/illustrative installation/i.test(img.alt)))continue;
    if(pattern&&catalogue&&pattern.test(subject(catalogue)))continue;
    const text=sheet?.textContent||'';
    const normalise=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
