@@ -18,6 +18,7 @@
 import React from 'react';
 import {
   REPORT_FONT_BODY as FONT_BODY,
+  reportBodyStyle,
   REPORT_SECTION_HEADING_GAP_PX,
   reportSectionHeadingStyle,
 } from '@/components/report/typography/reportTypography';
@@ -31,10 +32,8 @@ export const RP22_LEVEL_DEFINITIONS = [
 ];
 
 const PARAGRAPH_STYLE = {
-  fontFamily: FONT_BODY,
-  fontSize: '10pt',
+  ...reportBodyStyle(),
   color: BODY,
-  lineHeight: 1.55,
   marginTop: '2mm',
 };
 
