@@ -254,7 +254,7 @@ export function planProposalImages({ assets = [], sectionSlots = [], coverAssetI
     && !cropUsed(asset, crop)
     && (pagePosition - lastUsed(asset)) >= MIN_PAGE_GAP;
 
-  const closingRoom = closingIndex < 0 ? null : narrativeSources.find(a =>
+  const closingRoom = closingIndex < 0 ? null : narrativeSources.find(a=>a.roomRole==='closing') || narrativeSources.find(a =>
     a.id && a !== coverAsset && !isSupportingPresentation(a) &&
     (a.artcoustic_category === 'cinema' || a.image_purpose === 'whole_room' ||
      a.artcoustic_label === ARTCOUSTIC_INSTALLATION_LABEL || a.caption === ARTCOUSTIC_INSTALLATION_LABEL) &&
@@ -316,6 +316,13 @@ export function planProposalImages({ assets = [], sectionSlots = [], coverAssetI
     // before any source returns: the cover's own return is the deliberate fallback
     // for a break with no fresh photograph left, never the first thing taken.
     const fresh = candidates.filter((asset) => usesOf(asset) === 0 && asset.id !== coverAsset?.id);
+    const section = entries.find(e=>e.page===pagePosition)?.section_type;
+    const opening = fresh.find(a=>a.roomRole==='opening');
+    if(opening && DESIGN_OVERVIEW_TYPES.includes(section))return opening;
+    const match = {spatial_resolution:/architect|overhead|ceiling|surround|evolve/i,
+      dynamic_range:/sub\s*\d|subwoofer/i,timbre_matching:/spitfire|\bq\s*\d|installation image/i}[section];
+    const relevant=match && fresh.find(a=>a.editorialSubject && match.test(a.editorialSubject));
+    if(relevant)return relevant;
     if (fresh.length > 0) {
       if (preferCoverReturn && chosenFullWidth) return chosenFullWidth;
       return fresh[0];
