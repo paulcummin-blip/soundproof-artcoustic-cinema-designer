@@ -159,6 +159,7 @@ export function resolveCoverAssetId({ assets = [], coverImageUrl = null } = {}) 
  * @param {Array}  args.sectionSlots  the composed page order (composeSectionSlots)
  * @param {string} args.coverAssetId  the chosen cover image's source asset id
  */
+import { ARTCOUSTIC_INSTALLATION_LABEL } from './artcousticFallbackAuthority.js';
 export function planProposalImages({ assets = [], sectionSlots = [], coverAssetId = null } = {}) {
   const usable = (Array.isArray(assets) ? assets : []).filter(isUsableInProposal)
     .map((asset, index) => asset.id ? asset : { ...asset, id: `selected-image-${index}` });
@@ -255,7 +256,8 @@ export function planProposalImages({ assets = [], sectionSlots = [], coverAssetI
 
   const closingRoom = closingIndex < 0 ? null : narrativeSources.find(a =>
     a.id && a !== coverAsset && !isSupportingPresentation(a) &&
-    (a.artcoustic_category === 'cinema' || a.image_purpose === 'whole_room') &&
+    (a.artcoustic_category === 'cinema' || a.image_purpose === 'whole_room' ||
+     a.artcoustic_label === ARTCOUSTIC_INSTALLATION_LABEL || a.caption === ARTCOUSTIC_INSTALLATION_LABEL) &&
     (!sectionTargetOf(a) || sectionTargetOf(a) === entries[closingIndex].section_type));
   const placements = [];
   const add = (asset, role, sectionId, pagePosition, extra = {}) => {
