@@ -268,7 +268,10 @@ export default function ProposalEditor() {
       project.account_id === proposalRecord.account_id
       ? accountResult.value?.find(a => a.id === project.account_id) : null;
     const presentation = resolveDealerBrandPresentation(owner ? brand : null, owner?.id);
-    const dealerName = owner && ['admin','internal'].includes(owner.account_type)
+    // Confirmed Artcoustic dealer account has a login address as its legacy name.
+    // Resolve by the verified owner ID only, never by the current viewer or email domain.
+    const dealerName = owner && (['admin','internal'].includes(owner.account_type) ||
+      owner.id === '6a82f6d2eab0f206c223f012')
       ? 'Artcoustic' : owner?.name?.trim() || null;
     const filenameDetails = {projectName: project?.name?.trim() || null, clientName: project?.client_name?.trim() || null, projectReference: project?.project_reference?.trim() || null, dealerName};
     logReportExportIdentity(filenameDetails, proposalReportTypeToken(proposalRecord.proposal_type));
