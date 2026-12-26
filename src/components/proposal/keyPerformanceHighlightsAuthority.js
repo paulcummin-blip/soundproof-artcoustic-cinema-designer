@@ -522,7 +522,7 @@ export function spatialGainSentence(snapshot, p2Row) {
   return `${count} discrete speaker positions place sound around and above ${seating}.`;
 }
 
-import { PARAM_WEIGHTS, LEVEL_MULTIPLIERS, ASSUMED_PARAMETER_KEYS } from '@/shared/canonicalParameterWeights';
+import { PARAM_WEIGHTS, ASSUMED_PARAMETER_KEYS } from '@/shared/canonicalParameterWeights';
 
 const benefits = {
   1: 'The seating layout leaves space around the listeners.',
@@ -562,16 +562,15 @@ export function selectProposalSuccesses(snapshot) {
     const level = 'L' + n;
     const value = clientDeviationText(id, String(r.formatted_value ?? r.value ?? '').trim());
     candidates.set(id, {key,id,level,n,area: ({1:'Seating clearance',12:'Screen output',13:'Surround output',14:'Bass output'})[id] || ROW_PRESENTATION[key]?.parameter || r.title || 'Seating',
-      result: value, gain: benefits[id], score: PARAM_WEIGHTS[key] * LEVEL_MULTIPLIERS[level]});
+      result: value, gain: benefits[id], score: PARAM_WEIGHTS[key] * 10 + n});
   }
   const list = [...candidates.values()];
-  // Choose independently within each client-facing area. A strong bass result
-  // must never crowd out a successful lower-target screen or surround result.
+  // One project-wide eligibility floor. Weight takes precedence over grade inside each pillar.
+  const floor = Math.max(1, Math.max(0,...list.map(r=>r.n)) - 2);
   return overviewOrder.flatMap(category => {
       const [first,last] = overviewRanges[category];
       const group = list.filter(r => r.id >= first && r.id <= last);
-      const top = Math.max(0, ...group.map(r => r.n));
-      return group.filter(r => r.n >= top - 1)
+      return group.filter(r => r.n >= floor)
         .sort((a,b) => b.score - a.score || b.n - a.n || a.id - b.id)
         .slice(0,4).map(r => ({...r, category}));
     });
