@@ -55,7 +55,7 @@ import ProposalPackStyles from '@/components/proposal/print/ProposalPackStyles';
 import {
   buildAtAGlance,
   buildEvidenceCards,
-  statementValue,
+
 } from '@/components/proposal/print/proposalPackAuthority';
 import { getSectionsForProposalType, resolveSectionTitle } from '@/components/proposal/proposalSections';
 import { alternativesCarrier, isFixedSectionType, orderPublicationSections } from '@/components/proposal/publicationOrder';
@@ -79,6 +79,7 @@ export default function ProposalPackDocument({
   proposal,
   projectName,
   projectClientName,
+  dealerName,
   projectReference,
   // The exact saved names of the versions this document was built from: one name
   // for a single-version document, every name for a comparison.
@@ -814,6 +815,7 @@ export default function ProposalPackDocument({
         <ProposalCoverPage
           projectName={projectName}
           clientName={clientName}
+          dealerName={dealerName}
 
           projectReference={projectReference}
           versionNames={versionNames}
