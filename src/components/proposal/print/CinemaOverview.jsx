@@ -1,6 +1,6 @@
 import React from 'react';
 import ProposalProductTable from './ProposalProductTable';
-import { cinemaOverview } from './cinemaOverview';
+import { cinemaOverview } from './cinemaOverview.js';
 import { APPROVED_DEALER_BRANDING } from '@/components/account/defaultDealerBranding';
 
 export default function CinemaOverview({ number, projectName, base, snapshot }) {
