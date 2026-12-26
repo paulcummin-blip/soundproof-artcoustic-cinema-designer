@@ -21,7 +21,7 @@
  */
 
 import React from 'react';
-import CinemaOverview from './CinemaOverview';
+import CinemaOverview from './CinemaOverview.jsx';
 import ProposalPageHeader from '@/components/proposal/print/ProposalPageHeader';
 import ProposalFactCards from '@/components/proposal/print/ProposalFactCards';
 import ProposalProductTable from '@/components/proposal/print/ProposalProductTable';
