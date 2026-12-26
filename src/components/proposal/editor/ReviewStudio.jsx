@@ -175,12 +175,12 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     {!editing&&<p className="text-sm">{proof?.artifact.pageCount} pages</p>}
     {editing&&layer?.document_approved&&<p className="text-sm mt-4">Approved revision</p>}
    </aside>
-   <div className="flex-1 min-w-0 relative">
+   <div className="flex-1 min-w-0 min-h-0 relative">
     <iframe title="Review and edit proposal" className="border-0 w-full h-full" style={{visibility:editing&&ready?'visible':'hidden'}} sandbox="allow-same-origin" ref={frame}/>
     {editing&&!ready&&!notice&&!issues&&<p className="absolute inset-0 grid place-content-center text-sm">Preparing the proposal…</p>}
     {!editing&&proof&&<div className="absolute inset-0"><Suspense fallback={<p>Opening PDF…</p>}><ReviewPdf artifact={proof.artifact} onReady={display}/></Suspense></div>}
    </div>
-   {editing&&book&&<aside ref={tools} className="w-[390px] shrink-0 max-md:w-full max-md:h-[42%] max-w-full overflow-y-auto bg-white p-5 border-l shadow-sm">
+   {editing&&book&&<aside ref={tools} className="w-[390px] md:max-lg:w-[340px] md:max-lg:!p-3 shrink-0 max-md:w-full max-md:h-[42%] max-w-full overflow-y-auto bg-white p-5 border-l shadow-sm">
      {panel?.brief&&<button className="float-right text-sm underline" disabled={dirty||!!busy} onClick={close}>Close</button>}
      {panel?.brief?<><BriefEditor key={p.id} projectId={p.project_id} versionId={p.version_id} store={brief} onDirty={mark}/>
      <details className="text-sm mt-5"><summary>Brief used for this draft</summary><p className="whitespace-pre-line">{p.client_brief||'Design alone'}</p></details></>:
