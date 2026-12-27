@@ -30,15 +30,17 @@ const line = {display:'flex', alignItems:'center', gap:5, flexWrap:'wrap'};
 const row = {borderTop:'1px solid #e6e9e6', paddingTop:7, marginTop:7};
 const button = {border:'1px solid #d6ddd8', borderRadius:6, minHeight:44, padding:'5px 10px', cursor:'pointer', fontWeight:600};
 
-function location(motion, fmt) {
+function motionLabel(motion, fmt) {
   if (!motion) return 'Compared with baseline';
   const {kind, item, projector, element} = motion;
   if (kind === 'projector' && Number.isFinite(projector?.throwDist)) return 'Throw distance · ' + fmt(projector.throwDist);
   if (kind === 'roomElement' && Number.isFinite(element?.distA)) return element.labelA + ' · ' + fmt(element.distA);
-  const p = item?.position || item || element?.rectM;
-  const name = kind === 'mlpMarker' ? 'RSP' : kind === 'seat' ? formatSeatPillLabel(item?.id) || 'Seat'
-    : kind === 'sub' ? 'Subwoofer' : kind === 'roomElement' ? 'Room element' : item?.role || 'Moving';
-  return [name, ...['x','y','z'].filter(k=>Number.isFinite(p?.[k])).map(k=>k.toUpperCase()+' '+fmt(p[k]))].join(' · ');
+  if (kind === 'mlpMarker') return 'RSP';
+  if (kind === 'seat') return formatSeatPillLabel(item?.id) || 'Seat';
+  if (kind === 'sub') return 'Subwoofer';
+  if (kind === 'roomElement') return 'Room element';
+  if (kind === 'projector') return 'Projector';
+  return item?.role || 'Speaker';
 }
 
 function Change({change, count, detail}) {
@@ -109,7 +111,7 @@ export default function SeatingDragImpactCard({baseline, live, seatingPositions=
       <b style={{textTransform:'uppercase',letterSpacing:1}}>{cardTitle || 'Live Impact'}</b>
       <small>{isActive ? 'Moving' : 'After move'}</small>
     </div>
-    <div style={{color:'#525e58',marginTop:2}}>{location(motion,fmtPrecise)}</div>
+    <div style={{color:'#525e58',marginTop:2}}>{motionLabel(motion,fmtPrecise)}</div>
     <div style={{overflowY:interactive?'auto':'hidden',overscrollBehavior:'contain'}}>
       {sub && <BassPreview motion={motion}/>}
       {shown.map(g=><ResultRow key={g.n} group={g} detail={detail} active={isActive}/>)}
