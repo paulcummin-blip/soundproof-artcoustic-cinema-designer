@@ -621,6 +621,7 @@ export default async function(req) {
     const generatedAt = new Date().toISOString();
     await reportOperationProgress(base44, { operation_id: request_id, stage: 'writing_proposal' });
     const attempt = await runProposalCopyGeneration({
+      automaticRedraft: true,
       proposal,
       projectId: project_id,
       accountId: effectiveAccountId,
@@ -705,7 +706,9 @@ export default async function(req) {
         violationCodes: violations.map((v) => v?.code).filter(Boolean),
         recoveryAttempted: attempt.correction?.attempted === true,
         recoverySuccessful: attempt.correction?.succeeded === true,
-        recoverySummary: attempt.correction?.attempted
+        recoverySummary: attempt.correction?.reason === 'automatic_redraft'
+          ? 'Replacement draft did not pass all checks.'
+          : attempt.correction?.attempted
           ? (attempt.correction?.succeeded ? 'Bounded wording correction succeeded.' : 'Bounded wording correction attempted but failed.')
           : 'No automatic recovery available.',
       };
@@ -883,7 +886,7 @@ export default async function(req) {
       proposal_id: cleanupSucceeded ? null : proposal?.id || null,
       incident_reference: incidentResult?.reference || null,
       incident_recorded: incidentResult?.recorded === true,
-      recovery_available: recoveryAvailable,
+      recovery_available: recoveryAvailable && failureType !== FAILURE_TYPE.DRAFT_REJECTED && !unconfirmed && (cleanupSucceeded || retryEmpty),
       retry_empty_proposal: retryEmpty,
     }, { status: error?.status || 500 });
   }
