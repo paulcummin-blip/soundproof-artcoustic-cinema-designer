@@ -178,6 +178,7 @@ export default async function(req) {
     await startOperation(base44, {
       operation_id: request_id,
       operation_type: OPERATION_TYPE.PROPOSAL_GENERATION,
+      runtime_environment: runtimeEnvironment,
       account_id: effectiveAccountId,
       project_id: requestProjectId,
       version_id: requestVersionId,
