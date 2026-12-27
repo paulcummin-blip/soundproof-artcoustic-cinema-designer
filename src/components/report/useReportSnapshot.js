@@ -30,7 +30,8 @@ import { readStoredEvidence, validateReportEvidence } from './reportEvidenceAuth
 import { buildParityRecord, checkReportEvidenceParity } from './reportEvidenceParity';
 import { loadReportSnapshot, saveReportSnapshot } from './reportSnapshotStore';
 import { auditFinalReportAuthority } from './finalReportAuthorityGate';
-import { getCompletedBassAuthority } from '@/components/room/bass/completedBassResultStore';
+import { readReportBass } from './reportPreparationRecovery';
+import { hydrateCompletedBassAuthority, getCompletedBassAuthority } from '@/components/room/bass/completedBassResultStore';
 import { applyRestoredBassAuthority, assessRestoredBassAuthorityCurrentness } from '@/components/engineering/restoredBassOverlay';
 import { buildDurableSnapshot, fetchDurablePublication } from '@/components/engineering/versionedEngineeringAuthority';
 import { auditReportSaveAuthority } from '@/components/engineering/publicationGateAuthority';
@@ -88,7 +89,11 @@ export function useReportSnapshot({
   // produced nothing is stated plainly instead of being swallowed.
   const [saveFailure, setSaveFailure] = useState(null);
 
-  useEffect(() => () => { mountedRef.current = false; }, []);
+  const inFlight = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const fingerprintKey = JSON.stringify(buildSourceFingerprints(currentFingerprints));
   const currentFp = useMemo(
@@ -143,7 +148,16 @@ export function useReportSnapshot({
   const persist = useCallback(async () => {
     if (!projectId || !versionId || !reportType || !payload) return null;
 
+    if (inFlight.current) return null;
+    inFlight.current = true;
     setSaving(true);
+    setSaveFailure(null);
+    setPublicationBlocked(null);
+    let stage = 'read';
+    const stop = (kind, reason) => {
+      console.warn('[reportSnapshot] stopped', kind, projectId, versionId);
+      if (mountedRef.current) setSaveFailure({ kind, reason });
+    };
     try {
       // Read the three independent records together. Reuse the current project
       // for account resolution, never a frozen report's ownership fields.
@@ -153,6 +167,7 @@ export function useReportSnapshot({
         readProjectRecord(projectId, { force: true }),
         fetchDurablePublication(projectId, versionId, { force: true }),
       ]);
+      stage = 'changed';
       if (version?.id !== versionId || version.project_id !== projectId) throw new Error('Report version does not belong to this project.');
 
       // ── DURABLE AUTHORITY GATE ───────────────────────────────────────────
@@ -167,7 +182,7 @@ export function useReportSnapshot({
       if (!saveGate.allowed) {
         if (mountedRef.current) {
           setPublicationBlocked(saveGate.reason);
-          setSaveFailure({ reason: saveGate.reason });
+          stop('assessment', saveGate.reason);
         }
         console.warn('[reportSnapshot] generation blocked:', saveGate.reason);
         return null;
@@ -180,12 +195,15 @@ export function useReportSnapshot({
       if (!finalGate.allowed) {
         if (mountedRef.current) {
           setPublicationBlocked(finalGate.reason);
-          setSaveFailure({ reason: finalGate.reason });
+          stop('assessment', finalGate.reason);
         }
         return null;
       }
       const publication = durableRead.publication;
-      const bass = getCompletedBassAuthority(projectId, versionId);
+      stage = 'read';
+      const bass = await readReportBass({
+        projectId, versionId, read: getCompletedBassAuthority, hydrate: hydrateCompletedBassAuthority,
+      });
       const caches = await engineeringEntity('ProjectAnalysisCache', projectId, versionId)
         .filter({ project_id: projectId, version_id: versionId }, '-updated_date', 100);
       // The "current" pointer is the one the active version's publication
@@ -202,6 +220,7 @@ export function useReportSnapshot({
       // completed contracts is a genuine conflict — the publication can only
       // point at one authoritative result. Historical rows with a different
       // current_fingerprint are preserved evidence and never compete here.
+      if (!Array.isArray(caches) || caches.length >= 100) throw new Error('The complete set of saved bass results could not be checked.');
       const bassConflict = detectConflictingBassRecords(caches, publicationBassFp);
       if (!publicationBassFp
         || publicationBassFp !== bass?.currentFingerprint
@@ -212,10 +231,12 @@ export function useReportSnapshot({
           setPublicationBlocked(bassConflict.conflict
             ? 'Final report blocked: conflicting completed bass contracts found for the current fingerprint.'
             : 'Final report blocked: durable current bass pointer does not match the restored authority.');
-          setSaveFailure({ reason: 'The saved report does not match the published engineering assessment for this version.' });
+          stop(bassConflict.conflict ? 'conflict' : bass?.status === 'error' ? 'read' : 'bass',
+            'The saved report does not match the published engineering assessment for this version.');
         }
         return null;
       }
+      stage = 'evidence';
       const frozen = buildDurableSnapshot({ projectId, versionId, publication });
       const summary = applyRestoredBassAuthority(frozen.engineeringSummary, {
         projectId, versionId, completedBassAuthority: bass,
@@ -303,6 +324,7 @@ export function useReportSnapshot({
         record.status_reason = saved.status_reason ?? record.status_reason;
         record.status_updated_at = saved.status_updated_at ?? record.status_updated_at;
       }
+      stage = 'write';
       const written = reportType === 'project' && isSharedProject(projectId)
         ? (await base44.functions.invoke('saveSharedReportSnapshot', {
             project_id: projectId, version_id: versionId, record,
@@ -318,7 +340,11 @@ export function useReportSnapshot({
       });
       // The write is only a save once the database has accepted the record. A
       // write that returned no stored record is a failure, never a success.
-      if (written?.status === REPORT_SNAPSHOT_STATUS.STALE) throw new Error('The refreshed report was not accepted.');
+      if (written?.id && (written.status === REPORT_SNAPSHOT_STATUS.STALE ||
+          written.source_fingerprints?.engineeringFingerprint !== savedFingerprints.engineeringFingerprint)) {
+        stop('evidence', 'The refreshed report was not accepted.');
+        return null;
+      }
       if (!written?.id) throw new Error('The saved report was not confirmed by the database.');
       if (mountedRef.current) {
         setSaved(written);
@@ -347,9 +373,11 @@ export function useReportSnapshot({
     } catch (error) {
       const reason = error?.message || String(error);
       console.warn('[reportSnapshot] save failed:', reason);
-      if (mountedRef.current) setSaveFailure({ reason });
+      const status = error?.response?.status ?? error?.status;
+      stop(status === 401 || status === 403 ? 'access' : status === 409 ? 'changed' : stage, reason);
       return null;
     } finally {
+      inFlight.current = false;
       if (mountedRef.current) setSaving(false);
     }
   }, [projectId, versionId, accountId, reportType, currentFp, payload, reportSource, saved, user?.full_name, user?.email]);
@@ -363,7 +391,7 @@ export function useReportSnapshot({
   // SAME visit: saving without it would write a snapshot with no proposalSource
   // and leave the report reading as one that must be opened again.
   useEffect(() => {
-    if (loading || !ready || !payload || !projectId || !versionId || !reportType) return;
+    if (saveFailure || saving || loading || !ready || !payload || !projectId || !versionId || !reportType) return;
     // A report that has no snapshot is saved; a report that exists, is CURRENT
     // and carries no evidence gets that evidence written once, in place. A
     // report the project has moved past is never written automatically.
@@ -384,7 +412,7 @@ export function useReportSnapshot({
         autoSaveKeyRef.current = null;
       }
     });
-  }, [loading, ready, payload, projectId, versionId, reportType, resolution.status, currentFp.engineeringFingerprint, reportSource, persist, saved]);
+  }, [saveFailure, saving, loading, ready, payload, projectId, versionId, reportType, resolution.status, currentFp.engineeringFingerprint, reportSource, persist, saved]);
 
   // Evidence refresh uses the version's durable publication in persist().
   // Historical proposalSource is never an authority recovery path.
@@ -428,6 +456,7 @@ export function useReportSnapshot({
     // True when no report record was written, with the plain reason behind it.
     // The report on screen is a draft until this is false.
     saveFailed: !!saveFailure,
+    saveFailureKind: saveFailure?.kind || null,
     saveBlockedReason: saveFailure?.reason || null,
     regenerate: persist,
   };
