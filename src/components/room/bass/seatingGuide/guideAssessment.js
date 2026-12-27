@@ -1,3 +1,5 @@
+import { applyBassSmoothing } from '@/components/room/bass/bassGraphSmoothing';
+
 // Advisory only. A unity transfer is the same reference everywhere: flat
 // source normalisation, adjusted for the actual total input energy. Common
 // gain cancels out. Only the reference uses energy; the measured response
@@ -11,22 +13,14 @@ export function guideDepth(shortfall) {
   return Math.floor(Math.max(0, shortfall));
 }
 
-// At 96 points per octave, require support in an adjacent bin. Take the
-// deeper of the two supported pairs, never averaging a trough with peaks.
-// Use only in-band samples, including the ends. Keep the deepest supported
-// deficit, even if it occupies the entire band and has no local shoulders.
+// Smooth the full response to 1/3 octave first, then take the deepest deficit
+// in each band. Narrow theoretical nulls average out; broad losses remain.
 export function assessCurve(curve, reference) {
   let standard = 0, focus = 0;
-  for (let i = 1; i < curve.length - 1; i++) {
-    const { frequency, spl } = curve[i];
+  for (const { frequency, spl } of applyBassSmoothing(curve, 'third')) {
     if (frequency < 20 || frequency > 120) continue;
-    const left = curve[i - 1], right = curve[i + 1];
-    const deficit = (low, high) => reference - Math.max(spl, Math.min(
-      left.frequency >= low ? left.spl : Infinity,
-      right.frequency <= high ? right.spl : Infinity,
-    ));
-    standard = Math.max(standard, deficit(20, 120));
-    if (frequency >= 30 && frequency <= 60) focus = Math.max(focus, deficit(30, 60));
+    standard = Math.max(standard, reference - spl);
+    if (frequency >= 30 && frequency <= 60) focus = Math.max(focus, reference - spl);
   }
   return { standard: guideDepth(standard), focus: guideDepth(focus) };
 }
