@@ -1,15 +1,8 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 
-/**
- * Step 5 — the generation states.
- *
- * Generation is four separate things and the designer is told which one is
- * happening: preparing the proposal, writing its sections, opening the editor
- * and ready. Nothing here is a dead end: a failure states its reason and offers
- * the two things that can follow it — retry the generation, or go back.
- */
-
+// Generation includes all automatic checks. Only a terminal, safe-to-repeat
+// operation can offer a service retry. Never prompt the user to repair copy.
 export const GENERATION_PHASE = Object.freeze({
   PREPARING: 'Generating proposal',
   WRITING: 'Writing sections',
@@ -20,9 +13,9 @@ export const GENERATION_PHASE = Object.freeze({
 
 /** The line shown under each phase, in the designer's terms. */
 const PHASE_DETAIL = Object.freeze({
-  [GENERATION_PHASE.PREPARING]: 'Sound Proof is assembling the frozen engineering evidence for every selected version.',
-  [GENERATION_PHASE.WRITING]: 'Sound Proof is writing the report sections. This takes 30-60 seconds.',
-  [GENERATION_PHASE.OPENING]: 'The proposal is saved. Checking that every section is present before opening the editor.',
+  [GENERATION_PHASE.PREPARING]: 'We’re checking your design and brief.',
+  [GENERATION_PHASE.WRITING]: 'We’re writing your proposal and checking it against your design.',
+  [GENERATION_PHASE.OPENING]: 'We’re preparing the pages for you to review.',
   [GENERATION_PHASE.READY]: 'The proposal is complete. Opening the editor.',
   [GENERATION_PHASE.FAILED]: 'Your project, design information and selections are all safe. Try again whenever you are ready.',
 });
@@ -43,21 +36,15 @@ export default function GenerateStep({
   incidentReference = null,
   incidentRecorded = false,
   recoveryAvailable = false,
-  onRewriteWithAdi = null,
-  onEditManually = null,
 }) {
-  // Show a calm "taking longer than expected" message after 120 seconds,
-  // without claiming the operation has failed. The watchdog handles the
-  // actual stall detection on the backend.
-  const [takingLonger, setTakingLonger] = React.useState(false);
+  const [started] = React.useState(() => Date.now());
+  const [seconds,setSeconds] = React.useState(0);
+  const finished = Boolean(error) || phase === GENERATION_PHASE.READY || phase === GENERATION_PHASE.FAILED;
   React.useEffect(() => {
-    if (error || phase === GENERATION_PHASE.READY) {
-      setTakingLonger(false);
-      return;
-    }
-    const timer = setTimeout(() => setTakingLonger(true), 120000);
-    return () => clearTimeout(timer);
-  }, [error, phase]);
+    if (finished) return;
+    const timer = setInterval(() => setSeconds(Math.max(0, Math.floor((Date.now()-started)/1000))), 1000);
+    return () => clearInterval(timer);
+  }, [finished, started]);
 
   if (error || phase === GENERATION_PHASE.FAILED) {
     return (
@@ -83,30 +70,9 @@ export default function GenerateStep({
         )}
 
         <div className="flex items-center gap-4">
-          {recoveryAvailable && onRewriteWithAdi ? (
-            <button
-              onClick={onRewriteWithAdi}
-              className="px-6 py-2.5 text-xs uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#3E4349]"
-              style={{ backgroundColor: '#213428', fontFamily: 'Didact Gothic, sans-serif' }}
-            >
-              Rewrite with ADI
-            </button>
-          ) : onRetry ? (
-            <button
-              onClick={onRetry}
-              className="px-6 py-2.5 text-xs uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#3E4349]"
-              style={{ backgroundColor: '#213428', fontFamily: 'Didact Gothic, sans-serif' }}
-            >
-              Try Again
-            </button>
-          ) : null}
-          {onEditManually && (
-            <button
-              onClick={onEditManually}
-              className="px-5 py-2.5 text-xs uppercase tracking-[0.14em] text-[#213428] border border-[#213428] hover:bg-[#F5F4F0] transition-colors"
-              style={{ fontFamily: 'Didact Gothic, sans-serif' }}
-            >
-              Edit Manually
+          {recoveryAvailable && onRetry && (
+            <button onClick={onRetry} className="px-6 py-2.5 text-xs uppercase tracking-[0.14em] text-white bg-[#213428] hover:bg-[#3E4349]">
+              Try again
             </button>
           )}
           <button
@@ -129,12 +95,15 @@ export default function GenerateStep({
         className="text-xl font-normal text-[#1A1A1A] tracking-tight"
         style={{ fontFamily: 'Didact Gothic, sans-serif' }}
       >
-        {phase}
+        <span role="status">{phase}</span>
       </h3>
       <p className="text-sm text-[#8A8477] mt-3 max-w-md">{PHASE_DETAIL[phase] || PHASE_DETAIL[GENERATION_PHASE.PREPARING]}</p>
-      {takingLonger && (
-        <p className="text-xs text-[#625143] mt-4 max-w-md">
-          This is taking longer than expected. Your project and design information are safe. You can continue to wait or go back and try again.
+      <p role="timer" aria-live="off" className="mt-3 text-sm tabular-nums text-[#625143]">
+        {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}
+      </p>
+      {seconds >= 75 && phase === GENERATION_PHASE.WRITING && (
+        <p role="status" className="text-sm text-[#625143] mt-3 max-w-md">
+          We’re still working on your proposal. It will open here when it’s ready.
         </p>
       )}
       <ol className="mt-8 space-y-2 text-left">
