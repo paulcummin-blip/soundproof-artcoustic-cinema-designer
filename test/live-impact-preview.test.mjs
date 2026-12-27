@@ -65,6 +65,21 @@ test('same grade still shows movement and ignores non-results',()=>{
   assert.equal(groups[0].changes[0].value,'72°');assert.equal(groups[0].changes[0].delta,0);
   assert.deepEqual(impactChanges(base,same,places,String,false),[]);
 });
+for (const mode of ['summary','detailed']) test(mode+' keeps the moving item and live measurements without XYZ coordinates',async()=>{
+  const position={x:10.049,y:3.562,z:1.207};
+  const live=metrics({level:3,formatted:'60°'},{level:3,formatted:'55°'});
+  let t;
+  for (const [kind,item,label] of [['speaker',{role:'RW',position},'RW'],['seat',{...seats[0],...position},'R1S1'],['mlpMarker',position,'RSP']]) {
+    const card=React.createElement(Card,{mode,motion:{kind,item},isActive:true,baseline:base,live,seatingPositions:places});
+    await act(async()=>{if(t)t.update(card);else t=create(card)});
+    const content=JSON.stringify(t.toJSON());
+    assert.ok(content.includes('"'+label+'"'));
+    assert.doesNotMatch(content,/10\.049|3\.562|1\.207|[XYZ] \d/);
+    assert.match(content,/P5 Surround Gap/);
+    assert.match(content,/60°/);
+  }
+  await act(async()=>t.unmount());
+});
 test('mixed grades match by seat ID even with reordered results',async()=>{
   const live=metrics({level:3,formatted:'60°'},{level:2,formatted:'70°'},true);
   const [g]=impactChanges(base,live,places,String,true);
