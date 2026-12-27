@@ -8,6 +8,8 @@ export default function useBassSeatingGuide(enabled, state, seats, range, moving
   const key = setup ? JSON.stringify(setup) : null;
   const seatKey = key && JSON.stringify((seats || []).map(listenerPosition));
   const worker = useRef(null);
+  const currentSeats = useRef(seatKey);
+  currentSeats.current = seatKey;
   const [map, setMap] = useState(null);
   const [checks, setChecks] = useState(null);
   const [failed, setFailed] = useState(null);
@@ -26,7 +28,7 @@ export default function useBassSeatingGuide(enabled, state, seats, range, moving
       } else setChecks({key, ...data});
     };
     job.onerror = () => { if (worker.current === job) setFailed(key); };
-    job.postMessage({setup: JSON.parse(key), cached: cached.current === key});
+    job.postMessage({setup: JSON.parse(key), cached: cached.current === key, seatKey: currentSeats.current});
     return () => { worker.current = null; job.terminate(); };
   }, [key]);
 

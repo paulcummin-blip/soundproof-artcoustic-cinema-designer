@@ -49,22 +49,24 @@ export function* guideGrid({roomDims: {widthM: width, lengthM: length}, z, physi
   };
   const mirrorX = symmetric('x', width, 'left', 'right');
   const mirrorY = symmetric('y', length, 'front', 'back');
-  const intervals = size => 2 * Math.min(28, Math.ceil(size / 0.4));
+  const intervals = size => 4 * Math.min(14, Math.ceil(size / 0.8));
   const nx = intervals(width), ny = intervals(length);
   const standard = new Float64Array((nx + 1) * (ny + 1));
   const focus = new Float64Array(standard.length);
-  for (const step of [2, 1]) {
+  const varied = new Set(subsForSimulation?.map(s => JSON.stringify(s.tuning))).size > 1;
+  const firstStep = varied || nx * ny > 900 ? 4 : 2;
+  for (let step = firstStep; step >= 1; step /= 2) {
     const points = [];
     for (let j = 0; j <= (mirrorY ? ny / 2 : ny); j += step) {
       for (let i = 0; i <= (mirrorX ? nx / 2 : nx); i += step) {
-        if (step === 1 && !(i % 2 || j % 2)) continue;
+        if (step < firstStep && i % (2 * step) === 0 && j % (2 * step) === 0) continue;
         const columns = mirrorX ? [i, nx - i] : [i];
         const rows = mirrorY ? [j, ny - j] : [j];
         const indices = rows.flatMap(r => columns.map(c => r * (nx + 1) + c));
         points.push({x: i * width / nx, y: j * length / ny, z, indices});
       }
     }
-    const batchSize = new Set(subsForSimulation?.map(s => JSON.stringify(s.tuning))).size > 1 ? 24 : 80;
+    const batchSize = varied ? 24 : 64;
     for (let start = 0; start < points.length; start += batchSize) {
       const chunk = points.slice(start, start + batchSize);
       evaluate(chunk).forEach((value, i) => {

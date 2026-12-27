@@ -2,13 +2,14 @@ import { prepareGuide, guideGrid } from '@/components/room/bass/seatingGuide/gui
 
 // One worker per acoustic setup. Yield between grid batches so the latest
 // exact listeners can take priority without restarting the field.
-let evaluate, grid, requestedSeats, timer;
+let evaluate, grid, requestedSeats, checkedSeats, timer;
 function advance() {
   timer = null;
   if (requestedSeats) {
     const seatKey = requestedSeats;
     requestedSeats = null;
     self.postMessage({seatKey, depths: evaluate(JSON.parse(seatKey))});
+    checkedSeats = seatKey;
   } else if (grid) {
     const {value} = grid.next();
     if (value) self.postMessage({field: value});
@@ -22,6 +23,6 @@ self.onmessage = ({data}) => {
     evaluate = prepareGuide(data.setup);
     if (!data.cached) grid = guideGrid(data.setup, evaluate);
   }
-  if (data.seatKey) requestedSeats = data.seatKey;
-  if (timer == null) timer = setTimeout(advance, 0);
+  if (data.seatKey) requestedSeats = data.seatKey === checkedSeats ? null : data.seatKey;
+  if (timer == null && (requestedSeats || grid)) timer = setTimeout(advance, 0);
 };
