@@ -518,7 +518,7 @@ export async function recordProposalGenerationIncident(serviceClient, details) {
     stage_timeline: opDiagnostics?.stage_timeline || null,
     data_committed: data_committed ?? opDiagnostics?.data_committed ?? null,
     data_integrity_summary: data_integrity_summary || opDiagnostics?.data_integrity_summary || null,
-    validation_codes: violationCodes,
+    validation_codes: [...violationCodes,...(Array.isArray(incidentContext.violationCodes) ? incidentContext.violationCodes : [])],
     grouping_scope: [violationCodes.join(','), generationId || ''].join(':'),
   });
 }
