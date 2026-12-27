@@ -160,6 +160,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    {editing?<><button className={soft04} disabled={block||!!picked} onClick={()=>select({brief:true})}>Client Brief</button>
     <button className={action04} disabled={!ready||!!issues||block||!!picked||!!book?.unused.length} onClick={finish}>Finish</button></>:
     checking?<><button className={soft04} disabled={!!busy} onClick={()=>setStage('edit')}>Back to editing</button>
+    {(import.meta.env.DEV || location.hostname==='preview--sound-proof-cinema-designer.base44.app') && !shared && checking && proof?.artifact && proof.key===key && proof.snapshot===book?.snapshot && <button type="button" className={soft04} disabled={!pdfReady||!!busy} onClick={download}>Download Preview PDF</button>}
     <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key||proof?.snapshot!==book?.snapshot} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
     <><button className={soft04} onClick={revise}>New revision</button>{translate}<button className={action04} onClick={download}>Download PDF</button></>}
    </div>
