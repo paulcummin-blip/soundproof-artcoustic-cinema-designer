@@ -113,7 +113,10 @@ export function normalizeFailureMechanism({
 
   // Generic labels alone do not establish a shared cause. Preserve the
   // explicit rate-limit policy above and never key on free text or IDs.
+  // Keep established HTTP read incidents continuous. Separate missing
+  // responses, stalls and writes where a retry can have side effects.
   if (['DATA_REQUEST_FAILED','DATA_REQUEST_STALLED'].includes(error_code) &&
+      (!http_status || error_code==='DATA_REQUEST_STALLED' || /\.(?:create|update|delete|bulkCreate|updateMany|deleteMany)$/.test(operation)) &&
       /^(function:[a-zA-Z][a-zA-Z0-9_]{0,64}|data:[a-zA-Z][a-zA-Z0-9_]{0,48}\.[a-zA-Z]{2,16})$/.test(operation)) {
     const category = http_status ? 'http'+Number(http_status) :
       /network error|err_network|failed to fetch|load failed/i.test(detail) ? 'network' : 'unknown';
