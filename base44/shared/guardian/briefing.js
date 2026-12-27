@@ -40,6 +40,10 @@ const REQUESTS = {
 };
 
 function headline(occ, finding) {
+  if (occ.operation === 'data:ReportSnapshot.update' && !occ.http_status)
+    return 'A report save could not be confirmed at the time.';
+  if (occ.error_code === 'DRAFT_REJECTED') return /\binvented_benefit\b/.test(occ.diagnostic_summary||'')
+    ? 'Proposal validation rejected an unsupported benefit.' : 'The proposal draft did not pass validation.';
   const request = REQUESTS[String(occ.operation || '').replace(/^function:/, '')];
   if (request && occ.error_code === 'DATA_REQUEST_FAILED') return `A request for ${request} failed.`;
   if (request && occ.error_code === 'DATA_REQUEST_STALLED') return `A request for ${request} did not finish.`;
@@ -76,7 +80,10 @@ export async function buildGuardianBriefing({ store, now = () => Date.now() }) {
     if (row.pattern.impact === 'background') { counts.background += 1; continue; }
     const incident = incidents.get(row.incident_id) || null;
     if (['resolved', 'dismissed'].includes(incident?.incident_status)) { counts.closed += 1; continue; }
-    const key = failureSignature(occ, assessOccurrence(occ).rule) || row.occurrence_id;
+    const signature = failureSignature(occ, assessOccurrence(occ).rule) || row.occurrence_id;
+    // Count recurrence across dealers, but never let one completed design
+    // remove a different dealer's outstanding action from the briefing.
+    const key = JSON.stringify([signature,occ.account_id,occ.project_id,occ.version_id]);
     const group = groups.get(key) || [];
     group.push({ row, occ, incident });
     groups.set(key, group);
