@@ -22,7 +22,6 @@ import React from 'react';
 import { resolveProposalComparison } from '@/components/proposal/comparisonDisplayAuthority';
 import {proposalSeatMinimums} from './proposalSeatMinimums';
 import RP22GradingPill from '@/components/ui/RP22GradingPill';
-import {proposalRoleStyle} from '@/components/proposal/typography/proposalTypography';
 import ComparisonEvidenceState from '@/components/proposal/ComparisonEvidenceState';
 import ProposalCoverPage from '@/components/proposal/cover/ProposalCoverPage';
 import KeyPerformanceHighlightsTable from '@/components/proposal/KeyPerformanceHighlightsTable';
@@ -726,7 +725,7 @@ export default function ProposalPackDocument({
               </div>
             ) : openingCopy}
             {body && minimums[section.section_type] && (
-              <div data-seat-minimum="" style={{...proposalRoleStyle('body'),borderTop:'1px solid #C1B6AD',paddingTop:'3mm',margin:'5mm 0 4mm',color:'#213428',breakInside:'avoid'}}>
+              <div data-seat-minimum="" style={{fontFamily:'var(--pp-body)',fontSize:'var(--pp-body-size)',lineHeight:'var(--pp-body-leading)',letterSpacing:'normal',maxWidth:'143mm',marginLeft:'auto',borderTop:'1px solid #C1B6AD',paddingTop:'3mm',marginTop:'5mm',marginBottom:'4mm',color:'#213428',breakInside:'avoid'}}>
                 {section.section_type==='dynamic_range'?'Room-wide RP22 results':'RP22 results'} are no lower than{' '}
                 {minimums[section.section_type].map(({group,level},i)=><React.Fragment key={group}>
                   {i?' and ':''}<span style={{whiteSpace:'nowrap'}}><RP22GradingPill level={level} variant="print" style={{verticalAlign:'middle'}} />{' '}for the {group} seats</span>
