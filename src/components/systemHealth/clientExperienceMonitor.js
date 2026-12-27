@@ -143,6 +143,32 @@ async function invokeDisplayPoll(target, name, retry) {
   }
 }
 
+// A recent operation is context only. Never collect arguments, response data or URLs.
+let recentActivity = null;
+function observeActivity(operation, scope, state) {
+ if (!/^(?:function:[a-zA-Z][a-zA-Z0-9_]{0,62}|data:[a-zA-Z][a-zA-Z0-9_]{0,48}\.[a-zA-Z]{2,16})$/.test(operation)) return;
+ recentActivity = { operation, scope, state, at: Date.now() };
+}
+export function browserErrorContext(event, scope, now = Date.now()) {
+ const info = [];
+ if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') info.push(navigator.onLine ? 'online' : 'offline');
+ if (typeof document !== 'undefined') info.push(document.visibilityState === 'visible' ? 'visible' : 'hidden');
+ if (event?.filename) {
+  try {
+   const source = new URL(event.filename, location.origin);
+   const asset = source.pathname.split('/').pop();
+   info.push(source.origin !== location.origin ? 'external script' :
+    /^\/assets\//.test(source.pathname) && /^[\w.-]{1,86}\.m?js$/.test(asset) ? 'bundle '+asset : 'local script');
+  } catch { info.push('source unknown'); }
+ }
+ for(const name of ['lineno','colno']) if(Number.isSafeInteger(event?.[name]) && event[name]>0) info.push(name+' '+event[name]);
+ const r=recentActivity;
+ if(r && now>=r.at && now-r.at<=30000 &&
+    ['userId','projectId','versionId','pagePath','accountId'].every(k=>r.scope[k]===scope[k])) {
+  info.push('Recent activity only '+r.operation+' '+r.state+' '+Math.floor((now-r.at)/1000)+'s earlier');
+ }
+ return info.length ? ' [Browser context · '+info.join(' · ')+']' : '';
+}
 export function instrumentClientExperience(client){
  const wrap=(fn,owner,operation)=>function(...args){
   const scope=getExperienceContext();
@@ -152,9 +178,10 @@ export function instrumentClientExperience(client){
   const slow=setTimeout(()=>{if(transport&&!shouldDeferMonitoring())monitorStart=transport('manageMonitoredOperation',{action:'start',operation_id:operationId,operation_type:'client_request',project_id:scope.projectId||null,version_id:scope.versionId||null,initial_stage:operation}).catch(()=>null);},MONITOR_START_DELAY_MS);
   const finish=()=>{clearTimeout(slow);clearTimeout(timeout);if(monitorStart)void monitorStart.then(r=>{if(r?.data?.recorded)return transport('manageMonitoredOperation',{action:'complete',operation_id:operationId});}).catch(()=>{});};
   const timeout=setTimeout(()=>reportClientFailure({code:'DATA_REQUEST_STALLED',operation,...scope,detail:'Request has not settled after 120 seconds.'}),120000);
-  let result;try{result=fn.apply(owner,args);}catch(error){finish();throw error;}
-  return Promise.resolve(result).then(value=>{finish();return value;},error=>{
-   finish();
+  observeActivity(operation,scope,'started');
+  let result;try{result=fn.apply(owner,args);}catch(error){observeActivity(operation,scope,'failed');finish();throw error;}
+  return Promise.resolve(result).then(value=>{observeActivity(operation,scope,'returned');finish();return value;},error=>{
+   observeActivity(operation,scope,'failed');finish();
    // The durable reader reports only the settled failure of a whole recovery attempt.
    if(operation!=='function:readPublishedEngineering' && requestFailureWarrantsAlert(error))reportClientFailure({code:'DATA_REQUEST_FAILED',operation,...scope,error,
     http_status:Number(error?.response?.status||error?.status||0)||null,
@@ -188,9 +215,14 @@ export function installGlobalExperienceMonitoring(){
  const onError=e=>{
   if(e.filename&&/^(chrome|moz)-extension:/.test(e.filename))return;
   if(!e.error&&!e.message)return;
-  setTimeout(()=>{if((!e.error||!handledErrors.has(e.error)) && Date.now()-(handledMessages.get(e.error?.message || e.message)||0)>2000)reportClientFailure({code:'UNHANDLED_ERROR',operation:'browser',error:e.error,detail:e.message});},1000);
+  const scope=getExperienceContext();
+  const detail=safeDiagnostic(e.message||e.error?.message||'Browser error',360)+browserErrorContext(e,scope);
+  setTimeout(()=>{if(context.userId===scope.userId && (!e.error||!handledErrors.has(e.error)) && Date.now()-(handledMessages.get(e.error?.message || e.message)||0)>2000)reportClientFailure({...scope,code:'UNHANDLED_ERROR',operation:'browser',error:e.error,detail});},1000);
  };
- const onReject=e=>{if((e.reason && typeof e.reason==='object' && handledErrors.has(e.reason)) || !requestFailureWarrantsAlert(e.reason))return;reportClientFailure({code:'UNHANDLED_REJECTION',operation:'async-action',error:e.reason,detail:describeRejection(e.reason)});};
+ const onReject=e=>{if((e.reason && typeof e.reason==='object' && handledErrors.has(e.reason)) || !requestFailureWarrantsAlert(e.reason))return;
+  const scope=getExperienceContext();
+  const detail=safeDiagnostic(describeRejection(e.reason)||e.reason?.message||e.reason?.name||'Unknown rejection',360)+browserErrorContext(null,scope);
+  reportClientFailure({...scope,code:'UNHANDLED_REJECTION',operation:'async-action',error:e.reason,detail});};
  let last=performance.now(),visible=document.visibilityState==='visible';
  const visibility=()=>{last=performance.now();visible=document.visibilityState==='visible';};
  const heartbeat=setInterval(()=>{const now=performance.now(),delay=now-last;last=now;
