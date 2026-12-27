@@ -2,7 +2,7 @@
 // node --import ./test/_alias-register.mjs experiments/seat-03/roomModeField.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guideDepth, guideOpacity, assessCurve, driveReference } from '@/components/room/bass/seatingGuide/guideAssessment';
+import { guideDepth, guideInk, assessCurve, driveReference } from '@/components/room/bass/seatingGuide/guideAssessment';
 import { guideInputs, listenerPosition } from '@/components/room/bass/seatingGuide/guideInputs';
 import { guideGrid } from '@/components/room/bass/seatingGuide/guideField';
 import { paintGuide } from '@/components/room/bass/seatingGuide/guidePaint';
@@ -15,8 +15,8 @@ import RvSeatLayer from '@/components/room/rv/render/RvSeatLayer';
 
 test('whole dB, fixed continuous ink scale, no percentile redistribution', () => {
   assert.deepEqual([-9,0,3.9,4,5.9,6,6.9,10.9].map(guideDepth),[0,0,3,4,5,6,6,10]);
-  assert.equal(guideOpacity(3),0);
-  for(let db=4; db<=35; db++) assert.ok(guideOpacity(db)>guideOpacity(db-1));
+  for(const db of [0,1,2,3,3.9]){const [r,g,b]=guideInk(db);assert.ok(r===g&&g===b||guideInk(db)[3]===0);}
+  for(let db=4; db<=30; db++) assert.ok(guideInk(db)[3]>guideInk(db-1)[3]);
   const sources=[{tuning:{gainDb:0}}];
   assert.equal(driveReference(sources,94),94);
   assert.equal(driveReference([{tuning:{gainDb:-6}}],94),88);
@@ -65,7 +65,7 @@ test('grid evaluates every point once, the raster preserves even a lone severe n
   let pixels;
   paintGuide(field.standard,{createImageData:()=>({data:new Uint8ClampedArray(201*201*4)}),putImageData:image=>pixels=image.data},201,201);
   const alpha=x=>pixels[(100*201+x)*4+3];
-  assert.equal(alpha(100),Math.round(255*guideOpacity(17)));
+  assert.equal(alpha(100),guideInk(17)[3]);
   assert.ok(alpha(95)>0 && alpha(95)<alpha(100));assert.equal(alpha(90),0);
 });
 

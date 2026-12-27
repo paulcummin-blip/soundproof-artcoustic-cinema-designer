@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useActiveProjectId } from '@/components/state/project-session';
 
 // The ONE authority for the Bass Seating Guide's view settings, read by the
@@ -28,6 +28,21 @@ export function useGuideSettings() {
   const settings = useSyncExternalStore(subscribe, read, read);
   const update = useCallback(patch => write(project, patch), [project]);
   return [settings, update];
+}
+
+// Whether the Seating Layout section is open: one browser preference, separate
+// from the overlay being on.
+const EXPANDED_KEY = 'b44_bass_guide_expanded_v1';
+
+export function useGuideExpanded() {
+  const [expanded, setExpanded] = useState(() => {
+    try { return globalThis.localStorage?.getItem(EXPANDED_KEY) !== '0'; } catch { return true; }
+  });
+  const toggle = useCallback(() => setExpanded(open => {
+    try { globalThis.localStorage?.setItem(EXPANDED_KEY, open ? '0' : '1'); } catch { /* storage full or blocked */ }
+    return !open;
+  }), []);
+  return [expanded, toggle];
 }
 
 export function useGuideRange() {

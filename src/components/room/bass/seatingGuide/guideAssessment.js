@@ -25,16 +25,23 @@ export function assessCurve(curve, reference) {
   return { standard: guideDepth(standard), focus: guideDepth(focus) };
 }
 
-// The same transparent ink is used by the plan and its key. Leave contrast
-// above 10 dB so that a difficult room doesn't become a solid red rectangle.
-export function guideOpacity(db) {
-  if (db < 4) return 0;
-  if (db < 6) return db === 4 ? 0.07 : 0.11;
-  if (db < 10) return 0.16 + (db - 6) * 0.035;
-  return 0.34 + 0.34 * (1 - Math.exp(-(db - 10) / 13));
+// The colours as they appear on the white plan, shared by the map and its key.
+// Below 4 dB is neutral: no red tint may reach an area assessed at 0–3 dB.
+const NEUTRAL = [[255, 255, 255], [255, 255, 255], [250, 250, 250], [246, 246, 246]];
+const RED = [[4, [250, 240, 239]], [5, [221, 168, 162]], [6, [165, 38, 61]], [30, [74, 14, 26]]];
+
+export function guideColour(db) {
+  if (db < 4) return NEUTRAL[Math.floor(Math.max(0, db))];
+  const next = RED.findIndex(([at]) => at > db);
+  if (next < 0) return RED[RED.length - 1][1];
+  const [from, a] = RED[next - 1], [to, b] = RED[next];
+  return a.map((channel, i) => Math.round(channel + (b[i] - channel) * (db - from) / (to - from)));
 }
 
+// The same colour as the most transparent ink that produces it over white, so
+// the plan underneath stays visible.
 export function guideInk(db) {
-  const deep = Math.min(1, Math.max(0, db - 10) / 20);
-  return [230 - 102 * deep, 48 - 36 * deep, 53 - 17 * deep, 255 * guideOpacity(db)];
+  const colour = guideColour(db), alpha = 255 - Math.min(...colour);
+  if (!alpha) return [255, 255, 255, 0];
+  return [...colour.map(channel => Math.round((channel - (255 - alpha)) * 255 / alpha)), alpha];
 }
