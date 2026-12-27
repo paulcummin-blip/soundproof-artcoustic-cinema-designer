@@ -1,10 +1,16 @@
 // The ONE mounting-height convention for wall-mounted subwoofers. Cabinet bottom
 // above finished floor: front wall (behind the screen) 800 mm; rear and side
 // walls 100 mm. The designer's own stored heights always take precedence.
+import { getCabinetDepthM, WALL_BUFFER_M } from '@/components/utils/subwooferInstanceMigration';
+
 export const FRONT_BOTTOM_HEIGHT_M = 0.8;
 export const REAR_BOTTOM_HEIGHT_M = 0.1;
 
 export const defaultBottomHeightM = onFrontWall => onFrontWall ? FRONT_BOTTOM_HEIGHT_M : REAR_BOTTOM_HEIGHT_M;
+
+/** Whether a wall reference or mounted cabinet centre belongs to the front wall. */
+export const isFrontWallPosition = (y, model) =>
+  Number(y) <= WALL_BUFFER_M + getCabinetDepthM(model) / 2 + 0.001;
 
 const stored = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
   ? Math.max(0, Number(value)) : null;

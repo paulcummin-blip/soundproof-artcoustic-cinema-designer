@@ -39,6 +39,7 @@ import {
 } from "@/components/room/bass/optimiserPlan/quantityPlacementApplyAuthority";
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
 import { normaliseModelKey } from "@/components/models/speakers/registry";
+import { isFrontWallPosition, mountedBottomHeightM } from "@/components/utils/subwooferMounting";
 import { normalizeLevelForDisplay } from "@/components/utils/rp22LevelDisplay";
 import { formatDb } from "@/components/utils/formatDb";
 import { subwooferDisplayLabel } from "@/components/utils/subwooferDisplayLabel";
@@ -129,14 +130,12 @@ export function arrangementMatchesOption(instances, option) {
   const allSameModel = currentSources.every((s) => normaliseModelKey(s.model) === optModel);
   if (!allSameModel) return false;
 
-  // Cabinet height: every enabled cabinet matches the option's bottom height.
-  const optHeight = Number(option.bottomHeightM);
-  if (Number.isFinite(optHeight)) {
-    const heightOk = currentSources.every(
-      (s) => Number.isFinite(s.bottomHeightM) && approxEqual(s.bottomHeightM, optHeight, 0.01),
-    );
-    if (!heightOk) return false;
-  }
+  // Cabinet height: every enabled cabinet matches the assessed height for its wall.
+  const heightOk = currentSources.every(
+    (s) => Number.isFinite(s.bottomHeightM) && approxEqual(s.bottomHeightM,
+      mountedBottomHeightM(isFrontWallPosition(s.y, s.model), option.bottomHeightM), 0.01),
+  );
+  if (!heightOk) return false;
 
   // Orientation: each enabled cabinet's rotation matches its wall's expected
   // rotation. A front cabinet rotated to 180° (or a rear at 0°) is a different

@@ -137,9 +137,8 @@ export function buildEvaluatedOption(result, seatPriorityMap, context) {
     : null;
 
   const model = normaliseModelKey(result.selectedProduct || context?.selectedSubModel) || null;
-  const bottomHeightM = Number.isFinite(Number(context?.subwooferBottomHeightM))
-    ? Number(context.subwooferBottomHeightM)
-    : 0;
+  // {front, rear} heights as assessed (or one explicit height).
+  const bottomHeightM = context?.subwooferBottomHeightM ?? null;
 
   return {
     quantity,

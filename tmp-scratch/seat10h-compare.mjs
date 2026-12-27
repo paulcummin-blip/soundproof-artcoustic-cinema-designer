@@ -23,7 +23,7 @@ const roomDims = { widthM, lengthM, heightM };
 const searchRoom = { ...roomDims, screenWidthM };
 const fmt = list => list.map(s => `${s.x.toFixed(2)},${s.y.toFixed(2)},${s.z.toFixed(2)}`).join(' ');
 console.log(room, { screenWidthM: +screenWidthM.toFixed(2), rspY: +y.toFixed(2), seats: seats.length });
-for (const quantity of [1, 2, 4]) {
+for (const quantity of process.argv[3] ? [Number(process.argv[3])] : [1, 2, 4]) {
   const guide = await preliminaryPlacement({ roomDims, screenWidthM, rspPosition, seatingPositions: seats, physicsOptions, quantity });
   const ctx = E.prepareStage1Context({ roomDims: searchRoom, rspPosition, seatingPositions: r.seats, physicsOptions });
   const pool = { evaluate: async (c, o) => E.evaluateCandidate(c, ctx, o) };
@@ -39,6 +39,9 @@ for (const quantity of [1, 2, 4]) {
     p18TargetBasis: 'minimum', subwooferBottomHeightM: heights });
   for (const [label, heights] of [['installed', installedBottomHeights(r.subs, null, null)], ['old single height', 0.8], ['old floor', 0.05]]) {
     const a = assess(heights);
-    console.log(`   ${model} ${label}: z=${a?.sources?.map(s => s.z.toFixed(2)).join('/')} P14 ${a?.achievedP14Db?.toFixed(1)}dB L${a?.achievedP14Level} P18 ${a?.achievedP18FrequencyHz?.toFixed?.(0)}Hz L${a?.achievedP18Level} P19 ${a?.achievedP19VariationDb?.toFixed(1)} L${a?.achievedP19Level} P20 ${a?.achievedP20VariationDb?.toFixed(1)} L${a?.achievedP20Level}`);
+    if (!a || a.physicalRejection) { console.log('   rejected', label, JSON.stringify(a?.physicalRejection)?.slice(0,200)); continue; }
+    const raw = S2.buildStage2Sources(chosen, searchRoom, model, 500, heights, rspPosition, true);
+    const pick = Object.entries(a).filter(([k, v]) => /p1[489]|p20|usable/i.test(k) && ['number','string'].includes(typeof v)).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(2) : v}`);
+    console.log(`   ${model} ${label}: z=${raw.map(x => x.z.toFixed(2)).join('/')} ${pick.join(' ')}`);
   }
 }

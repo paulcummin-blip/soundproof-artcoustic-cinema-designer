@@ -346,10 +346,7 @@ export default function Stage1LayoutCards({
       instances: subwooferInstances,
       defaults: {
         model: frontSubsCfg?.model || rearSubsCfg?.model || null,
-        bottomHeightM: Number.isFinite(Number(frontSubsCfg?.bottomHeightM))
-          ? Number(frontSubsCfg.bottomHeightM)
-          : Number.isFinite(Number(rearSubsCfg?.bottomHeightM))
-            ? Number(rearSubsCfg.bottomHeightM) : 0,
+        bottomHeightM: installedBottomHeights(subwooferInstances, frontSubsCfg, rearSubsCfg),
         frontOrientation: frontSubsCfg?.orientation ?? null,
         rearOrientation: rearSubsCfg?.orientation ?? null,
       },

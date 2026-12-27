@@ -35,6 +35,7 @@
 // ---------------------------------------------------------------------------
 
 import { generateStableId } from "@/components/utils/stableIdGenerator";
+import { isFrontWallPosition, mountedBottomHeightM } from "@/components/utils/subwooferMounting";
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
 import { validateCabinetBoundary } from "@/components/room/bass/stage2/installableWallCentreAuthority";
 import { getCabinetWidthM, getCabinetDepthM } from "@/components/utils/subwooferInstanceMigration";
@@ -227,7 +228,7 @@ export function buildQuantityApplyInstances({
         model: defaults.model || null,
         enabled: true,
         position: { x: Number(coord.x), y: Number(coord.y) },
-        bottomHeightM: Number.isFinite(Number(defaults.bottomHeightM)) ? Number(defaults.bottomHeightM) : 0,
+        bottomHeightM: mountedBottomHeightM(isFrontWallPosition(coord.y, defaults.model), defaults.bottomHeightM),
         rotationDeg: rotationForGroup(group),
         orientation: groupOrientationForGroup(group, defaults),
         positionSource: "recommendation",
