@@ -48,9 +48,9 @@ export default function useGenerationScreen({
 }) {
   const progress = useSyncExternalStore(progressStore.subscribe, progressStore.getSnapshot, progressStore.getSnapshot);
 
-  // One pre-export action at a time: the illustration retry, otherwise the report record retry.
+  // Resolve report evidence before asking the designer to retry an illustration.
   const attention = (!externalFailureShown && publication.status === 'idle')
-    ? (illustrationFailure || snapshotAttention)
+    ? (snapshotAttention || illustrationFailure)
     : null;
 
   const experience = resolveGenerationExperience({
@@ -66,7 +66,7 @@ export default function useGenerationScreen({
     attention,
   });
 
-  const running = experience.mode !== GENERATION_MODE.FAILED && experience.mode !== GENERATION_MODE.READY;
+  const running = experience.mode === GENERATION_MODE.WORKING || experience.mode === GENERATION_MODE.PENDING;
   const clock = useGenerationClock({ running, stageKey: experience.stageKey });
   // REPORT-06: the display reads the clock on demand. Handing the values over as
   // props would make every second a re-render of this page and the whole report
