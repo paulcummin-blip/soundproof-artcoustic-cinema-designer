@@ -59,7 +59,7 @@ export function useDocumentPreparation({projectId, versionId, disabled, workflow
     const attempt = readPublicationAttempt(projectId,versionId)?.status || status;
     const busy = bass?.calculationInProgress || ['queued','publishing'].includes(attempt);
     if (busy) return;
-    if (creation.canCreate && source.fingerprint === flow.currentIssueFingerprint) {
+    if (creation.canCreate && !source.readFailed && source.fingerprint === flow.currentIssueFingerprint) {
       stop();
       if (job.type === 'report') void report();
       else speakers(true);
@@ -93,11 +93,16 @@ export function useDocumentPreparation({projectId, versionId, disabled, workflow
       advance('calculate');
     };
     if (source.needsBass && bass && !bass.hasCurrentResult) return calculate();
-    if (readEngineeringPublishTrigger(projectId,versionId)?.() === true) advance('save');
+    const save = readEngineeringPublishTrigger(projectId,versionId);
+    if (!save) return stop('The designer is still loading. Try the update again once the room is visible.');
+    if (save() === true) advance('save');
     else calculate();
   });
   const message = active ? (bass?.calculationInProgress || active.phase === 'calculate'
     ? 'Updating the bass assessment…' : active.phase === 'save' ? 'Saving the latest results…' : waiting)
     : error?.scope === scope && blocked ? error.message : null;
-  return {canPrepare, pending:!!active, message, start, cancel:()=>stop()};
+  const unavailable = !blocked ? null : disabled || bass?.editingBlocked
+    ? 'You need editing access to update documents.'
+    : !source?.active ? 'Waiting for the selected design to load…' : null;
+  return {canPrepare, pending:!!active, message, unavailable, start, cancel:()=>stop()};
 }
