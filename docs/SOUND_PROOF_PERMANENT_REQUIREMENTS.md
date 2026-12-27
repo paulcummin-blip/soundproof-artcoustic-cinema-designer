@@ -1500,7 +1500,7 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 
 ## 24. Subwoofer mounting heights (SEAT-10H, 27 December 2026)
 
-- Preliminary planning mounts cabinet bottoms 800 mm on the front wall and 100 mm on rear and side walls. A height the designer has stored always takes precedence and is never overwritten.
+- Preliminary planning mounts cabinet bottoms 800 mm on the front wall and 100 mm on rear and side walls. A height the designer has stored always takes precedence and is never overwritten, including legacy 50 mm values. Each existing subwoofer keeps its own height; a newly introduced source takes its wall's default, never another subwoofer's height. Assessment, Improve Bass and Apply use the same per-source heights, and acoustic centres use the actual product dimensions.
 - The Bass Seating Guide, Room Mode Optimiser, product assessment and Apply use the same front and rear heights, so assessed, applied, saved and reopened arrangements agree. Existing subwoofers keep their own height; new ones take the assessed height for the wall they stand on.
 - One authority: `src/components/utils/subwooferMounting.js`.
 - **Enforced by** `test/seat10h-installation.test.mjs` and `test/seat10h-height-consistency.test.mjs`.

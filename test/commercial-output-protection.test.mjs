@@ -8,6 +8,8 @@ const family=(shift=0)=>{
  const y=3.2843756179069703+shift;
  const context=prepareStage1Context({roomDims:{lengthM:6,widthM:4.5,heightM:2.5},rspPosition:{x:2.25,y,z:1.2},
  seatingPositions:[3,4].flatMap((n,r)=>Array.from({length:n},(_,c)=>({id:'seat-r'+(r+1)+'-c'+(c+1),x:2.25+(c-(n-1)/2)*.6,y:y+r*1.8,z:r?1.6:1.2,rowNumber:r+1,priority:Math.abs(c-(n-1)/2)<=.5?'primary':'secondary'}))),physicsOptions});
+ // Evidence recorded with wall-plane point sources; this checks output protection, not mounting.
+ context.installation={centre:s=>({x:s.xNorm*4.5,y:s.yNorm*6,z:.05})};
  const layout={id:'RP22_E',familyId:'RP22_E',quantity:4,sources:[[0,0],[1,0],[0,1],[1,1]].map(([xNorm,yNorm])=>({xNorm,yNorm}))};
  return {context,layout};
 };

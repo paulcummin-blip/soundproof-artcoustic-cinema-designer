@@ -23,6 +23,9 @@ const seats = [[1.65,2.25,2.85],[1.35,1.95,2.55,3.15]].flatMap((row,r) => row.ma
 const pairs = [['r1c1','r1c3'],['r2c1','r2c4'],['r2c2','r2c3']];
 const ids = ['rsp',...seats.map(s=>s.id)];
 const ctx = prepareStage1Context({roomDims,rspPosition,seatingPositions:seats,physicsOptions});
+// This evidence was recorded with wall-plane point sources. Pin that geometry:
+// it tests superposition and tuning, not where a mounted cabinet stands.
+ctx.installation = {centre: s => ({x: s.xNorm*roomDims.widthM, y: s.yNorm*roomDims.lengthM, z: 0.05})};
 const bank = [[22,6,-6],[120,4,-4],[28,6,-2],[80,6,-1]].map(([frequencyHz,Q,gainDb]) => ({enabled:true,frequencyHz,Q,gainDb}));
 function create(xs, ys) {
   const sources = ys.flatMap(yNorm=>xs.map(xNorm=>({xNorm,yNorm})));

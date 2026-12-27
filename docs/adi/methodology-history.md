@@ -123,6 +123,7 @@ Regression coverage includes `test/health17-shared-review.test.mjs` and `test/ba
 - **Rationale:** Acoustic complexity, not room size, should determine engineering effort. A good result needs no extra calculation; a poor one justifies looking next to the best arrangements before concluding that nothing better exists.
 - **Evidence:** `experiments/stage1-adaptive/compare.mjs`; results in `docs/adi/adaptive-search-validation.md`. Straightforward designs: no additional arrangements, no change in time. Challenging rooms: 6 to 20 additional arrangements, 15 to 40 percent more time, Primary seat response improved by 0.6 to 1.0 dB for a single source in four rooms, no gain found for two and four sources in the two hardest rooms.
 - **Regression:** `test/stage1-adaptive-search.test.mjs`, `test/stage1-search-progress.test.mjs`
+- **Later version (SEAT-10H, 27 December 2026):** `stage1-placement-v12-installed-geometry`. The same search places each source at the centre of a mounted cabinet at its installation height (existing heights kept; 800 mm front, 100 mm rear and side for new sources). Regression: `test/seat10h-installation.test.mjs`, `test/seat10h-height-consistency.test.mjs`.
 - **Not changed:** the acoustic engine, scoring and ranking, qualification criteria, RP22 grading, Primary-seat protections, physical feasibility, duplicate prevention, Stage 2. The triggers are search-effort triggers only: they are not qualification criteria and not RP22 requirements.
 
 ## M-005 · Primary seat response quality distinguished from seating consistency

@@ -299,9 +299,12 @@ export async function runCoordinatedPhysicalSearch(ctx) {
       // For cross-quantity placements, inject candidate-owned source IDs
       // into the finalist sources so the worker's buildStage2Sources
       // preserves them in the transfer.
+      // Same quantity: each installed subwoofer is assessed at its own height.
+      const installed = (subwooferInstances || []).filter((i) => i?.enabled !== false);
       const batchFinalist = placement.designContext
         ? injectCandidateSourceIds(placement.finalist, placement.designContext)
-        : placement.finalist;
+        : { ...placement.finalist, sources: (placement.finalist?.sources || []).map((source, i) => (
+            { ...source, bottomHeightM: source.bottomHeightM ?? installed[i]?.bottomHeightM })) };
       batchResult = await runInWorker(worker, "seating-batch", {
         finalist: batchFinalist,
         roomDims, rspPosition,

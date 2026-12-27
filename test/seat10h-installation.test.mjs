@@ -31,15 +31,14 @@ test('the search evaluates the installed acoustic centre, and the screen is part
     computeStage1Fingerprint({...inputs, roomDims: {...room, screenWidthM: 4}}));
 });
 
-test('specified heights are kept; the convention fills only what is unset', () => {
-  assert.deepEqual(installedBottomHeights([], null, null), {front: 0.8, rear: 0.1});
-  const instances = [{legacyGroup: 'front', enabled: true, bottomHeightM: 0.05}];
+test('only installed heights that differ from the wall default join the identity', () => {
+  assert.equal(bottomHeightIdentity(installedBottomHeights([])), '0.8|0.1');
+  const instances = [{enabled: true, bottomHeightM: 0.05, position: {x: 1, y: 0.1}}];
   const snapshot = JSON.stringify(instances);
-  const heights = installedBottomHeights(instances, {bottomHeightM: 0.9}, {bottomHeightM: 0.3});
-  assert.deepEqual(heights, {front: 0.05, rear: 0.3});
-  assert.equal(heights, installedBottomHeights(instances, null, {bottomHeightM: 0.3}), 'stable identity');
+  const heights = installedBottomHeights(instances);
+  assert.equal(heights, installedBottomHeights([...instances]), 'stable identity');
   assert.equal(JSON.stringify(instances), snapshot);
-  assert.equal(bottomHeightIdentity(heights), '0.05|0.3');
+  assert.equal(bottomHeightIdentity(heights), '0.8|0.1|1,0.1,0.05');
 });
 
 test('the product stage uses each wall height and the actual cabinet for the acoustic centre', () => {
@@ -49,5 +48,5 @@ test('the product stage uses each wall height and the actual cabinet for the aco
     .map(s => Math.round(s.z * 1000) / 1000);
   assert.deepEqual(z('SUB3-12', null), [1.1, 0.4]);
   assert.deepEqual(z('SUB2-12', null), [1.05, 0.35]);
-  assert.deepEqual(z('SUB3-12', {front: 0.5, rear: 0.2}), [0.8, 0.5]);
+  assert.deepEqual(z('SUB3-12', 0.5), [0.8, 0.8]);
 });

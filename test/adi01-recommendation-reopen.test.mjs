@@ -8,10 +8,12 @@ import { prepareStage1Context, evaluateCandidate } from "@/components/room/bass/
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physicsOptions } from "@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot";
 import { syncStage1PlacementCache } from "@/components/room/bass/stage1/stage1PlacementPersistence";
 import { STAGE1_PLACEMENT_ALGORITHM_VERSION } from "@/components/room/bass/stage1/stage1Constants";
+import { resolveEffectiveViewableDimsM } from "@/components/models/screen/resolveEffectiveScreen";
 
 const require=createRequire(import.meta.url);
 const project="adi01-test", version="v1";
-const ctx={roomDims:{widthM:4.5,lengthM:6,heightM:2.4},rspPosition:{x:2.25,y:3,z:1.2},
+// The hook identifies a search by the screen it keeps front cabinets behind.
+const ctx={roomDims:{widthM:4.5,lengthM:6,heightM:2.4,screenWidthM:resolveEffectiveViewableDimsM(undefined).widthM},rspPosition:{x:2.25,y:3,z:1.2},
   seatingPositions:[{id:"s1",x:2.25,y:3,z:1.2,priority:"primary"}],physicsOptions};
 
 // Keep the real recommendation hook, hydration, scheduler and response repair.

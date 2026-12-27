@@ -7,13 +7,13 @@ import {
   STAGE1_FAMILY_POLICY_VERSION,
 } from "./stage1Constants";
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from "../best-layout/bestSubLayoutPhysicsSnapshot";
-import { bottomHeightIdentity, defaultBottomHeightM } from "@/components/utils/subwooferMounting";
+import { bottomHeightIdentity } from "@/components/utils/subwooferMounting";
 
 /** Mounting heights join the identity only when they differ from the convention. */
 function mountingIdentity(heights) {
   if (!heights) return {};
   const mount = bottomHeightIdentity(heights);
-  const convention = bottomHeightIdentity({ front: defaultBottomHeightM(true), rear: defaultBottomHeightM(false) });
+  const convention = bottomHeightIdentity({ placed: [] });
   return mount === convention ? {} : { mount };
 }
 
