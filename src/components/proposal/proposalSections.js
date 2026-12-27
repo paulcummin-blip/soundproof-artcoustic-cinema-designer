@@ -115,12 +115,18 @@ export const COMPARISON_SECTION_TITLES = Object.freeze({
  * section: every other report type keeps the title it was generated with.
  */
 export function resolveSectionTitle(sectionType, title, proposalType) {
+  if (proposalType === 'system_summary') {
+    if (sectionType === 'system_design_summary' && title === 'System Design Summary') return 'Designed for Your Room';
+    if (sectionType === 'overall_design' && title === 'Overall Design') return 'The Result';
+  }
   if (proposalType !== 'comparison') return title;
   return COMPARISON_SECTION_TITLES[sectionType] || title;
 }
 
 /** The editor's own name for one section, for the report type being edited. */
 export function getSectionLabel(sectionType, proposalType) {
+  if (proposalType === 'system_summary' && sectionType === 'system_design_summary') return 'Designed for Your Room';
+  if (proposalType === 'system_summary' && sectionType === 'overall_design') return 'The Result';
   if (proposalType === 'comparison' && COMPARISON_SECTION_TITLES[sectionType]) {
     return COMPARISON_SECTION_TITLES[sectionType];
   }
