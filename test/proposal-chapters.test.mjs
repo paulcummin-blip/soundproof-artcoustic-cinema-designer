@@ -17,6 +17,8 @@ test('single designs use the new narrative across the actual outgoing prompt',()
     assert.deepEqual([labels.decision_summary,labels.what_stays_same,labels.what_changes,labels.overall_design],['Designed for Your Room','The Picture','The Sound','The Result']);
     const prompt=buildWriterPrompt({input});
     assert.match(prompt,/90–150 words/);
+    assert.match(prompt,/draw a conclusion about performance/);
+    assert.doesNotMatch(prompt,/never repeat a benefit another section has already made/i);
     assert.doesNotMatch(prompt,/In one brief paragraph|A short paragraph is enough|experience-led closing without figures|Highlights and Overall Design contain no measurements/);
   }
 });
