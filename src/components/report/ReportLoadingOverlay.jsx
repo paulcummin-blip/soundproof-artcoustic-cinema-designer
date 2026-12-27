@@ -32,6 +32,15 @@ export default function ReportLoadingOverlay({ stage = 'building' }) {
   // stage="loading" is a neutral loader with no heading: used only while a saved,
   // complete report is being read back, so an existing report opens without
   // displaying either generation stage.
+  const generating = stage === 'writing' || stage === 'building';
+  const [seconds, setSeconds] = React.useState(0);
+  React.useEffect(() => {
+    if (!generating) return;
+    const start = Date.now();
+    setSeconds(0);
+    const id = setInterval(() => setSeconds(Math.max(0, Math.floor((Date.now() - start) / 1000))), 1000);
+    return () => clearInterval(id);
+  }, [generating]);
   const heading = stage === 'writing'
     ? 'Writing Report'
     : stage === 'building'
@@ -68,6 +77,10 @@ export default function ReportLoadingOverlay({ stage = 'building' }) {
           {heading}
         </h2>
       )}
+      {stage === 'writing' && <span>We’re checking the wording against your design as we write.</span>}
+      {heading && <span role="timer" aria-live="off" style={{fontVariantNumeric:'tabular-nums'}}>
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,'0')}
+      </span>}
     </div>
   );
 }
