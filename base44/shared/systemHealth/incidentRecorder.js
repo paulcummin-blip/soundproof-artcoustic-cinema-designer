@@ -208,7 +208,8 @@ async function recordIncidentOccurrence(serviceClient, details) {
   const background = severity === 'low' && component === 'user_experience' &&
     ['poll:getProfessionalProjectCapacity','poll:getEffectivePromotion','activity:recordAccountAccess'].includes(operation);
   const failureMechanism = background ? 'BACKGROUND_' + error_code :
-    normalizeFailureMechanism({ error_code, http_status, component, operation, detail: error_detail });
+    normalizeFailureMechanism({ error_code, http_status, component, operation, detail: error_detail,
+      page_path, validation_codes: details.validation_codes });
   const accountScope = account_id || 'internal';
   const groupKey = computeNotificationGroupKey({ failure_mechanism: failureMechanism, runtime_environment: env, account_id: accountScope });
 
@@ -517,6 +518,7 @@ export async function recordProposalGenerationIncident(serviceClient, details) {
     stage_timeline: opDiagnostics?.stage_timeline || null,
     data_committed: data_committed ?? opDiagnostics?.data_committed ?? null,
     data_integrity_summary: data_integrity_summary || opDiagnostics?.data_integrity_summary || null,
+    validation_codes: violationCodes,
     grouping_scope: [violationCodes.join(','), generationId || ''].join(':'),
   });
 }
