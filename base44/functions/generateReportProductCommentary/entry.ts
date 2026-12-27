@@ -28,7 +28,7 @@ export default async function(req) {
     const result = await writeProductCommentary({
       entities: await sharedReportNarrativeAccess(base44, user, body, true),
       authorityEntities: base44.asServiceRole.entities,
-      invokeLLM: premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Product commentary writer' }),
+      invokeLLM: premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Product commentary writer', authorship: false }),
       projectId: project_id, versionId: version_id, user,
       writerAccountId: accountId,
       isMasterAdmin: accessContext.isMasterAdmin === true,

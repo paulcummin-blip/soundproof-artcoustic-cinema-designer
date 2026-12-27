@@ -139,7 +139,7 @@ export const SOUND_PROOF_WRITING_AUTHORITY = [
   'WRITE FROM PRACTICAL EXPERIENCE, NOT THEORY',
   '- "In rooms like this...", "Experience shows...", "This approach normally works well because...", "The room naturally favours...".',
   '- Practical observation may use the first person: "We have found that rooms like this...", "In our experience...".',
-  '- Never use the first person for a design decision or a recommendation: not "we designed", not "we recommend", not "we selected". The design is stated as fact and reasoned; it is not offered as an opinion.',
+  '- The design company is the author: its own design decisions and recommendations may be written with we and our, naturally and only where the evidence supports them. Engineering facts are still stated as fact.',
   '- Avoid sounding academic. Describe what normally works in a room like this one and why.',
   '',
   'AVOID AI WRITING HABITS',

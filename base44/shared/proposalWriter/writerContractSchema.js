@@ -277,7 +277,8 @@ export const WRITER_CONTRACT_VERSION = 2;
 // achieved result, a client agreement or a reason the installer did not record.
 // Section identities, word limits, claim grounding, validation rules and every
 // engineering safeguard are unchanged.
-export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-53';
+// Generation 54 is REPORT-VOICE-01: both documents are authored by the design company.
+export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-54';
 
 /** The only pack generation a draft may be written from. */
 export const WRITER_ACCEPTED_PACK_SCHEMA_VERSION = 2;

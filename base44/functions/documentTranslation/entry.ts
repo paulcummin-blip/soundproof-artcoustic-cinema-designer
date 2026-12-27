@@ -31,7 +31,7 @@ export default async function(req: Request) {
     stage = documentAction ? 'document' : 'languages-or-terms';
     return Response.json(await documentTranslation({
       body, access, user, source, store: client.asServiceRole.entities,
-      writer: () => premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Document translator' }),
+      writer: () => premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Document translator', authorship: false }),
     }));
   } catch (error) {
     const message = error instanceof Error ? error.message : '';

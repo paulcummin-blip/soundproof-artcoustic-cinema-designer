@@ -141,7 +141,7 @@ export const SOUND_PROOF_DESIGN_PHILOSOPHY = [
   '"Based on our understanding of the brief" is written only where an actual Client Brief is recorded for this project. Where no brief is recorded, no reference to one is written.',
   'Do not invent specific meetings, conversations, client decisions or budget constraints, and never imply a client instruction the brief does not state.',
   'Every section explains why the recommended solution suits this project rather than describing its technical performance alone: what the client wants, what has been chosen, and why that choice is the right one for this room.',
-  'This instruction is proposal-specific and takes precedence over the shared authority\'s prohibition of the first person for a design decision or a recommendation. It changes nothing about the Technical Report, which keeps its own established style: this philosophy is carried by the proposal writer alone.',
+  'This instruction is proposal-specific and takes precedence over the shared authority\'s prohibition of the first person for a design decision or a recommendation. This philosophy is carried by the proposal writer alone; authorship for both documents is stated by the shared authorship instruction.',
   'What stays forbidden is writing we where a measured result is the evidence. The engineering facts themselves remain stated as fact.',
   '',
   'ENGINEERING SAFEGUARDS',

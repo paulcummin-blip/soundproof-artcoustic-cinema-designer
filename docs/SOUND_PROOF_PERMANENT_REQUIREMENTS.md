@@ -1490,6 +1490,14 @@ Only in the interactive Guide, without a specified active subwoofer, compare 1 f
 
 Primary seats carry a dark grey outline matching the Seat Priority controls, slightly thicker than the thinner neutral grey outline of Secondary seats. No brown outlines. A bass seating overlay marks a problem seat with a bold dark red fill only, never by changing its priority outline, and the normal appearance returns as soon as the overlay is off. Implemented in `RvSeatLayer.jsx`.
 
+## 23. Designer authorship (REPORT-VOICE-01, 27 December 2026)
+
+- The Technical Report and Client Proposal are authored on behalf of the originating dealer or design company. Its own design decisions, engineering work and recommendations are written as we, us and our, never "the designer", "the dealer" or "the installer".
+- First person is not forced into every paragraph. Objective technical language and the established confident, understated style remain. Neither document reads as an independent assessment or an advertisement for Sound Proof.
+- Only evidence-supported decisions and improvements are described. Designer comments and intent keep priority.
+- One authority: `base44/shared/adiLanguage/designerAuthorship.js`, carried by `adiWriter/premiumWriter.js` to generation, regeneration and rewriting. Translation and product-only explanations opt out.
+- **Enforced by** `test/report-voice01-authorship.test.mjs`.
+
 ## 22. Client Proposal Method page (REPORT-06D, 26 December 2026)
 
 - "What makes great cinema sound?" (section identifier, METHOD, heading, two-column introduction, Spatial Resolution, Dynamic Range, Timbre Matching and A considered approach) occupies ONE complete A4 page in every Client Proposal that carries it. The following section starts on a fresh page.

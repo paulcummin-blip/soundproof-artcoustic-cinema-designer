@@ -6,8 +6,8 @@
  * Both customer documents are written with the model, provider and reasoning setting
  * stated here: the Technical Report through reportWriter.js, the Client Proposal
  * through every operation that writes or rewrites its narrative. It decides WHO
- * writes. It carries no writing guidance, so each document keeps its own prompt,
- * contract, validator and editorial purpose.
+ * writes, and on whose behalf (designerAuthorship.js). Each document otherwise keeps
+ * its own prompt, contract, validator and editorial purpose.
  *
  * It wraps the existing direct OpenAI adapter in the shape the writers already
  * call, so there is no second integration and no second credential. The key is read
@@ -18,6 +18,7 @@
  * and the caller keeps whatever wording was already accepted.
  */
 import { callOpenAiProvider } from './openAiProvider.js';
+import { DESIGNER_AUTHORSHIP_RULE } from '../adiLanguage/designerAuthorship.js';
 
 export const PREMIUM_WRITER = Object.freeze({
   authority: 'premium-commercial-writer-1',
@@ -56,16 +57,18 @@ function failureCode(result) {
  * @param {Function} [options.fetchImpl]
  * @param {boolean} [options.raw] - hand back the provider's text unparsed
  * @param {string} [options.label] - how a failure names this writer
+ * @param {boolean} [options.authorship] - false only for a call that does not author
+ *   company narrative (translation, third-party-neutral product explanations)
  * @returns {Function} the writers' own `invokeLLM` shape. It carries `identity`, and
  *   `calls`: safe per-call evidence with no prompt, copy, message text or key.
  */
-export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 'Premium writer' } = {}) {
+export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 'Premium writer', authorship = true } = {}) {
   const calls = [];
   const write = async (request) => {
     const schema = request.response_json_schema || null;
     const result = await callOpenAiProvider({
       apiKey, fetchImpl, model: PREMIUM_WRITER.model, reasoningEffort: PREMIUM_WRITER.reasoning,
-      prompt: schema ? request.prompt : request.prompt + COPY_NOTE,
+      prompt: (authorship ? `${request.prompt}\n\n${DESIGNER_AUTHORSHIP_RULE}` : request.prompt) + (schema ? '' : COPY_NOTE),
       imageUrls: request.file_urls, store: false,
       // A caller with less time than the adapter's own limit states how much it has.
       ...(Number.isFinite(request.timeout_ms) ? { timeoutMs: request.timeout_ms } : {}),

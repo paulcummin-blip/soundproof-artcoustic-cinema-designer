@@ -261,7 +261,7 @@ export const DESIGN_LED_VOICE_RULES = [
   'NEVER USE THESE IN GENERATED PROSE (blocked by default):',
   DESIGN_LED_BLOCKED_PHRASES.map((phrase) => `- "${phrase}"`).join('\n'),
   '- Any other direct address to the client, and any possessive form of it.',
-  '- Never state a design decision or a recommendation in the first person: not "we designed", not "we recommend", not "we selected".',
+  '- The design company is the author: its own design decisions and recommendations may be written with we and our, naturally and only where the evidence supports them. Never refer to the authoring designer, dealer or installer in the third person.',
   '- Practical observation is the one permitted first person, and it is welcome: "We have found that rooms like this...", "In our experience...". It describes what experience has shown about a room like this one; it never states what the design should be.',
 ].join('\n');
 
