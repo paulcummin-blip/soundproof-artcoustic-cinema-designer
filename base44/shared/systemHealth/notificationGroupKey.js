@@ -83,6 +83,8 @@ export function normalizeFailureMechanism({
   component = '',
   operation = '',
   detail = '',
+  page_path = '',
+  validation_codes = [],
 } = {}) {
   // HTTP 429 rate limit: the strongest evidence. When the HTTP status is
   // explicitly 429, the mechanism is the rate limit regardless of the
@@ -109,6 +111,23 @@ export function normalizeFailureMechanism({
     return refineReportNarrativeMechanism(detail);
   }
 
+  // Generic labels alone do not establish a shared cause. Preserve the
+  // explicit rate-limit policy above and never key on free text or IDs.
+  if (['DATA_REQUEST_FAILED','DATA_REQUEST_STALLED'].includes(error_code) &&
+      /^(function:[a-zA-Z][a-zA-Z0-9_]{0,64}|data:[a-zA-Z][a-zA-Z0-9_]{0,48}\.[a-zA-Z]{2,16})$/.test(operation)) {
+    const category = http_status ? 'http'+Number(http_status) :
+      /network error|err_network|failed to fetch|load failed/i.test(detail) ? 'network' : 'unknown';
+    return [error_code,operation,category].join(':');
+  }
+  if (['UNHANDLED_REJECTION','UNHANDLED_ERROR'].includes(error_code)) {
+    const page = String(page_path||'').split(/[?#]/)[0];
+    if (/^\/(Projects|RoomDesigner|ProjectProposalAssets|ProposalCentre|ProposalEditor|RP22ClientReport|DesignReview)\/?$/.test(page))
+      return error_code + ':' + page.split('/')[1];
+  }
+  if (error_code === 'DRAFT_REJECTED' && Array.isArray(validation_codes)) {
+    const rules = [...new Set(validation_codes.filter(c=>typeof c==='string' && /^[a-z_]{2,48}$/.test(c)))].sort();
+    if (rules.length) return 'DRAFT_REJECTED:'+rules.slice(0,3).join('+');
+  }
   // For all other failures, use the error code as the mechanism. This is
   // conservative: two different error codes are never grouped together
   // unless they share the same HTTP status evidence.
