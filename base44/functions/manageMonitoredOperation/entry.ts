@@ -113,6 +113,10 @@ export default async function(req) {
         const started=await startOperation(monitorClient, {
           operation_id: body.operation_id,
           operation_type: body.operation_type,
+          // Only use the request origin for this diagnostic label. No origin means
+          // no environment evidence for cross-run recovery.
+          runtime_environment: !req.headers.get('origin') || req.headers.get('origin') === 'null' ? null
+            : /preview|sandbox|localhost/i.test(req.headers.get('origin') || '') ? 'preview' : 'production',
           initiated_by:user.id,
           // Artifact identity of the browser build that started the operation. It is an identity
           // label only (sanitised in startOperation); it never grants anything or names a user.
