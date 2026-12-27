@@ -315,11 +315,7 @@ export default function DocumentWorkflowPanel({
   const trActDisabled = disabled || (!trIsVerificationUnavailable && !creation.canCreate && !prepareReport);
   const sdActDisabled = disabled || (!sdIsVerificationUnavailable && !creation.canCreate && !prepareSpeakers);
   const cpActDisabled = disabled || (!cpIsVerificationUnavailable && !proposalAvailable);
-  // One short explanation, only while a creation button is held back by the design.
-  const creationHint = !creation.canCreate && !loading
-    && ((trCanAct && !trIsVerificationUnavailable) || (sdCanAct && !sdIsVerificationUnavailable))
-    ? creation.message
-    : null;
+  const creationHint = preparation.unavailable || creation.message;
 
   const trActLabel = trIsVerificationUnavailable
     ? (notice.action || "Check again")
@@ -350,8 +346,8 @@ export default function DocumentWorkflowPanel({
     : null;
 
   return (
-    <div className="space-y-2.5">
-      {combinedCheck && !loading && <div role="status" className="text-sm text-[#555650] py-1">
+    <div className="space-y-2.5" data-document-workflow="">
+      {combinedCheck && !loading && !updating && <div role="status" className="text-sm text-[#555650] py-1">
         {VERIFICATION_UNAVAILABLE_COPY}
         {(needsUpdate || !verificationError) && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
           type="button" disabled={disabled && workflowStatus.designChanged} onClick={onUpdateResults}>{notice.action || "Check again"}</button>}
@@ -366,7 +362,7 @@ export default function DocumentWorkflowPanel({
         <div role="status" className="text-sm text-[#213428] leading-snug py-1">
           {preparation.message || selection?.message || (prepareReport || prepareSpeakers
             ? 'Your design has changed. We’ll check the latest results as part of the update.'
-            : !creation.canCreate ? creationHint || creation.message
+            : !creation.canCreate ? creationHint
             : hasPrevious ? 'Your design has changed. Update the documents you need.' : null)}
           {selection?.retry && <button type="button" className="ml-4 font-semibold underline underline-offset-4"
             onClick={selection.retry}>{RESULTS_MESSAGE.UPDATE_ACTION}</button>}
@@ -416,8 +412,6 @@ export default function DocumentWorkflowPanel({
           downloadState={sdDownloadState}
         />
       </div>
-
-
 
       <DocumentCard
         verifying={loading || (cpIsVerificationUnavailable && recovering)}
