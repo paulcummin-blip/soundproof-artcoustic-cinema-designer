@@ -30,8 +30,7 @@ import { readStoredEvidence, validateReportEvidence } from './reportEvidenceAuth
 import { buildParityRecord, checkReportEvidenceParity } from './reportEvidenceParity';
 import { loadReportSnapshot, saveReportSnapshot } from './reportSnapshotStore';
 import { auditFinalReportAuthority } from './finalReportAuthorityGate';
-import { readReportBass } from './reportPreparationRecovery';
-import { hydrateCompletedBassAuthority, getCompletedBassAuthority } from '@/components/room/bass/completedBassResultStore';
+import { getCompletedBassAuthority } from '@/components/room/bass/completedBassResultStore';
 import { applyRestoredBassAuthority, assessRestoredBassAuthorityCurrentness } from '@/components/engineering/restoredBassOverlay';
 import { buildDurableSnapshot, fetchDurablePublication } from '@/components/engineering/versionedEngineeringAuthority';
 import { auditReportSaveAuthority } from '@/components/engineering/publicationGateAuthority';
@@ -201,9 +200,7 @@ export function useReportSnapshot({
       }
       const publication = durableRead.publication;
       stage = 'read';
-      const bass = await readReportBass({
-        projectId, versionId, read: getCompletedBassAuthority, hydrate: hydrateCompletedBassAuthority,
-      });
+      const bass = getCompletedBassAuthority(projectId, versionId);
       const caches = await engineeringEntity('ProjectAnalysisCache', projectId, versionId)
         .filter({ project_id: projectId, version_id: versionId }, '-updated_date', 100);
       // The "current" pointer is the one the active version's publication
@@ -220,7 +217,6 @@ export function useReportSnapshot({
       // completed contracts is a genuine conflict — the publication can only
       // point at one authoritative result. Historical rows with a different
       // current_fingerprint are preserved evidence and never compete here.
-      if (!Array.isArray(caches) || caches.length >= 100) throw new Error('The complete set of saved bass results could not be checked.');
       const bassConflict = detectConflictingBassRecords(caches, publicationBassFp);
       if (!publicationBassFp
         || publicationBassFp !== bass?.currentFingerprint
@@ -374,7 +370,7 @@ export function useReportSnapshot({
       const reason = error?.message || String(error);
       console.warn('[reportSnapshot] save failed:', reason);
       const status = error?.response?.status ?? error?.status;
-      stop(status === 401 || status === 403 ? 'access' : status === 409 ? 'changed' : stage, reason);
+      stop(status === 401 || status === 403 ? 'access' : status === 409 ? 'assessment' : stage, reason);
       return null;
     } finally {
       inFlight.current = false;
