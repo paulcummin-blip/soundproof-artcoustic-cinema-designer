@@ -24,21 +24,41 @@ test('thresholds inclusive; below, failed and unconfirmed groups suppressed',()=
  f.seats[2].results.p16.level='FAIL';
  assert.deepEqual(proposalSeatMinimums(f),{});
 });
-test('no inferred secondary result or primary-only P19 leakage',()=>{
+test('a low Primary-only P19 prevents a Secondary-only line',()=>{
  const f=fixture();f.report_parameters[18].level='L1';
- assert.deepEqual(proposalSeatMinimums(f).timbre_matching,[{group:'secondary',level:'L4'}]);
+ assert.equal(proposalSeatMinimums(f).timbre_matching,undefined);
  f.seats.pop();assert.equal(proposalSeatMinimums(f).timbre_matching,undefined);
 });
 test('incomplete evidence is silent; room, seat and scope stay distinct',()=>{
  const f=fixture(); delete f.seats[0].results.p5;f.report_parameters[17].level='L2';
- assert.deepEqual(proposalSeatMinimums(f).spatial_resolution,[{group:'secondary',level:'L4'}]);
- assert.deepEqual(proposalSeatMinimums(f).timbre_matching,[{group:'secondary',level:'L2'}]);
+ assert.equal(proposalSeatMinimums(f).spatial_resolution,undefined);
+ assert.equal(proposalSeatMinimums(f).timbre_matching,undefined);
  assert.deepEqual(proposalSeatMinimums(f,true),{});assert.deepEqual(proposalSeatMinimums({}),{});
  f.seats[1].priority=null;assert.deepEqual(proposalSeatMinimums(f),{});
 });
-test('L2 room-wide only qualifies the secondary group, no room grade for an absent group',()=>{
- const f=fixture();f.report_parameters[13].level='L2';assert.deepEqual(proposalSeatMinimums(f).dynamic_range,[{group:'secondary',level:'L2'}]);
- f.seat_scopes.secondary.available=false;assert.equal(proposalSeatMinimums(f).dynamic_range,undefined);
+test('room-wide Dynamic Range requires a qualifying Primary before mentioning Secondary',()=>{
+ const f=fixture();f.report_parameters[13].level='L2';
+ assert.equal(proposalSeatMinimums(f).dynamic_range,undefined);
+ f.report_parameters[13].level='L3';
+ assert.deepEqual(proposalSeatMinimums(f).dynamic_range,[{group:'primary',level:'L3'},{group:'secondary',level:'L3'}]);
+ f.seat_scopes.secondary.available=false;
+ assert.deepEqual(proposalSeatMinimums(f).dynamic_range,[{group:'primary',level:'L3'}]);
+});
+test('Cable Smart category minimums show both Spatial groups and omit the other two lines',()=>{
+ const f=fixture();
+ for(const seat of f.seats)seat.results.p5.level='L3';
+ f.report_parameters[11].level='L2';f.report_parameters[12].level='L1';
+ f.report_parameters[13].level='L2';f.report_parameters[17].level='L2';
+ assert.deepEqual(proposalSeatMinimums(f),{spatial_resolution:[{group:'primary',level:'L3'},{group:'secondary',level:'L3'}]});
+});
+test('no category can show Secondary without a verified Primary, and Primary may stand alone',()=>{
+ const f=fixture(); f.seat_scopes.primary.available=false;
+ assert.deepEqual(proposalSeatMinimums(f),{});
+ f.seat_scopes.primary.available=true;
+ f.seats[2].results.p1.level='L1';delete f.seats[2].results.p16;
+ const x=proposalSeatMinimums(f);
+ assert.deepEqual(x.spatial_resolution,[{group:'primary',level:'L4'}]);
+ assert.deepEqual(x.timbre_matching,[{group:'primary',level:'L4'}]);
 });
 async function generate(review,comparison=false){
  let calls=0,initial;
