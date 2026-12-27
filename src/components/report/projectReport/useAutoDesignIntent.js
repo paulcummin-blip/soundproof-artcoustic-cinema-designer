@@ -203,7 +203,9 @@ export default function useAutoDesignIntent({ projectId, versionId, enabled = fa
         // Preserve the backend's own refusal reason (writer_flag_off,
         // validation_failed, provider_failed, …) instead of collapsing every
         // refusal into a generic FAILED state.
-        refusalReason = [data.reason, data.detail || data.error].filter(Boolean).join(': ') || null;
+        refusalReason = ['validation_failed','incomplete_response','unreadable_response','accepted_text_missing'].includes(data.reason)
+          ? 'We couldn’t verify the report wording against this design. Your saved design hasn’t changed.'
+          : [data.reason, data.detail || data.error].filter(Boolean).join(': ') || null;
       }
     } catch (err) {
       const recovery = await reconcileIntentTimeout({
