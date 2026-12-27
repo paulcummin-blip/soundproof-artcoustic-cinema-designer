@@ -1478,6 +1478,10 @@ Use privateProjectImage for every customer upload. Authenticate each retrieval a
 
 The report writer, its read-only comparison and proposal validation must restrict photographs by project, account and eligible version even for an administrator. Validate returned rows against that scope before using notes, computing approval revisions or passing any photo to the writer. Never infer ownership from the operator. Keep catalogue files public. A historical storage migration must preserve verified image identity and approval status, with separate checks for genuine replacements and edits.
 
+## Seat priority appearance on the plan (SEAT-07R, 27 December 2026)
+
+Primary seats carry a dark grey outline matching the Seat Priority controls, slightly thicker than the thinner neutral grey outline of Secondary seats. No brown outlines. A bass seating overlay marks a problem seat with a bold dark red fill only, never by changing its priority outline, and the normal appearance returns as soon as the overlay is off. Implemented in `RvSeatLayer.jsx`.
+
 ## 22. Client Proposal Method page (REPORT-06D, 26 December 2026)
 
 - "What makes great cinema sound?" (section identifier, METHOD, heading, two-column introduction, Spatial Resolution, Dynamic Range, Timbre Matching and A considered approach) occupies ONE complete A4 page in every Client Proposal that carries it. The following section starts on a fresh page.
