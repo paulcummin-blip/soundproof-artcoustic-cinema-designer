@@ -7,8 +7,8 @@ export default function CinemaOverview({ number, projectName, base, snapshot }) 
   const {facts, notes, rows} = cinemaOverview(base, snapshot);
   return <section className="proposal-print-section pp-page pp-page--glance pp-cinema">
     <header className="pp-cinema-top">
-      <div className="pp-cinema-tag"><span>{number}　 /　 At a glance</span><span>{projectName}</span></div>
-      <h2 className="pp-header__title">Your cinema</h2>
+      <div className="pp-cinema-tag"><span>{number}　 /　 Overview</span><span>{projectName}</span></div>
+      <h2 className="pp-header__title">Your Cinema at a Glance</h2>
       {facts.length > 0 && <div className="pp-cinema-facts">{facts.join('　·　')}</div>}
     </header>
     <figure className="pp-cinema-photo">
