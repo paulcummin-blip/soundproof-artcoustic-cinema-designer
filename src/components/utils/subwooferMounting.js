@@ -18,9 +18,12 @@ const stored = value => value !== null && value !== undefined && value !== '' &&
 // Interned, so unchanged heights keep the same identity between renders.
 const interned = new Map();
 
-/** Heights of the specified subwoofers, front group and rear group. Reads only. */
+/** Heights of the specified subwoofers: front wall, and rear or side walls. Reads only. */
 export function installedBottomHeights(instances, frontCfg, rearCfg) {
-  const of = (group, cfg) => stored(instances?.find(i => i?.enabled !== false && i?.legacyGroup === group
+  // By the wall a cabinet stands on: a side-wall sub in the front group is not a front-wall height.
+  const onWall = (i, group) => i.position?.y == null ? i.legacyGroup === group
+    : isFrontWallPosition(i.position.y, i.model) === (group === 'front');
+  const of = (group, cfg) => stored(instances?.find(i => i && i.enabled !== false && onWall(i, group)
     && stored(i.bottomHeightM) !== null)?.bottomHeightM) ?? stored(cfg?.bottomHeightM)
     ?? defaultBottomHeightM(group === 'front');
   const heights = {front: of('front', frontCfg), rear: of('rear', rearCfg)};

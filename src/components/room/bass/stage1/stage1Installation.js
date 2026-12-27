@@ -2,19 +2,20 @@
 // Guide and the Room Mode Optimiser: what can be built, and where each source
 // acoustically stands. Pure geometry.
 import { getCabinetHeightM } from '@/components/utils/subwooferInstanceMigration';
-import { defaultBottomHeightM } from '@/components/utils/subwooferMounting';
+import { mountedBottomHeightM } from '@/components/utils/subwooferMounting';
 import { screenRow } from '@/components/room/bass/seatingGuide/standardArrangements';
 import { stage1CabinetPlacement, STAGE1_SYMBOL_MODEL } from './stage1PhysicalFeasibility';
 
 // Stage 1's reference envelope only. No product curve or model leaves this boundary.
 export const planningHeightM = getCabinetHeightM(STAGE1_SYMBOL_MODEL, 'vertical');
 
-/** @param {object} roomDims — {widthM, lengthM, heightM, screenWidthM?} */
+/** @param {object} roomDims — {widthM, lengthM, heightM, screenWidthM?, bottomHeights?} */
 export function stage1Installation(roomDims) {
   const {widthM, lengthM, heightM} = roomDims;
   const screenWidthM = roomDims.screenWidthM > 0 ? roomDims.screenWidthM : widthM;
   const footprint = s => stage1CabinetPlacement({x: s.xNorm * widthM, y: s.yNorm * lengthM}, roomDims);
-  const bottom = s => defaultBottomHeightM(s.yNorm === 0);
+  // The designer's own heights where set, otherwise the convention.
+  const bottom = s => mountedBottomHeightM(s.yNorm === 0, roomDims.bottomHeights);
 
   // Wall mounted on any wall. Front-wall cabinets stay behind the screen.
   const accept = ({sources}) => sources.every(s => {

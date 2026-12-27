@@ -53,7 +53,11 @@ export function useRoomDesignerPlacementOptimisers({
   const bassHeavyAction = useBassHeavyAction(projectId, versionId);
   // Front cabinets stay behind the screen, exactly as in the Bass Seating Guide.
   const screenWidthM = resolveEffectiveViewableDimsM(appState?.screen).widthM;
-  const searchRoom = useMemo(() => roomDims && { ...roomDims, screenWidthM }, [roomDims, screenWidthM]);
+  // The designer's own front and rear heights; the convention fills only what is unset.
+  const subBottomHeights = installedBottomHeights(
+    appState?.subwooferInstances, appState?.frontSubsCfg, appState?.rearSubsCfg);
+  const searchRoom = useMemo(() => roomDims && { ...roomDims, screenWidthM, bottomHeights: subBottomHeights },
+    [roomDims, screenWidthM, subBottomHeights]);
   const recommendationsActive = !!bassHeavyAction?.requestId
     && ["optimise", "compare"].includes(bassHeavyAction.action)
     && ["requested", "running", "complete"].includes(bassHeavyAction.status);
@@ -97,10 +101,6 @@ export function useRoomDesignerPlacementOptimisers({
     return (count === 1 || count === 2 || count === 3 || count === 4) ? count : null;
   }, [appState?.subwoofers, appState?.subwooferInstances]);
 
-  // The designer's own front and rear heights; the convention fills only what is unset.
-  const stage2SubBottomHeightM = installedBottomHeights(
-    appState?.subwooferInstances, appState?.frontSubsCfg, appState?.rearSubsCfg);
-
   // ── Stage 1 → Stage 2 fingerprint handoff ─────────────────────────────
   // The Stage 1 fingerprint the current geometry + selected subwoofer quantity
   // WOULD produce. Stage 2 uses this to recognise a matching completed Stage 1
@@ -124,7 +124,7 @@ export function useRoomDesignerPlacementOptimisers({
     amplifierPowerPerSubW: appState?.splConfig?.subwooferAmplifierPowerW,
     splConfig: appState?.splConfig,
     currentQuantity: stage2CurrentQty,
-    subwooferBottomHeightM: stage2SubBottomHeightM,
+    subwooferBottomHeightM: subBottomHeights,
     frontOrientation: appState?.frontSubsCfg?.orientation ?? null,
     rearOrientation: appState?.rearSubsCfg?.orientation ?? null,
     enabled: recommendationsActive && !stage1Optimisation.evidenceUnavailable,

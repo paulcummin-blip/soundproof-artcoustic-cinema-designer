@@ -32,6 +32,7 @@ import {
   resolveQuantityApplyState,
 } from "@/components/room/bass/optimiserPlan/quantityPlacementApplyAuthority";
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
+import { installedBottomHeights } from "@/components/utils/subwooferMounting";
 import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
 import { stage1CabinetFootprint } from "./stage1CabinetFootprint";
 import Stage1HoverEnlarge from "./Stage1HoverEnlarge";

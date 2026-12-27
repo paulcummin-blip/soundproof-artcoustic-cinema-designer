@@ -7,6 +7,15 @@ import {
   STAGE1_FAMILY_POLICY_VERSION,
 } from "./stage1Constants";
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS } from "../best-layout/bestSubLayoutPhysicsSnapshot";
+import { bottomHeightIdentity, defaultBottomHeightM } from "@/components/utils/subwooferMounting";
+
+/** Mounting heights join the identity only when they differ from the convention. */
+function mountingIdentity(heights) {
+  if (!heights) return {};
+  const mount = bottomHeightIdentity(heights);
+  const convention = bottomHeightIdentity({ front: defaultBottomHeightM(true), rear: defaultBottomHeightM(false) });
+  return mount === convention ? {} : { mount };
+}
 
 function stable(value) {
   if (value === null || value === undefined) return "null";
@@ -82,7 +91,7 @@ export function computeStage1Fingerprint({ roomDims, rspPosition, seatingPositio
     algorithmVersion: STAGE1_PLACEMENT_ALGORITHM_VERSION,
     familyPolicyVersion: STAGE1_FAMILY_POLICY_VERSION,
     // The screen limits where front cabinets may stand.
-    room: { widthM: W, lengthM: L, heightM: H, ...(roomDims.screenWidthM > 0 ? { screenWidthM: roomDims.screenWidthM } : {}) },
+    room: { widthM: W, lengthM: L, heightM: H, ...(roomDims.screenWidthM > 0 ? { screenWidthM: roomDims.screenWidthM } : {}), ...mountingIdentity(roomDims.bottomHeights) },
     rsp: hasRsp ? { x: Math.round(rspPosition.x * 1000) / 1000, y: Math.round(rspPosition.y * 1000) / 1000, z: Number.isFinite(rspPosition.z) ? Math.round(rspPosition.z * 1000) / 1000 : 1.2 } : null,
     seats,
     physics: physicsIdentity,

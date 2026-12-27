@@ -159,8 +159,9 @@ export function useEvaluatedPlacementRecommendations({
   const versionId = appState?.activeVersionId || null;
   // Front cabinets stay behind the screen, exactly as in the Bass Seating Guide.
   const screenWidthM = resolveEffectiveViewableDimsM(appState?.screen).widthM;
-  const roomDims = useMemo(() => projectRoomDims && { ...projectRoomDims, screenWidthM },
-    [projectRoomDims, screenWidthM]);
+  const bottomHeights = installedBottomHeights(subwooferInstances, frontSubsCfg, rearSubsCfg);
+  const roomDims = useMemo(() => projectRoomDims && { ...projectRoomDims, screenWidthM, bottomHeights },
+    [projectRoomDims, screenWidthM, bottomHeights]);
   const explicitAction = useBassHeavyAction(projectId, versionId);
   const explicitPlacementRunning = ["optimise", "compare"].includes(explicitAction?.action)
     && ["requested", "running"].includes(explicitAction?.status);
