@@ -29,12 +29,6 @@ export default function useBassSeatingGuide(enabled, state, seats, range, moving
     roomDims: room, screenWidthM, seatingPositions: committedSeats.map(s =>
       ({id: s.id, ...listenerPosition(s), priority: resolveSeatPriority(s)}))}) : null;
 
-  useEffect(() => {
-    if (!base) return;
-    const timer = setTimeout(() => requestPlans(base, quantity), 100);
-    return () => clearTimeout(timer);
-  }, [base, quantity]);
-
   const plan = base ? getPlan(base, quantity) : undefined;
   const setupKey = sources => {
     if (!enabled || !state?.roomDims) return null;
@@ -42,40 +36,57 @@ export default function useBassSeatingGuide(enabled, state, seats, range, moving
     return setup ? JSON.stringify(setup) : null;
   };
   const key = preliminary ? (plan?.sources ? setupKey(plan.sources) : null) : setupKey();
-  // The other quantities' fields are prepared behind the one on screen.
-  const others = base ? QUANTITIES.filter(q => q !== quantity)
+  const current = key ? getField(key) : null;
+  // The selected quantity goes first: the others' searches and fields wait for it.
+  const settled = plan === null || Boolean(current?.complete || (key && fieldFailed(key)));
+  useEffect(() => {
+    if (!base) return;
+    const timer = setTimeout(() => requestPlans(base, quantity, settled), 100);
+    return () => clearTimeout(timer);
+  }, [base, quantity, settled]);
+  const others = base && settled ? QUANTITIES.filter(q => q !== quantity)
     .map(q => getPlan(base, q)?.sources).filter(Boolean).map(setupKey).filter(Boolean) : [];
   const wantedKey = enabled ? JSON.stringify([key, ...others].filter(Boolean)) : null;
   useEffect(() => { if (wantedKey) wantFields(JSON.parse(wantedKey)); }, [wantedKey]);
 
-  const positions = key ? (seats || []).map(listenerPosition) : [];
-  const seatKey = JSON.stringify(positions);
-  useEffect(() => { if (key) checkSeats(key, JSON.parse(seatKey)); }, [key, seatKey]);
-
-  // After a committed move the previous arrangement stays, visibly updating,
-  // until the new one has a field. Markers and field always belong together.
-  const identity = preliminary && base
-    ? JSON.stringify([scope, quantity, room, screenWidthM, physicsOptions]) : null;
-  const band = range === 'focus' ? 'focus' : 'standard';
-  const current = key ? getField(key) : null;
+  // While seats or applied tuning are reassessed, the previous result for the same
+  // room and cabinets stays, visibly updating. Markers and field belong together.
+  const cabinets = preliminary ? (base ? [quantity, screenWidthM] : null)
+    : state?.subwooferInstances?.map(({id, model, enabled: on, position, bottomHeightM}) =>
+      [id, model, on, position, bottomHeightM]);
+  const identity = cabinets ? JSON.stringify([shared?.scopeId, state.activeVersionId,
+    state.roomDims, physicsOptions, cabinets]) : null;
   const shown = useRef(null);
-  if (current && identity) shown.current = {identity, field: current, sources: plan.sources};
+  if (current && identity) shown.current = {identity, key, field: current, sources: plan?.sources};
+  const planning = Boolean(base) && plan === undefined;
+  const unavailable = !planning && (!key || fieldFailed(key));
+  const previous = identity && shown.current?.identity === identity ? shown.current : null;
+  const stale = !current && !unavailable && previous !== null;
+
+  // Seats are checked at their own ear height against what is on screen.
+  const feedbackKey = enabled ? (stale ? previous.key : key) : null;
+  const positions = feedbackKey ? (seats || []).map(listenerPosition) : [];
+  const seatKey = JSON.stringify(positions);
+  useEffect(() => { if (feedbackKey) checkSeats(feedbackKey, JSON.parse(seatKey)); }, [feedbackKey, seatKey]);
+  const known = useRef({identity: null, seats: new Map()});
+  if (known.current.identity !== identity) known.current = {identity, seats: new Map()};
 
   if (!enabled) return null;
   const selector = preliminary ? {quantity, onChange: q => update({quantity: q})} : null;
   if (movingSub) return {selector, loading: true};
-  const planning = Boolean(base) && plan === undefined;
-  const unavailable = !planning && (!key || fieldFailed(key));
-  const stale = !current && !unavailable && identity !== null && shown.current?.identity === identity;
-  const visible = stale ? shown.current.field : current;
-  const depths = key ? positions.map(p => getSeatDepth(key, p)?.[band] ?? null) : undefined;
+  const band = range === 'focus' ? 'focus' : 'standard';
+  const exact = positions.map(p => getSeatDepth(feedbackKey, p));
+  exact.forEach((depth, i) => { if (depth) known.current.seats.set(seats[i].id, depth); });
+  // A moving seat keeps its last result until the check at its new position returns.
+  const depths = feedbackKey ? exact.map((depth, i) =>
+    (depth ?? known.current.seats.get(seats[i].id))?.[band] ?? null) : undefined;
   return {
     selector,
     unavailable,
     stale,
-    field: unavailable ? null : visible?.[band] ?? null,
-    sources: preliminary && !unavailable ? (stale ? shown.current.sources : plan?.sources ?? null) : null,
+    field: unavailable ? null : (stale ? previous.field : current)?.[band] ?? null,
+    sources: preliminary && !unavailable ? (stale ? previous.sources : plan?.sources) ?? null : null,
     depths,
-    loading: !unavailable && (planning || !current?.complete || depths.includes(null)),
+    loading: !unavailable && (planning || !current?.complete || exact.some(depth => !depth)),
   };
 }

@@ -3,7 +3,7 @@ import { STAGE1_FAMILY_POLICY_VERSION } from '@/components/room/bass/stage1/stag
 // Preliminary arrangements, one result per quantity and input identity. Held
 // outside React so view changes reuse them, and remembered in this browser so a
 // reopened project does not repeat the search. Never saved into a design.
-export const PLAN_VERSION = `seat10b-1/${STAGE1_FAMILY_POLICY_VERSION}`;
+export const PLAN_VERSION = `seat10f-1/${STAGE1_FAMILY_POLICY_VERSION}`;
 const STORAGE_KEY = 'b44_bass_guide_plans_v1';
 const LIMIT = 12;
 const QUANTITIES = [2, 1, 4];
@@ -35,10 +35,11 @@ export const planVersion = () => version;
 /** undefined = not calculated yet; null = no buildable arrangement. */
 export const getPlan = (base, quantity) => load().get(`${base}|${quantity}`);
 
-export function requestPlans(base, selected) {
+export function requestPlans(base, selected, includeOthers) {
   // New room, listeners or physics: the previous search is obsolete.
   if (workerBase !== base) { worker?.terminate(); worker = null; workerBase = base; }
-  const quantities = [selected, ...QUANTITIES.filter(q => q !== selected)]
+  // The other quantities start only once the selected one is fully mapped.
+  const quantities = [selected, ...includeOthers ? QUANTITIES.filter(q => q !== selected) : []]
     .filter(q => getPlan(base, q) === undefined);
   if (!quantities.length) return;
   if (!worker) {

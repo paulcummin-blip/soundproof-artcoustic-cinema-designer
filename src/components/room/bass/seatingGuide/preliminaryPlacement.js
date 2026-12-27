@@ -1,7 +1,7 @@
 import { getCabinetHeightM } from '@/components/utils/subwooferInstanceMigration';
 import { stage1CabinetPlacement, STAGE1_SYMBOL_MODEL } from '@/components/room/bass/stage1/stage1PhysicalFeasibility';
 import { prepareStage1Context, evaluateCandidate, computeStage1SourceTransfer, stage1SourceTransferKey } from '@/components/room/bass/stage1/stage1CandidateEvaluation';
-import { standardArrangements } from '@/components/room/bass/seatingGuide/standardArrangements';
+import { screenRow } from '@/components/room/bass/seatingGuide/standardArrangements';
 import { runStage1SearchForQuantity } from '@/components/room/bass/stage1/stage1PlacementEngine';
 import { tuningFromElectronic } from '@/components/room/bass/stage1/stage1ElectronicCarryForward';
 import { verifiedFinalist } from '@/components/room/bass/stage1/stage1FinalistEvidence';
@@ -11,9 +11,8 @@ export const planningHeightM = getCabinetHeightM(STAGE1_SYMBOL_MODEL, 'vertical'
 function wallMounting({roomDims, quantity, screenWidthM}) {
   const {widthM, lengthM, heightM} = roomDims;
   const footprint = s => stage1CabinetPlacement({x:s.xNorm*widthM, y:s.yNorm*lengthM}, roomDims);
-  // Front or rear wall only; four sources are always two front and two rear.
+  // Front or rear wall only, in any split. Front cabinets stay behind the screen.
   const accept = ({sources}) => sources.length === quantity &&
-    (quantity < 4 || sources.filter(s => s.yNorm === 0).length === 2) &&
     sources.every(s => {
       if (s.yNorm === 1) return true;
       if (s.yNorm !== 0 || heightM < 0.8 + planningHeightM) return false;
@@ -26,7 +25,12 @@ function wallMounting({roomDims, quantity, screenWidthM}) {
   };
   // Halfway between touching the centreline and the screen edge.
   const pairSeed = Math.min(0.45, 0.5 - screenWidthM/(4*widthM));
-  const seeds = existing => standardArrangements(quantity, existing);
+  // Four behind the screen, spread across it: the standard rows can all miss a narrow screen.
+  const seeds = () => {
+    const width = footprint({xNorm:0.5, yNorm:0})?.width;
+    const outer = (screenWidthM - width)/2;
+    return quantity === 4 && outer*2/3 >= width ? [screenRow(outer/widthM)] : [];
+  };
   return {accept, centre, pairSeed, seeds};
 }
 

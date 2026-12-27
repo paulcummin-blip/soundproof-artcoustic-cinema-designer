@@ -50,7 +50,8 @@ test('narrow screen never puts a front cabinet outside it, or fabricates a layou
   assert.ok(pair?.sources.length===2 && behind(pair,1.6));
   const rear=await preliminaryPlacement({...cinema(rooms[0],2),screenWidthM:1});
   assert.ok(behind(rear,1));
-  assert.equal(await preliminaryPlacement({...cinema(rooms[0],4),screenWidthM:1}),null);
+  const quad=await preliminaryPlacement({...cinema(rooms[0],4),screenWidthM:1});
+  assert.ok(quad.sources.length===4 && quad.sources.every(s=>s.z===0.4));
 });
 
 for(const room of rooms) test(`wall mounting, tuning and Guide parity in ${room[0]} m room`, async()=>{
@@ -60,7 +61,6 @@ for(const room of rooms) test(`wall mounting, tuning and Guide parity in ${room[
     const plan=await preliminaryPlacement(input);
     assert.deepEqual(input,before);
     assert.equal(plan.sources.length,q);
-    if(q===4) assert.equal(plan.sources.filter(s=>s.z===1.1).length,2);
     for(const s of plan.sources) {
       assert.ok(!s.model && !s.modelKey);
       if(s.z===1.1) {assert.equal(s.y,0.1375); assert.ok(Math.abs(s.x-roomDims.widthM/2)+0.3<=1.27+1e-9);}

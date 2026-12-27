@@ -93,7 +93,8 @@ test('engine: unique arrangement count excludes duplicates and passes; added arm
   const physicsOptions = DEFAULT_BEST_SUB_LAYOUT_PHYSICS;
   const ctx = prepareStage1Context({ roomDims: DIXON, rspPosition: rsp, seatingPositions: seats, physicsOptions });
   const pool = { evaluate: async (c, o) => evaluateCandidate(c, ctx, o) };
-  const args = { roomDims: DIXON, rspPosition: rsp, seatingPositions: seats, physicsOptions, quantity: 1, generationId: null, pool };
+  const args = { roomDims: DIXON, rspPosition: rsp, seatingPositions: seats, physicsOptions, quantity: 1, generationId: null, pool, adaptive: false };
+  // Adaptive search off: it can reach the same positions and mask what coverage adds.
   const base = await runStage1SearchForQuantity({ ...args, includeAddedCoverage: false });
   const next = await runStage1SearchForQuantity({ ...args, includeAddedCoverage: true });
   assert.equal(base.addedCoverageCandidateCount, 0);

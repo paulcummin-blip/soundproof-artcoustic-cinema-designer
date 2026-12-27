@@ -38,6 +38,7 @@ import { dedupeByPhysicalArrangement, buildPhysicalArrangementFingerprint } from
 import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
 import { compactRefinedCandidates } from "./stage1RefinedRetention";
 import { createSourceTransferStore } from "./stage1SourceTransferStore";
+import { standardArrangements } from "../seatingGuide/standardArrangements";
 import {
   STAGE1_ADAPTIVE_SEARCH_VERSION,
   assessAdaptiveNeed,
@@ -275,8 +276,10 @@ export async function runStage1SearchForQuantity({
 
   // ── Coarse search ───────────────────────────────────────────────────
   const { candidates: existingCandidates, rejected, familyCoverage } = generateStage1Candidates(quantity);
-  // The preliminary Guide's standard arrangements (in-memory search only).
-  if (mounting?.seeds) existingCandidates.push(...mounting.seeds(existingCandidates));
+  // The same standard arrangements for the Room Mode Optimiser and the Guide.
+  existingCandidates.push(...standardArrangements(quantity, existingCandidates));
+  // Any extra layout a Guide mounting constraint needs.
+  if (mounting) existingCandidates.push(...mounting.seeds());
   // Added coverage is screened in the same coarse phase, ranked by the same
   // comparator, and competes on the same evidence as every existing candidate.
   const addedCandidates = includeAddedCoverage

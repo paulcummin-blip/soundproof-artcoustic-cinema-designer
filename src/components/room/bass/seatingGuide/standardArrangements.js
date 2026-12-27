@@ -1,8 +1,8 @@
 import { FAMILY_IDS as F } from '@/components/room/bass/stage1/stage1FamilyRegistry';
 import { buildPhysicalArrangementFingerprint } from '@/components/room/bass/stage1/stage1PhysicalArrangementFingerprint';
 
-// The standard preliminary arrangements, offered to the existing Stage 1 search
-// as additional seeds. Front wall is y = 0, rear wall y = 1.
+// The standard arrangements, seeded into the one Stage 1 search so the Guide and
+// the Room Mode Optimiser are offered the same layouts. Front y = 0, rear y = 1.
 const source = (xNorm, yNorm) => ({ xNorm, yNorm });
 const seed = (familyId, sources) => ({
   id: `${familyId}:${sources.map(s => `${s.xNorm}_${s.yNorm}`).join('|')}`,
@@ -35,6 +35,10 @@ function quads() {
     return seed(familyId, [source(t, 0), source(1 - t, 0), source(t, 1), source(1 - t, 1)]);
   });
 }
+
+/** Four across the front wall, evenly spread; `outer` is a fraction of room width from centre. */
+export const screenRow = outer => seed(F.FOUR_SINGLE_WALL_ROW,
+  [-1, -1 / 3, 1 / 3, 1].map(k => source(0.5 + k * outer, 0)));
 
 /** Every standard arrangement of one quantity that the search does not already hold. */
 export function standardArrangements(quantity, existing = []) {
