@@ -190,7 +190,10 @@ test('TEST 7 — the release path dismisses nothing', () => {
 
   // The shared end path — every release, cancel and capture loss ends here.
   const endStart = RV_SRC.indexOf('const handleMouseUp = useCallback');
-  const endBlock = RV_SRC.slice(endStart, RV_SRC.indexOf('_handleMouseUpRaw(e, gesture)'));
+  const endStop = RV_SRC.indexOf('}, [_handleMouseUpRaw', endStart);
+  assert.ok(endStop > endStart, 'inspect the entire release handler, including cleanup');
+  const endBlock = RV_SRC.slice(endStart, endStop);
+  assert.match(endBlock, /_handleMouseUpRaw\(e, gesture, options\)/);
   assert.ok(endStart > 0 && endBlock.length > 0, 'the one end path must exist');
   assert.doesNotMatch(endBlock, /dismissSeatHud|setHudPinnedSeatId|clearSeatSelection/, 'a release dismisses and clears nothing');
 
