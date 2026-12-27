@@ -14,11 +14,12 @@ test('Option guidance requires the same project, owner and permitted version',as
   assert.ok(await guidance(api([own]),'p',['v'],'a'));
 });
 test('Show safe titles, never raw draft content or unrecognised labels',()=>{
-  for(const [code,section,label] of [['design_stage_commentary','what_changes','Why This Specification'],['scope_mismatch','what_stays_same','Design Overview']]){
+  for(const [code,section,label] of [['design_stage_commentary','what_changes','The Sound'],['scope_mismatch','what_stays_same','The Picture']]){
     const v=[{code,section,detail:'private-text'}];
     assert.equal(policy(v).eligible,false);
     assert.ok(message(v,true).includes(label));
     assert.ok(!message(v,true).includes('private-text'));
+    assert.doesNotMatch(message(v,true), /Rewrite with ADI/);
   }
   assert.equal(message([{section:'private-text'}],true),null);
 });
