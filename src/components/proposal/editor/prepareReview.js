@@ -2,7 +2,7 @@ import {APPROVED_DEALER_BRANDING} from '@/components/account/defaultDealerBrandi
 import { mentionsCost } from '../proposalVoice.js';
 import { resolvePhotoLayout } from '@/components/library/gallery/privateImage';
 import {visiblePhotoCaption} from '../images/visiblePhotoCaption.js';
-import {photoSpaces} from './photoSpaces';
+import {photoSpaces,designInterior} from './photoSpaces';
 import {captureDocumentHtml,captureStylesMarkup} from '@/components/library/compositionCapture';
 import {snapshotIssuedComposition} from '@/components/library/issuedDocument/recordIssuedExport';
 import {preparePrintDocument,describePrintReadinessFailure} from '@/components/report/printReadiness';
@@ -23,7 +23,7 @@ export function applyPhotos(root,layout){
  const selected=JSON.parse(root.dataset.selectedImages||'[]');
  const substitutions=new Map();
  for(const [slot,edit] of Object.entries(layout)){
-  if(slot.startsWith('slot-extra-'))continue;
+  if(slot.startsWith('slot-extra-')||slot==='slot-design-interior')continue;
   const img=photos.find(x=>x.dataset.photoSlot===slot);
   if(!img)throw Error('A selected photograph moved. Restore the image layout before finishing.');
   if(edit.url){
@@ -148,7 +148,11 @@ export async function prepareReview({frame,proposal,documentType,layer,projectPh
   });
  }
  const published=composeBrowserProposal(doc);
+ const interior=proposal?.proposal_type!=='comparison' &&
+   await designInterior(published,layout,automatic,rooms,photoStyle,valid);
+ if(!valid())return;
  const {targets,unused}=await photoSpaces(published,layout,photoStyle);
+ if(layout['slot-design-interior']&&!interior)unused.push('slot-design-interior');
  if(!valid())return;
  const snapshot={...snapshotIssuedComposition(documentType,published),styles};
  const css=doc.createElement('style');
