@@ -54,6 +54,12 @@ function section(title, note, rows) {
  * Build a human-readable description for the email subject line.
  */
 export function buildEmailDescription({ failure_mechanism, error_code, component }) {
+  if (/^DATA_REQUEST_FAILED:data:ReportSnapshot\.update:network$/.test(failure_mechanism))
+    return 'Technical report save response lost · verification needed';
+  if (/^DRAFT_REJECTED:.*invented_benefit/.test(failure_mechanism))
+    return 'Proposal validation · unsupported benefit';
+  if (/^UNHANDLED_(ERROR|REJECTION):Projects$/.test(failure_mechanism))
+    return failure_mechanism.includes('REJECTION') ? 'Projects · unhandled request' : 'Projects · browser error';
   const descriptions = {
     // DATA_/AUTH_RATE_LIMIT_429 are the current mechanism identifiers. The previous
     // ENTITY_RATE_LIMIT_429 name stays so historical incident records keep their label.
