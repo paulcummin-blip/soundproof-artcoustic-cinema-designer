@@ -118,13 +118,33 @@ export async function saveReportSnapshot({ existing = null, record, currentFinge
       design_intent: target?.payload?.design_intent ?? record.payload?.design_intent ?? null,
     },
   };
-  const response = target?.id
-    ? await base44.entities.ReportSnapshot.update(target.id, nextRecord)
-    : await base44.entities.ReportSnapshot.create(nextRecord);
+  // A dropped update acknowledgement is ambiguous. Check the exact row once
+  // before asking the designer to retry. Never replay a write automatically.
+  let response;
+  let interrupted = null;
+  if (target?.id) {
+    try {
+      response = await base44.entities.ReportSnapshot.update(target.id, nextRecord);
+    } catch (error) {
+      const status = Number(error?.response?.status || error?.status || 0);
+      if (status || !(['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error?.code)
+          || /network error|failed to fetch|load failed/i.test(error?.message || ''))) throw error;
+      interrupted = error;
+    }
+  } else {
+    response = await base44.entities.ReportSnapshot.create(nextRecord);
+  }
   const savedId = response?.id || target?.id;
   if (!savedId) throw new Error('The saved report snapshot ID was not returned.');
   // Announce only a database-confirmed save, never a local success object.
   const saved = await base44.entities.ReportSnapshot.get(savedId);
+  if (interrupted && (!nextRecord.generated_at || saved?.generated_at !== nextRecord.generated_at
+      || saved?.status !== nextRecord.status || saved?.account_id !== nextRecord.account_id
+      || !nextRecord.source_fingerprints?.engineeringFingerprint
+      || JSON.stringify(stableEvidence(saved?.source_fingerprints)) !== JSON.stringify(stableEvidence(nextRecord.source_fingerprints))
+      || JSON.stringify(stableEvidence(saved?.payload)) !== JSON.stringify(stableEvidence(nextRecord.payload)))) {
+    throw interrupted;
+  }
   if (saved?.id !== savedId
     || saved.project_id !== record.project_id
     || saved.version_id !== record.version_id
