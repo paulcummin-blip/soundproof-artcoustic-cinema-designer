@@ -27,6 +27,7 @@
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
+import { softwareReportRenderer } from "./softwareReportRenderer";
 import { notePreparation } from "@/components/library/exportDiagnostics";
 
 import { buildIsometricSceneData } from "@/components/room/isometric/buildIsometricSceneData";
@@ -261,17 +262,17 @@ export default function IsometricReportImage({
       // eslint-disable-next-line no-console
       console.info(LOG_PREFIX, readinessKey, "camera computed", { bbox: { min: bbox.min, max: bbox.max } });
 
-      // Stage 4: confirm WebGL exists, then create the renderer. An unsupported
-      // browser fails here, once, without constructing a renderer.
-      if (!probeWebGlSupport()) {
-        throw illustrationError(ISOMETRIC_FAILURE.WEBGL_UNAVAILABLE, "WebGL is not available in this browser.");
-      }
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
-      renderer.setPixelRatio(1);
+      // Stage 4: retain the normal GPU path. Without WebGL draw the identical
+      // scene into a 2D canvas and apply all the same export checks below.
+      const gpu = probeWebGlSupport();
+      renderer = gpu ? new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true })
+        : softwareReportRenderer();
+      if (!renderer) throw illustrationError(ISOMETRIC_FAILURE.WEBGL_UNAVAILABLE, "No report renderer available.");
+      renderer.setPixelRatio?.(1);
       renderer.setSize(RENDER_WIDTH, RENDER_HEIGHT, false);
 
       // eslint-disable-next-line no-console
-      console.info(LOG_PREFIX, readinessKey, "WebGL renderer created");
+      console.info(LOG_PREFIX, readinessKey, gpu ? "WebGL renderer created" : "software renderer created");
 
       // Stage 5: render
       isoRenderStart = (typeof performance !== 'undefined' ? performance.now() : Date.now());
