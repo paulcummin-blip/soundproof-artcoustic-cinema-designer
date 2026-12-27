@@ -29,6 +29,7 @@
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
 
+import { redraftReviewedCopy } from '../proposalWriter/automaticRedraft.js';
 import { buildProposalEvidence } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { buildProposalNarrativeContext } from '../proposalNarrativeContext.js';
 import { buildWriterInput } from '../proposalWriter/writerInputBuilder.js';
@@ -141,6 +142,7 @@ export async function runProposalCopyGeneration({
   clarificationAnswers = null,
   designRationale = null,
   operation = 'initial_generation',
+  automaticRedraft = false,
 } = {}) {
   // 1. The flag. Nothing is read and nothing is sent while it is off.
   if (flag?.enabled !== true) {
@@ -260,6 +262,7 @@ export async function runProposalCopyGeneration({
     );
   }
 
+  const writingStarted = Date.now();
   // 6. The provider call. A failure comes back as a result.
   const provider = await callWriterProvider({ invokeLLM, input: writerInput, model: flag?.model ?? null });
 
@@ -277,7 +280,7 @@ export async function runProposalCopyGeneration({
   //     complete validator — never a weakened one — and is accepted only when it
   //     passes every existing rule. A correction that touches an engineering
   //     fact, a figure, a level, a product, a scope or a citation is refused.
-  //     No loop: exactly one correction attempt, then the attempt is terminal.
+  //     Only one targeted correction. Document generation may replace a refused draft once.
   let correction = null;
   let finalOutput = provider.output;
   let finalValidation = validation;
@@ -329,6 +332,33 @@ export async function runProposalCopyGeneration({
     }
   }
 
+  // A new draft is a distinct recovery from the narrowly scoped wording
+  // correction. Keep both attempts in the same append-only audit and run
+  // the complete validator on the new response, even if wording passed before.
+  const reviewed = correction?.correction_validation || finalValidation;
+  if (automaticRedraft && provider.received && !provider.provider_error &&
+      !correction?.correction_provider_error && reviewed?.valid === false) {
+    const fresh = await redraftReviewedCopy({invokeLLM, input:writerInput,
+      model:flag?.model ?? null, violations:reviewed.violations, startedAt:writingStarted});
+    if (fresh) {
+      const next = fresh.provider;
+      const checked = next.received && !next.provider_error
+        ? validateWriterOutput({input:writerInput, output:next.output}) : null;
+      correction = {
+        attempted:true, reason:'automatic_redraft', eligible_rule_ids:fresh.rules,
+        initial_output:provider.output, initial_validation:validation,
+        ...(correction ? {prior_wording:correction} : {}),
+        correction_output:next.output, correction_validation:checked,
+        correction_provider_error:next.provider_error ?? null,
+        succeeded:checked?.valid === true,
+      };
+      if (correction.succeeded) {
+        finalOutput = next.output;
+        finalValidation = checked;
+      }
+    }
+  }
+
   // 7b. What the draft did with the designer's own brief: every substantive
   //     request is either addressed in the narrative or flagged here, so nothing is
   //     silently ignored. This is an audit of coverage — it rejects nothing, and it
@@ -374,7 +404,7 @@ export async function runProposalCopyGeneration({
         operation,
         writer: invokeLLM,
         writerInput,
-        correctionAttempts: correction ? 1 : 0,
+        correctionAttempts: correction?.prior_wording ? 2 : correction ? 1 : 0,
         valid: finalValidation ? finalValidation.valid === true : null,
         outcome: finalValidation?.valid === true ? 'accepted' : 'refused',
       }),
