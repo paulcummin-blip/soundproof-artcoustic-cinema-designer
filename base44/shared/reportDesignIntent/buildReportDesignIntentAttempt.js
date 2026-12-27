@@ -212,6 +212,7 @@ export async function buildReportDesignIntentAttempt({
   };
 
   const attempt = await runReportDesignIntent({
+    automaticRedraft: !prepareOnly,
     flag,
     versionIds: [version.id],
     clientBrief, installerDirection,
