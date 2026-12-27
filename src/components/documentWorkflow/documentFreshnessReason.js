@@ -365,9 +365,13 @@ export function buildFreshnessReason({ savedPublication = null, currentPublicati
   const relevant = RELEVANT_CATEGORIES[documentType] || RELEVANT_CATEGORIES.project;
   const filtered = changes.filter((category) => relevant.has(category));
   if (filtered.length === 0) return null;
-  const phrases = filtered.map((category) => CATEGORY_PHRASE[category] || category);
+  const phrases = filtered.map((category, index) => {
+    const phrase = CATEGORY_PHRASE[category] || category;
+    return index ? phrase.toLowerCase() : phrase;
+  });
   if (phrases.length === 1) {
-    return `${phrases[0]} has changed since this document was created.`;
+    const plural = [FRESHNESS_CATEGORY.ROOM, FRESHNESS_CATEGORY.SPEAKER_POSITIONS, FRESHNESS_CATEGORY.SPEAKER_ANGLES].includes(filtered[0]);
+    return `${phrases[0]} ${plural ? 'have' : 'has'} changed since this document was created.`;
   }
   if (phrases.length === 2) {
     return `${phrases[0]} and ${phrases[1]} have changed since this document was created.`;
