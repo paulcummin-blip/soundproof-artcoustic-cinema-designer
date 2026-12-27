@@ -155,6 +155,15 @@ export function useProjectReportReadiness({
     missingBassSelection: pricingStatus === 'ok' && appState?.activeVersionId === versionId && appState?.isProjectHydrationReady
       ? missingSelection(authority, versionId) : null,
     publicationStatus: authority.publicationAttempt?.status,
+    // A successful comparison with an older PDF does not establish report readiness.
+    assessment: {
+      active: appState?.activeVersionId === versionId && appState?.isProjectHydrationReady === true,
+      retry: authority.retry,
+      fingerprint: authority.publication?.engineering_fingerprint,
+      readFailed: authority.readFailed || authority.bassRestoreFailed || authority.durable?.readState === 'failed',
+      changed: authority.durable?.status === 'stale' || (!!authority.publication && !geometryVerified),
+      needsBass: authority.bassAuthorityOutOfDate || issues.some(i => i.key === 'bass'),
+    },
     loading: authority.loading || report.loading,
     generatedAt: report.generatedAt || null,
     generatedBy: report.generatedBy || null,
