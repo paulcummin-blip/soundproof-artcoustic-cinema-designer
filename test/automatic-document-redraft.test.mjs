@@ -10,6 +10,24 @@ import {EVIDENCE_AT,option,seatScopes,twoOptions} from './fixtures/proposalEvide
 import {validDraft,amend} from './fixtures/proposalWriterFixtures.mjs';
 
 const flag={enabled:true};
+const excess=input=>{
+ const draft=validDraft(input);
+ draft.sections.find(s=>s.section==='what_stays_same').text+=' This eliminates all room modes.';
+ return draft;
+};
+test('one unsupported promise is removed with the complete original evidence and no new writer call',async()=>{
+ const {attempt,prompts}=await proposal([excess]);
+ assert.equal(prompts.length,1,JSON.stringify(attempt.record?.correction?.initial_validation?.violations)?.slice(0,370));
+ assert.equal(attempt.valid,true);
+ assert.equal(attempt.record.correction.reason,'removed_unsupported_benefit');
+ assert.deepEqual(attempt.record.correction.correction_output,validDraft(extract(prompts[0])));
+});
+test('even a fresh draft must pass validation after removing an unsupported promise',async()=>{
+ const {attempt,prompts}=await proposal([refused,excess]);
+ assert.equal(prompts.length,2);assert.equal(attempt.valid,true);
+ assert.equal(attempt.record.correction.removed_unsupported_benefit,true);
+ assert.deepEqual(attempt.record.correction.correction_output,validDraft(extract(prompts[0])));
+});
 const extract=req=>JSON.parse(req.prompt.split('\n').find(line=>line.startsWith('{')&&line.includes('"evidence_pack"')&&line.includes('"contract_version"')));
 const refused=input=>amend(input,{section:'what_stays_same',sentence:'The screen improves with this option and the seating improves as well.',claim_ids:input.allowed_claims.filter(x=>['screen_size','seating'].includes(x.area)&&x.kind==='shared_result').map(x=>x.claim_id)});
 async function proposal(answers){
