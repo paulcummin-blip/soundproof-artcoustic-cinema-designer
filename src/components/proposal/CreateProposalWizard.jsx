@@ -698,6 +698,9 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
           snapshot: entry.snapshot,
         })),
       });
+      if (/preview|sandbox|localhost/.test(window.location.hostname) && response?.data?.writing_review) {
+        console.info('[proposal] validated draft', response.data.writing_review);
+      }
       const proposalId = response?.data?.proposal_id;
       if (proposalId) {
         // The editor reads a proposal and its sections, so it opens only once
