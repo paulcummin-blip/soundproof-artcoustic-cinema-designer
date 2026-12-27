@@ -113,6 +113,7 @@ export async function startOperation(serviceClient, {
   version_id = null,
   proposal_id = null,
   initial_stage = 'started',
+  runtime_environment = null,
   initiated_by = null,
   test_run_id = null,
   // HEALTH-21B.1: the build artifact that started the operation, captured once here and
@@ -127,6 +128,7 @@ export async function startOperation(serviceClient, {
       operation_id,
       operation_type,
       initiated_by,
+      ...(['preview','production'].includes(runtime_environment) ? {runtime_environment} : {}),
       frontend_build_id: safeReleaseIdentity(frontend_build_id),
       source_revision: safeSourceRevision(source_revision),
       backend_release_id: backendReleaseIdentity(),
