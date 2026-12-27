@@ -20,6 +20,9 @@
 
 import React from 'react';
 import { resolveProposalComparison } from '@/components/proposal/comparisonDisplayAuthority';
+import {proposalSeatMinimums} from './proposalSeatMinimums';
+import RP22GradingPill from '@/components/ui/RP22GradingPill';
+import {proposalRoleStyle} from '@/components/proposal/typography/proposalTypography';
 import ComparisonEvidenceState from '@/components/proposal/ComparisonEvidenceState';
 import ProposalCoverPage from '@/components/proposal/cover/ProposalCoverPage';
 import KeyPerformanceHighlightsTable from '@/components/proposal/KeyPerformanceHighlightsTable';
@@ -98,6 +101,7 @@ export default function ProposalPackDocument({
   const clientName = projectClientName?.trim() || null;
   const snapshot = source ? {...source, project: {...source.project, project_name: projectName?.trim() || null, client_name: clientName, project_reference: projectReference?.trim() || null}} : null;
   const reportType = proposal?.proposal_type;
+  const minimums = proposalSeatMinimums(snapshot,reportType==='comparison');
   const reportTypeLabel = reportType === 'system_summary' ? 'Your Cinema Proposal' : getProposalTypeLabel(reportType);
   // Held across renders, so a placement rule that is broken is reported once
   // rather than on every re-render of the editor.
@@ -721,6 +725,14 @@ export default function ProposalPackDocument({
                 <ProposalImagePlacement placement={landscape} />
               </div>
             ) : openingCopy}
+            {body && minimums[section.section_type] && (
+              <div data-seat-minimum="" style={{...proposalRoleStyle('body'),borderTop:'1px solid #C1B6AD',paddingTop:'3mm',margin:'5mm 0 4mm',color:'#213428',breakInside:'avoid'}}>
+                {section.section_type==='dynamic_range'?'Room-wide RP22 results':'RP22 results'} are no lower than{' '}
+                {minimums[section.section_type].map(({group,level},i)=><React.Fragment key={group}>
+                  {i?' and ':''}<span style={{whiteSpace:'nowrap'}}><RP22GradingPill level={level} variant="print" style={{verticalAlign:'middle'}} />{' '}for the {group} seats</span>
+                </React.Fragment>)}.
+              </div>
+            )}
             {supportingMedia}
             {/* The photographs that close the design, composed as ONE unit inside
                 this section: the compositor measures the pair whole, so it stays
