@@ -29,6 +29,7 @@
  * Pure: no React, no SDK, no runtime-specific APIs.
  */
 
+import { removeUnsupportedBenefit } from '../proposalWriter/removeUnsupportedBenefit.js';
 import { redraftReviewedCopy } from '../proposalWriter/automaticRedraft.js';
 import { buildProposalEvidence } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { buildProposalNarrativeContext } from '../proposalNarrativeContext.js';
@@ -337,6 +338,18 @@ export async function runProposalCopyGeneration({
   // A new draft is a distinct recovery from the narrowly scoped wording
   // correction. Keep both attempts in the same append-only audit and run
   // the complete validator on the new response, even if wording passed before.
+  if (automaticRedraft && provider.received && !provider.provider_error && !correction) {
+    const cleaned = removeUnsupportedBenefit(writerInput, provider.output, validation);
+    if (cleaned) {
+      finalOutput = cleaned.output;
+      finalValidation = cleaned.checked;
+      correction = {
+        attempted:true, reason:'removed_unsupported_benefit', eligible_rule_ids:['invented_benefit'],
+        initial_output:provider.output, initial_validation:validation, correction_output:finalOutput,
+        correction_validation:finalValidation, correction_provider_error:null, succeeded:true,
+      };
+    }
+  }
   const reviewed = correction?.correction_validation || finalValidation;
   if (automaticRedraft && provider.received && !provider.provider_error &&
       !correction?.correction_provider_error && reviewed?.valid === false) {
@@ -354,9 +367,15 @@ export async function runProposalCopyGeneration({
         correction_provider_error:next.provider_error ?? null,
         succeeded:checked?.valid === true,
       };
+      const cleaned = checked?.valid === false && removeUnsupportedBenefit(writerInput,next.output,checked);
+      if (cleaned) {
+        correction = {...correction, prior_redraft_output:next.output, prior_redraft_validation:checked,
+          correction_output:cleaned.output, correction_validation:cleaned.checked,
+          removed_unsupported_benefit:true, succeeded:true};
+      }
       if (correction.succeeded) {
-        finalOutput = next.output;
-        finalValidation = checked;
+        finalOutput = correction.correction_output;
+        finalValidation = correction.correction_validation;
       }
     }
   }
