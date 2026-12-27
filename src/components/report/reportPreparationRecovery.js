@@ -1,13 +1,4 @@
-// Snapshot checks run before PDF creation. A cold report route may have
-// verified frozen evidence without having mounted the Room Designer store.
-export async function readReportBass({ projectId, versionId, read, hydrate }) {
-  const live = read(projectId, versionId);
-  if (live?.status !== 'loading' || live.currentFingerprint || live.contract) return live;
-  // One read only. Never recalculate, reset a newer edit or replace a conflict.
-  await hydrate(projectId, versionId);
-  return read(projectId, versionId);
-}
-
+// Only show the recovery action appropriate to the step that stopped.
 const recovery = {
   assessment: ['Design check needed', 'We couldn’t verify the assessment for this design. Return to the project and check the latest results.'],
   changed: ['The design has changed', 'Return to the project and update the Technical Report from the latest design.'],
