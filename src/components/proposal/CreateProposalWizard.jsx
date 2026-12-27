@@ -723,11 +723,11 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       const failureMessage = errorData?.error || err?.message;
       setError(typeof failureMessage === 'string' && !/user[-_ ]exception|status code 500/i.test(failureMessage)
         ? failureMessage
-        : "ADI couldn't complete the proposal. Your saved brief, answers and design are safe. Please retry; contact support if this continues.");
+        : "ADI couldn't complete the proposal. Your saved brief, answers and design are safe. Please check the Project Library before starting again.");
       setIncidentInfo({
         reference: errorData?.incident_reference || null,
         recorded: errorData?.incident_recorded === true,
-        recoveryAvailable: errorData?.recovery_available !== false,
+        recoveryAvailable: errorData?.recovery_available === true,
       });
       setGenerating(false);
     } finally {
@@ -836,7 +836,6 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         incidentReference={incidentInfo.reference}
         incidentRecorded={incidentInfo.recorded}
         recoveryAvailable={incidentInfo.recoveryAvailable}
-        onRewriteWithAdi={incidentInfo.recoveryAvailable ? handleGenerate : null}
       /></div>
     );
   }
