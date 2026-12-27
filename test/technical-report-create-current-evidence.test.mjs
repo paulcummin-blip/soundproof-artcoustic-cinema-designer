@@ -23,7 +23,7 @@ function fixture(state, readContext = async () => ({ contextRevision: 'dc2:saved
     REPORT_AUTOSTORE_PARAM: 'autoStore', REPORT_REGENERATE_INTENT_PARAM: 'regenerateIntent',
     WORKFLOW_STATE, trState: state, console, creation, buildReportRendererUrl,
     isSharedProject: () => false, navigate: url => urls.push(url),
-    contextBusyRef: { current: false }, resolveSavedDesignContext: readContext,
+    contextBusyRef: { current: false }, resolveSavedDesignContext: readContext, photoIds: [], pickedPhotos: null,
     window: { location: { assign: url => urls.push(url) } },
     openIssuedDocument: async record => opened.push(record),
     alert: message => { throw new Error(message); },
