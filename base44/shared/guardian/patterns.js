@@ -22,7 +22,9 @@ function detailKey(occ) {
   const stage = occ.error_code === 'OPERATION_STALLED'
     ? String(occ.diagnostic_summary || '').match(/at stage "([^"]{1,80})"/)?.[1]
     : null;
-  const text = String(occ.error_detail || stage || '');
+  // Event context is useful for diagnosis but is never a causal signature.
+  if (occ.error_code === 'DRAFT_REJECTED' && /\binvented_benefit\b/.test(occ.diagnostic_summary||'')) return 'invented_benefit';
+  const text = String(occ.error_detail || stage || '').split(' [Browser context ·')[0];
   if (/^Rejected without an error object/.test(text)) return '';
   return text.toLowerCase().replace(/[0-9a-f]{8,}/g, '#').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 120);
 }
@@ -69,6 +71,7 @@ export function impactOf(occ, rule) {
  *  engineering and project-opening paths. A failure with no entry has none. */
 export function recoveryEvidenceTypes(occ) {
   const text = `${occ.component} ${occ.operation} ${occ.error_code}`;
+  if (occ.operation === 'data:ReportSnapshot.update' && occ.page_path === '/RP22ClientReport') return ['report_export'];
   if (/DESIGN_SAVE|design_save/.test(text)) return ['design_save'];
   if (/generateProposal|proposal_generation/.test(text)) return ['proposal_generation'];
   if (/engineering/i.test(text)) return ['engineering_cache_write', 'report_export'];
@@ -84,10 +87,16 @@ export function recoveryEvidenceTypes(occ) {
  * not_established — the records do not say.
  */
 export function recoveryOf(occ, { incident = null, operations = [], matches = [] } = {}) {
-  if (incident?.recovery_successful === true && incident.last_detected_at <= occ.timestamp) return 'recovered';
+  const snapshot = occ.operation === 'data:ReportSnapshot.update';
+  const document = snapshot || occ.error_code === 'DRAFT_REJECTED';
+  if (!document && incident?.recovery_successful === true && incident.last_detected_at <= occ.timestamp) return 'recovered';
   const types = recoveryEvidenceTypes(occ);
   const sameWork = (row) => row.project_id && row.project_id === occ.project_id &&
-    (!row.version_id || !occ.version_id || row.version_id === occ.version_id);
+    (!row.account_id || !occ.account_id || row.account_id === occ.account_id) &&
+    (!row.runtime_environment || !occ.runtime_environment || row.runtime_environment === occ.runtime_environment) &&
+    (!row.version_id || !occ.version_id || row.version_id === occ.version_id) &&
+    (!document || (occ.account_id && occ.version_id && row.account_id === occ.account_id &&
+      row.version_id === occ.version_id && occ.runtime_environment && row.runtime_environment === occ.runtime_environment));
   const latest = matches.filter(sameWork).map((row) => row.timestamp).sort().at(-1) || occ.timestamp;
   if (operations.some((op) => types.includes(op.operation_type) && op.state === 'completed' && sameWork(op) && op.started_at > latest)) return 'recovered';
   return latest > occ.timestamp ? 'still_failing' : 'not_established';
