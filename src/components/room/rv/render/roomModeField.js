@@ -41,4 +41,3 @@ export function paintModeField(field, ctx, w, h) {
   }
   ctx.putImageData(image,0,0);
 }
-

@@ -19,4 +19,3 @@ export default function RvModalZonesOverlay({field,toPx}) {
     width={Math.abs(right-x)} height={Math.abs(bottom-y)} preserveAspectRatio="none"
     pointerEvents="none" aria-hidden="true" />;
 }
-
