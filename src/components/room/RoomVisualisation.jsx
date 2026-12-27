@@ -1453,11 +1453,12 @@ const byId = useEntitiesById({
     clearSeatDragLive();
     if (!draftSeatsRef.current || !onSetSeatingPositions) return;
     const draftSeats = draftSeatsRef.current;
-    // A drag is a deliberate repositioning: mark every committed seat as
-    // user-placed so subsequent room/screen geometry changes preserve its
-    // coordinates instead of regenerating it.
-    const committedSeats = draftSeats.map(s => ({ ...s, positionSource: 'user' }));
-    onSetSeatingPositions(committedSeats);
+    const baseline = seatDragStartRef.current;
+    const scoped = baseline?.scope === 'single' || baseline?.scope === 'row';
+    const moved = s => Number.isFinite(baseline?.baselineYById?.[s.id]) && s.y !== baseline.baselineYById[s.id];
+    if (scoped && (!draftSeats.some(moved) || props.geometryReadOnly || sharedBassResults?.editingBlocked || appState?.isFrozen?.('seating'))) return;
+    if (scoped) props.onGuideSeatCommit?.();
+    onSetSeatingPositions(draftSeats.map(s => scoped && !moved(s) ? s : { ...s, positionSource: 'user' }));
 
     // Sync seatingBlockOffset and rowCentersM from the committed positions
     if (appState?.setSeatingBlockOffset || appState?.setRowCentersM) {
@@ -1490,7 +1491,7 @@ const byId = useEntitiesById({
         }
       }
     }
-  }, [onSetSeatingPositions, appState]);
+  }, [onSetSeatingPositions, appState, props.onGuideSeatCommit, props.geometryReadOnly, sharedBassResults?.editingBlocked]);
 
   // Commit draft speaker positions to real state once on pointer release
   const commitDraftSpeakerPositions = useCallback(() => {
@@ -1734,12 +1735,9 @@ const byId = useEntitiesById({
   const seatInfoMode = useSyncExternalStore(subscribeSeatInfoMode, getSeatInfoMode, getSeatInfoMode);
 
   // ── Seat plan gesture ─────────────────────────────────────────────────────
-  // The seat is the interactive object: one click shows the active mode's
-  // information for that seat — its HUD in HUD mode, its dimensions in
-  // Dimensions mode — and a drag moves the seating block without activating the
-  // seat. There is no select step and no double-click requirement; the RSP
-  // marker is status only and never intercepts the seat (see RvSeatLayer).
+  // Guide only: drag a row, or select a seat first to move it alone.
   const { selectedSeatId, dimensionSeatId, clearSeatSelection, seatGesture } = useSeatGesture({
+    guideActive: showRoomModesOverlay && exportMode === 'default' && !props.isPrinting,
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,

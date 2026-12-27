@@ -8,15 +8,26 @@ export function listenerPosition(seat) {
   };
 }
 
+// Empty or model-free placeholders only. Loading, invalid and partially specified
+// designs must not silently substitute a preliminary system for real cabinets.
+export function canPlanBass(state) {
+  return state?.isProjectHydrationReady === true && state.subwooferInstancesStatus === 'valid'
+    && Array.isArray(state.subwooferInstances)
+    && !state.subwooferInstances.some(s => s?.enabled !== false && (s?.model || s?.modelKey));
+}
+
 // Never key the field on seat XY, seat priority, the RSP, view state, the
 // selected band or any assessment/publication identity. Row 1 sets the plane.
-export function guideInputs(state, authority, dimensions, seats) {
+export function guideInputs(state, authority, dimensions, seats, preliminarySources = null) {
   const physicsOptions = authority?.normalizedPhysicsOptions;
   if (!physicsOptions || state?.subwooferInstancesStatus !== 'valid') return null;
   const {widthM, lengthM, heightM} = dimensions;
   const first = seats.find(s => Number(s.rowNumber) === 1) ?? seats[0];
   const z = first ? listenerPosition(first).z : state.rowEarHeights?.[0] ?? 1.2;
   if (![widthM, lengthM, heightM, z].every(n => Number.isFinite(n) && n > 0) || z > heightM) return null;
+  if (preliminarySources?.length && canPlanBass(state)) {
+    return {roomDims:{widthM, lengthM, heightM}, z, physicsOptions, subsForSimulation:preliminarySources};
+  }
   const installed = bassInputAdapter(state.subwooferInstances, {
     frontOrientation: state.frontSubsCfg?.orientation,
     rearOrientation: state.rearSubsCfg?.orientation,

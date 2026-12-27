@@ -253,6 +253,8 @@ export async function runStage1SearchForQuantity({
   // Demonstrated electronic optimisation of the refined arrangements. The switch exists
   // so tests and measurements can run the neutral search alone for comparison.
   electronic = true,
+  // Optional physical constraints for an isolated, in-memory Guide search only.
+  mounting = null,
 }) {
   const started = performance.now();
   const compareRefined = electronic ? compareRefinedEvidence : compareScreeningResults;
@@ -286,11 +288,20 @@ export async function runStage1SearchForQuantity({
   // is never offered because a smaller cabinet might theoretically fit.
   let physicallyInfeasibleCount = 0;
   const buildable = (list) => list.filter((candidate) => {
+    if (mounting && !mounting.accept(candidate)) return false;
     if (stage1CandidateFeasibility(candidate, roomDims).feasible) return true;
     physicallyInfeasibleCount += 1;
     return false;
   });
   const coarseCandidates = buildable([...existingCandidates, ...addedCandidates]);
+  // On a narrow screen the usual coarse pairs can all be too wide. Reuse the
+  // same family's fine points inside the available span before giving up.
+  if (mounting && !coarseCandidates.length && (quantity === 2 || quantity === 4)) {
+    const family = quantity === 2 ? FAMILY_IDS.FRONT_THIRD_PAIR : FAMILY_IDS.FOUR_THIRD_PAIRS;
+    const fitting = buildable(generateFineCandidates(family, mounting.pairSeed));
+    existingCandidates.push(...fitting);
+    coarseCandidates.push(...fitting);
+  }
 
   // Guard: if already cancelled before the coarse phase launches, do not
   // enter the bounded runner (it would never launch a job and never settle).
@@ -484,6 +495,7 @@ export async function runStage1SearchForQuantity({
           known: new Set(physicallyDistinct.map(buildPhysicalArrangementFingerprint)),
           roomDims,
         });
+        if (mounting) generated.candidates = generated.candidates.filter(mounting.accept);
         adaptiveSearch.candidateCount += generated.candidates.length;
         adaptiveSearch.infeasibleCount += generated.infeasibleCount;
         if (generated.candidates.length === 0) continue;
@@ -612,6 +624,7 @@ export async function runStage1SearchForQuantity({
       x: round(s.xNorm * W, 3),
       y: round(s.yNorm * L, 3),
       z: STAGE1_FALLBACK_SOURCE_HEIGHT_M,
+      ...(mounting ? mounting.centre(s) : {}),
     })),
     // `screening` is the refined 32 PPO screening (ranking + display).
     screening: f.screening,

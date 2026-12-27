@@ -3,12 +3,25 @@ import { prepareGuide, guideGrid } from '@/components/room/bass/seatingGuide/gui
 // One worker per acoustic setup. Yield between grid batches so the latest
 // exact listeners can take priority without restarting the field.
 let evaluate, grid, requestedSeats, checkedSeats, timer;
+// Reuse exact, same-height results for stationary seats during a row or seat drag.
+// Each worker owns just one field; retain at most the previous set of listeners.
+let last = new Map();
+function checkSeats(seatKey) {
+  const seats = JSON.parse(seatKey);
+  const keys = seats.map(p => JSON.stringify(p));
+  const missing = seats.filter((_, i) => !last.has(keys[i]));
+  const fresh = missing.length ? evaluate(missing) : [];
+  let i = 0;
+  const depths = keys.map(k => last.get(k) ?? fresh[i++]);
+  last = new Map(keys.map((k, j) => [k, depths[j]]));
+  return depths;
+}
 function advance() {
   timer = null;
   if (requestedSeats) {
     const seatKey = requestedSeats;
     requestedSeats = null;
-    self.postMessage({seatKey, depths: evaluate(JSON.parse(seatKey))});
+    self.postMessage({seatKey, depths: checkSeats(seatKey)});
     checkedSeats = seatKey;
   } else if (grid) {
     const {value} = grid.next();

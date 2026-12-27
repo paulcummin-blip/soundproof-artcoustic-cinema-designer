@@ -147,7 +147,8 @@ export function useSeatingRebuild({
       Array.isArray(appState?.rowCentersM) &&
       appState.rowCentersM.length > 0 &&
       Number.isFinite(appState?.mlpY_m) &&
-      !rowsAlreadyMatchCurrentCenters;
+      !rowsAlreadyMatchCurrentCenters &&
+      !currentSeats.some(s => s.positionSource === 'user');
 
     // ── SCRATCH MODE: stable offset-aware rebuild ──────────────────────────────
     if ((isScratch && userHasChangedSeatingSinceLoad && !didUserRequestResetRef.current) || shouldRunInitialScratchRebuild) {

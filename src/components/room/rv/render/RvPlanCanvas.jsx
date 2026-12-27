@@ -13,6 +13,8 @@ import RvZonesAndOverlays from "@/components/room/rv/render/RvZonesAndOverlays";
 import RvDolbyZones from "@/components/room/rv/render/RvDolbyZones";
 import useBassSeatingGuide from '@/components/room/bass/seatingGuide/useBassSeatingGuide';
 import BassGuideLegend from '@/components/room/rv/render/BassGuideLegend';
+import PreliminaryQuantity from '@/components/room/rv/render/PreliminaryQuantity';
+import PreliminarySources from '@/components/room/rv/render/PreliminarySources';
 import RvModalZonesOverlay from "@/components/room/rv/render/RvModalZonesOverlay";
 import RvRoomElementsLayer from "@/components/room/rv/render/RvRoomElementsLayer";
 import RvCustomWallLayer from "@/components/room/rv/render/RvCustomWallLayer";
@@ -253,7 +255,7 @@ export default function RvPlanCanvas({
   }, [dragging, draftSeatsRef, seatingPositions, seatDragTick]);
 
   const guide = useBassSeatingGuide(showRoomModesOverlay && exportMode === 'default',
-    appState, seatsLive, modeRange, dragging && dragType === 'sub');
+    appState, seatsLive, modeRange, dragging && dragType === 'sub', seatingPositions, screen);
 
   // Draft-aware speakers: ONE effective position source for the whole canvas.
   // The parent owns the live draft lookup; when it is not supplied (static /
@@ -300,7 +302,7 @@ export default function RvPlanCanvas({
         planBoundsRef.current = el;
         rvWrapRef.current = el;
       }}
-      className="relative w-full h-full overflow-auto bg-gray-50"
+      className="relative w-full h-full overflow-auto bg-gray-50 bass-plan-viewport"
       style={{
         aspectRatio: aspect,
         border: '1px solid #DCDBD6',
@@ -711,6 +713,8 @@ export default function RvPlanCanvas({
             />
 
 
+            {guide?.plan?.sources && <PreliminarySources sources={guide.plan.sources} toPx={toPx} scale={scale} zoom={zoom} />}
+
             {/* RP22 Surround Angles Overlay */}
             {/* RP22 Surround Angles Overlay — fed the live effective positions so the
                 angle lines and angle labels (P5) track the dragged speaker */}
@@ -912,6 +916,7 @@ export default function RvPlanCanvas({
         </div>
       )}
 
+      {guide?.plan && <PreliminaryQuantity quantity={guide.plan.quantity} onChange={guide.plan.onChange} />}
       {guide && <BassGuideLegend loading={guide.loading} unavailable={guide.unavailable} />}
 
       {/* Reset view — only when zoomed/panned away from the fitted default */}

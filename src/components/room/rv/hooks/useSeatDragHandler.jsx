@@ -5,7 +5,8 @@ const SEAT_MARGIN_M = 0.3;
 
 /**
  * useSeatDragHandler
- * Drags ALL seats as one rigid block, forward/backward only (Y-axis).
+ * Moves the captured seats together, forward/backward only (Y-axis).
+ * Normally the whole block; the Guide can capture a row or an individual seat.
  *
  * Uses a stable drag baseline (seatDragStartRef) set by useMouseDownHandler on drag start.
  * deltaY = currentCursorRoomY - startCursorY, applied to frozen baseline y values.
@@ -41,7 +42,7 @@ export function useSeatDragHandler({
     if (baseline && baseline.baselineYById) {
       const rawDeltaY = currentCursorY - baseline.startCursorY;
 
-      if (Math.abs(rawDeltaY) < 0.0001) return;
+      if (Math.abs(rawDeltaY) < 0.0001 && !baseline.scope) return;
 
       // Clamp so the whole original seat group stays within room bounds
       const baselineYValues = Object.values(baseline.baselineYById);

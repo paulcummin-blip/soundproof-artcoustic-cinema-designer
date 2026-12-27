@@ -88,19 +88,20 @@ export function buildResponseEvidence(transfer) {
   };
 }
 
-function stage1Source(s, i, roomDims) {
+function stage1Source(s, i, roomDims, mounting) {
   return {
     id: `stage1-src-${i + 1}`,
     x: s.xNorm * roomDims.widthM,
     y: s.yNorm * roomDims.lengthM,
     z: STAGE1_FALLBACK_SOURCE_HEIGHT_M,
     placement: "front",
+    ...(mounting ? mounting.centre(s) : {}),
     tuning: { gainDb: 0, delayMs: 0, polarity: 0 },
   };
 }
 
-function candidateToSources(candidate, roomDims) {
-  return candidate.sources.map((s, i) => stage1Source(s, i, roomDims));
+function candidateToSources(candidate, roomDims, mounting) {
+  return candidate.sources.map((s, i) => stage1Source(s, i, roomDims, mounting));
 }
 
 /**
@@ -123,7 +124,7 @@ export function computeStage1SourceTransfer(source, context, pointsPerOctave) {
     roomDims,
     rspPosition,
     seatingPositions,
-    source: stage1Source(source, 0, roomDims),
+    source: stage1Source(source, 0, roomDims, context.mounting),
     physicsOptions,
     pointsPerOctave,
     preparedModes,
@@ -149,7 +150,7 @@ export function evaluateCandidate(candidate, context, options = {}) {
   const pointsPerOctave = Number.isFinite(options.pointsPerOctave) && options.pointsPerOctave > 0
     ? options.pointsPerOctave
     : STAGE1_POINTS_PER_OCTAVE;
-  const sources = candidateToSources(candidate, roomDims);
+  const sources = candidateToSources(candidate, roomDims, context.mounting);
   // Source transfers calculated once for the run (see stage1SourceTransferKey). A
   // source with none supplied is calculated here, exactly as before. Electronic
   // optimisation re-sums these same transfers, so it needs every one of them.
