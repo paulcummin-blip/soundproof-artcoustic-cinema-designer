@@ -700,8 +700,8 @@ export default async function(req) {
         + `first=${violations[0]?.code || 'none'} section=${violations[0]?.section || 'none'}`,
       );
       incidentContext = {
-        failureType: FAILURE_TYPE.DRAFT_REJECTED,
-        errorCode: 'DRAFT_REJECTED',
+        failureType: attempt.record.provider_error ? FAILURE_TYPE.PROVIDER_FAILED : FAILURE_TYPE.DRAFT_REJECTED,
+        errorCode: attempt.record.provider_error ? 'PROVIDER_FAILED' : 'DRAFT_REJECTED',
         generationId: auditRecord.generation_id,
         violationCodes: violations.map((v) => v?.code).filter(Boolean),
         recoveryAttempted: attempt.correction?.attempted === true,
@@ -814,6 +814,7 @@ export default async function(req) {
       proposal: completedProposal,
       section_count: sectionRecords.length,
       status: 'generated',
+      writing_review: attempt.correction?.succeeded ? attempt.correction.reason : 'first_pass',
       idempotent_replay: false,
     });
   } catch (error) {
