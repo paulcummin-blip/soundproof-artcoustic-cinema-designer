@@ -15,6 +15,7 @@ import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
  * previous inline grid — only the presentation changes.
  */
 function OverlaysPopover({
+  modes,
   overlayRelevance,
   overlays,
   setOverlays,
@@ -33,7 +34,7 @@ function OverlaysPopover({
     { key: 'enableDolbyZones', label: 'Dolby Zones' },
   ].filter(({ key }) => overlayRelevance?.[key] !== false);
 
-  const activeCount = overlayItems.filter(({ key }) => !!overlays?.[key]).length
+  const activeCount = (modes?.enabled ? 1 : 0) + overlayItems.filter(({ key }) => !!overlays?.[key]).length
     + (overlayRelevance?.FRONT_WIDES && enableFrontWides ? 1 : 0);
 
   return (
@@ -66,6 +67,18 @@ function OverlaysPopover({
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={6} className="w-56 p-3 border-[#DCDBD6]">
         <div className="space-y-2.5">
+          {modes && <div className="space-y-2 border-b border-[#E2DED7] pb-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <label htmlFor="room-mode-toggle">Show room modes</label>
+              <Switch id="room-mode-toggle" checked={!!modes.enabled} onCheckedChange={modes.toggle} />
+            </div>
+            {modes.enabled && <select className="w-full rounded border bg-white p-1.5 text-xs"
+              aria-label="Frequency range" value={modes.range} onChange={e => modes.setRange(e.target.value)}>
+              <option value="focus">30–60 Hz</option>
+              <option value="standard">20–120 Hz</option>
+              <option value="schroeder">20 Hz–Schroeder</option>
+            </select>}
+          </div>}
           {overlayItems.map(({ key, label }) => (
             <div key={key} className="flex items-center justify-between gap-3">
               <label htmlFor={`overlay-pop-${key}`} style={{ fontSize: 12, color: '#3E4349', cursor: 'pointer' }}>
@@ -111,6 +124,7 @@ export default function RoomDesignerPlanToolbar({
   frontSubsCfg,
   rearSubsCfg,
   subwooferInstances = [],
+  modes,
   overlayRelevance,
   overlays,
   setOverlays,
@@ -203,7 +217,7 @@ export default function RoomDesignerPlanToolbar({
 
       {/* Overlays popover — compact control for less frequently used display toggles */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
-        <OverlaysPopover
+        <OverlaysPopover modes={modes}
           overlayRelevance={overlayRelevance}
           overlays={overlays}
           setOverlays={setOverlays}

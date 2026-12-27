@@ -6,6 +6,7 @@ const sameSeat = (a, b) => a != null && b != null && String(a) === String(b);
 
 export default function RvSeatLayer({
   seatingPositions,
+  modeField,
   toPx,
   scale,
   exportMode,
@@ -76,6 +77,7 @@ export default function RvSeatLayer({
         );
 
         const [seatX, seatY] = toPx(xM, yM);
+        const inRed = modeField?.red(xM, yM);
         const isPinned = hudPinnedSeatId === seat.id;
         const isSelected = sameSeat(selectedSeatId, seat.id);
         const isDimensional = sameSeat(dimensionSeatId, seat.id);
@@ -143,10 +145,10 @@ export default function RvSeatLayer({
               cy={seatY}
               rx={RX_M * scale}
               ry={RY_M * scale}
-              fill={isSelected ? 'rgba(33,52,40,0.10)' : 'rgba(0,0,0,0)'}
+              fill={inRed ? '#92132C' : isSelected ? 'rgba(33,52,40,0.10)' : 'rgba(0,0,0,0)'}
               pointerEvents="none"
-              stroke={isSelected ? '#213428' : '#4A230F'}
-              strokeWidth={isPrimary ? 3 : (isPinned || isSelected ? 2 : 1)}
+              stroke={inRed ? '#710D20' : isSelected ? '#213428' : '#4A230F'}
+              strokeWidth={inRed ? (isPrimary ? 4 : 2.5) : isPrimary ? 3 : (isPinned || isSelected ? 2 : 1)}
               strokeDasharray={isPinned ? '4 2' : 'none'}
               aria-label="Seat — hover for RP23 and P1 analysis"
             />

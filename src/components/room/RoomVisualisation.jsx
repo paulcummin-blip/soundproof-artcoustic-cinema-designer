@@ -2422,7 +2422,8 @@ const idsClip = (ids && ids.clip) ? ids.clip : 'b44_clip_fallback';
         rearSubs={safeRearSubs}
         frontSubsCfg={frontSubsCfg}
         rearSubsCfg={rearSubsCfg}
-        showRoomModesOverlay={showRoomModesOverlay}
+        showRoomModesOverlay={showRoomModesOverlay && exportMode === 'default' && !props.isPrinting}
+        modeRange={props.modeRange}
         showThrowDistance={showThrowDistance || projectorThrowVisible}
         handleMouseDown={handleMouseDownWithProjectorToggle}
         rowFrontWallLabelSeatIds={rowFrontWallLabelSeatIds}

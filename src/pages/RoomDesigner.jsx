@@ -302,6 +302,7 @@ function RoomDesignerWithState() {
   const [localLiveImpactMode, setLocalLiveImpactMode] = React.useState("off");
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [freeMoveLcr, setFreeMoveLcr] = useState(false); // Free Move (LCR) toggle
+  const [modeRange, setModeRange] = useState("standard");
   const [measureMode, setMeasureMode] = useState(false);
   useEffect(() => { setMeasureMode(false); }, [resolvedProjectId, appState?.activeVersionId]);
   const [leftPanelView, setLeftPanelView] = useState('plan'); // 'plan' | 'front' | 'side'
@@ -2234,6 +2235,7 @@ function RoomDesignerWithState() {
 
           {/* Plan toolbar — only shown in plan view */}
           {leftPanelView === 'plan' && <RoomDesignerPlanToolbar
+            modes={{ enabled: showRoomModesOverlay, toggle: appState.setShowRoomModesOverlay, range: modeRange, setRange: setModeRange }}
             measureMode={measureMode}
             setMeasureMode={setMeasureMode}
             allowExtraSurrounds={allowExtraSurrounds}
@@ -2310,7 +2312,7 @@ function RoomDesignerWithState() {
                   showMlpRuler={showMlpRuler}
                   isDraggingRef={isDraggingRef}
                   extraSurroundCount={appState?.extraSurroundCount ?? 0}
-                  showRoomModesOverlay={showRoomModesOverlay}
+                  showRoomModesOverlay={showRoomModesOverlay} modeRange={modeRange}
                   freeMoveLcr={freeMoveLcr}
                   rspMode={appState?.rspMode || "auto_from_screen"}
                   manualRspX_m={appState?.manualRspX_m ?? null}
