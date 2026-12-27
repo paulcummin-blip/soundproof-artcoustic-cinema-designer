@@ -6,7 +6,7 @@ import {runReportDesignIntent} from '../base44/shared/reportDesignIntent/reportD
 import {buildProposalEvidence} from '../base44/shared/proposalEvidence/proposalEvidenceBuilder.js';
 import {redraftReviewedCopy} from '../base44/shared/proposalWriter/automaticRedraft.js';
 import {draftReviewMessage} from '../base44/shared/proposalWriter/draftReviewMessage.js';
-import {EVIDENCE_AT,option,twoOptions} from './fixtures/proposalEvidenceFixtures.mjs';
+import {EVIDENCE_AT,option,seatScopes,twoOptions} from './fixtures/proposalEvidenceFixtures.mjs';
 import {validDraft,amend} from './fixtures/proposalWriterFixtures.mjs';
 
 const flag={enabled:true};
@@ -55,6 +55,30 @@ test('private validation details never enter a fresh request; identity, time and
    invokeLLM:async req=>{calls++;assert.doesNotMatch(req.prompt,/SECRET_DRAFT/);assert.match(req.prompt,/timbre_matching/);return validDraft(input)}});
  for(const args of [['schema_violation','wrong_pack_fingerprint'],['unknown',''],['scope_mismatch','',210000]]) assert.equal(await run(...args),null);
  assert.ok((await run('invented_benefit','SECRET_DRAFT')).provider.received);assert.equal(calls,1);
+});
+
+test('single design rejects a Timbre Matching invented benefit then passes on the saved seat evidence', async()=>{
+  const opts=option('a',{levels:{19:'L4',20:'L4'},values:{19:'1 dB',20:'2 dB'},
+    seatScopes:seatScopes({primary:{p20:'L4'},secondary:{p20:'L1'},primarySeats:2,secondarySeats:2})});
+  let calls=0;
+  const answer=await runProposalCopyGeneration({
+    proposal:{id:'p',account_id:'owner',project_id:'pr',proposal_type:'system_summary',selected_version_ids:['a']},
+    readEvidence:async()=>[opts], automaticRedraft:true,flag,now:EVIDENCE_AT,
+    invokeLLM:async req=>{
+      const input=extract(req), d=validDraft(input);
+      d.sections.find(s=>s.section==='what_changes').text='The surround loudspeakers are positioned alongside the seats.';
+      if(++calls===1) {
+        const t=d.sections.find(s=>s.section==='timbre_matching');
+        t.text='The primary seats gain total immunity from room modes.';
+        t.claim_ids=[input.allowed_claims.find(c=>c.claim_id.includes('p20_primary')).claim_id];
+      } else assert.doesNotMatch(req.prompt,/total immunity/);
+      return d;
+    }});
+  assert.equal(calls,2);
+  assert.ok(answer.valid);
+  assert.deepEqual(answer.correction.eligible_rule_ids,['invented_benefit']);
+  assert.equal(answer.record.correction.initial_validation.violations[0].section,'timbre_matching');
+  assert.doesNotMatch(JSON.stringify(answer.record.gpt_output),/total immunity/);
 });
 
 const versions=[option('a',{values:{14:'124.33 dBC against 115 dBC, 9.33 dB'}})];
