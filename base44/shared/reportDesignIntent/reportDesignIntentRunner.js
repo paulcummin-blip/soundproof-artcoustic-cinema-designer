@@ -32,6 +32,7 @@ import { REPORT_MODEL } from './reportWriter.js';
  */
 
 import { canRestoreReportIntent } from './reuseVerifiedIntent.js';
+import { redraftReviewedCopy } from '../proposalWriter/automaticRedraft.js';
 import { buildProposalEvidence } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { buildProjectInterpretation } from '../adiProjectInterpretation.js';
 import {
@@ -289,6 +290,7 @@ export async function runReportDesignIntent({
   restoreCandidate = null,
   prepareOnly = false,
   validate = validateWriterOutput,
+  automaticRedraft = false,
 } = {}) {
   // 1. The writer's own switch, checked before anything is read or sent.
   if (flag?.enabled !== true) {
@@ -417,6 +419,7 @@ export async function runReportDesignIntent({
   // 4. The provider call. A timeout, a refusal or an empty answer is a result. The
   // pictures, where there are any, are attached to this one call: no second model is
   // asked to look at them, and no image is ever uploaded, copied or re-stored.
+  const writingStarted = Date.now();
   let provider = await callWriterProvider({
     invokeLLM,
     input: writerInput,
@@ -466,7 +469,7 @@ export async function runReportDesignIntent({
   // unreadable, before any section rule is applied: there are no sections to judge.
   // It is kept distinct from a draft that parsed and then stopped early, which is
   // reported as incomplete below.
-  const unreadable = !(canonicalDraft && typeof canonicalDraft === 'object' && !Array.isArray(canonicalDraft));
+  let unreadable = !(canonicalDraft && typeof canonicalDraft === 'object' && !Array.isArray(canonicalDraft));
   if (unreadable) canonicalDraft = null;
   let validation = unreadable
     ? { valid: false, violations: [{ code: 'output_not_readable', section: null, detail: 'output_is_not_a_structured_draft' }] }
@@ -491,7 +494,7 @@ export async function runReportDesignIntent({
   // document; a section ABSENT from the response means the answer stopped early,
   // and an incomplete draft is never accepted as a complete narrative. This is a
   // completeness failure, not a wording one, so it is deliberately NOT eligible
-  // for the bounded correction: no further provider call is made for it.
+  // for a wording correction. A fresh document may be requested instead.
   const applyCompleteness = () => {
     const missing = missingCommercialSections(canonicalDraft);
     if (missing.length === 0) return;
@@ -567,6 +570,36 @@ export async function runReportDesignIntent({
       }] };
     }
   }
+  // A replacement passes the same parsing, engineering, commercial, section
+  // completeness and confirmed-context gates as the original. It does not
+  // re-read a project, re-open the brief or start another report operation.
+  if (automaticRedraft && validation?.valid === false && !provider.provider_error) {
+    const fresh = await redraftReviewedCopy({invokeLLM, input:writerInput,
+      fileUrls:visualContextSources(visual), model:flag?.model ?? null,
+      violations:validation.violations, startedAt:writingStarted});
+    if (fresh) {
+      const prior = correction;
+      correction = {attempted:true, succeeded:false, reason:'automatic_redraft',
+        eligible_rule_ids:fresh.rules, initial_validation:validation,
+        ...(prior ? {prior_wording:prior} : {})};
+      if (fresh.provider.received && !fresh.provider.provider_error) {
+        provider = fresh.provider;
+        canonicalDraft = canonicalDesignIntentDraft(provider.output);
+        unreadable = !(canonicalDraft && typeof canonicalDraft === 'object' && !Array.isArray(canonicalDraft));
+        if (unreadable) canonicalDraft = null;
+        validation = unreadable
+          ? {valid:false, violations:[{code:'output_not_readable',section:null}]}
+          : validate({input:writerInput,output:canonicalDraft});
+        applyGuards();
+        applyCompleteness();
+        coverage = null;
+        await checkCoverage();
+        correction.succeeded = validation?.valid === true;
+      } else {
+        correction.provider_failed = true;
+      }
+    }
+  }
   // The validator reports the sections it READ — their word counts and citations —
   // and hands no prose back, so `validation.output` does not exist. A validator
   // that does normalise an output is still honoured first, exactly as before.
@@ -600,7 +633,7 @@ export async function runReportDesignIntent({
   const provenance = validatorProvenance();
   const writingProvenance = () => buildWritingProvenance({
     documentType: 'technical_report', operation: 'report_narrative', writer: invokeLLM, writerInput,
-    correctionAttempts: correction ? 1 : 0, valid: validation?.valid === true, outcome: text ? 'accepted' : 'refused',
+    correctionAttempts: correction?.prior_wording ? 2 : correction ? 1 : 0, valid: validation?.valid === true, outcome: text ? 'accepted' : 'refused',
   });
 
   const providerIdentity = {
