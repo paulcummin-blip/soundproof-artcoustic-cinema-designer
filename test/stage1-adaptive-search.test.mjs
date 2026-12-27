@@ -162,7 +162,7 @@ function harness(quantity) {
 }
 
 test('algorithm identity records the adaptive search', () => {
-  assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, 'stage1-placement-v11-adaptive-search');
+  assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, 'stage1-placement-v12-installed-geometry');
 });
 
 test('engine: a challenging room explores more, counts every distinct evaluation, and reports its phases', async () => {

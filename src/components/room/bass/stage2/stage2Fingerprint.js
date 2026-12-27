@@ -16,6 +16,7 @@ import {
 import { BASS_RESULT_SCHEMA_VERSION } from "../bassOptimiserWorkerProtocol";
 import { RP22_BASS_METRIC_SCHEMA_VERSION } from "../../../../lib/bassAuthorityVersion.js";
 import { normaliseModelKey } from "@/components/models/speakers/registry";
+import { bottomHeightIdentity } from "@/components/utils/subwooferMounting";
 
 function stable(value) {
   if (value === null || value === undefined) return "null";
@@ -96,9 +97,7 @@ export function computeStage2Fingerprint({
     // Acoustic-centre Z authority: bottomHeightM drives deriveCentreZ. If the
     // project subwoofer bottom height changes, the source Z changes and all
     // downstream P14/P18/P19/P20 results must be recalculated.
-    subwooferBottomHeightM: (subwooferBottomHeightM != null && Number.isFinite(Number(subwooferBottomHeightM)))
-      ? Math.round(Number(subwooferBottomHeightM) * 1000) / 1000
-      : "default",
+    subwooferBottomHeightM: bottomHeightIdentity(subwooferBottomHeightM),
     // Amplifier power authority: raw transfers include sourceAmplifierDeratingDb.
     // A power change alters the derating and thus the transfer — it must
     // invalidate the combined Stage 2 cache. The RESOLVED effective value is used.

@@ -19,6 +19,8 @@ import React, { useEffect, useMemo } from "react";
 import { useStage1PlacementOptimiser } from "../stage1/useStage1PlacementOptimiser";
 import { useStage2PlacementOptimiser } from "./useStage2PlacementOptimiser";
 import { computeStage1Fingerprint } from "../stage1/stage1Fingerprint";
+import { installedBottomHeights } from "@/components/utils/subwooferMounting";
+import { resolveEffectiveViewableDimsM } from "@/components/models/screen/resolveEffectiveScreen";
 import {
   useBassHeavyAction,
   markBassHeavyActionRunning,
@@ -49,6 +51,9 @@ export function useRoomDesignerPlacementOptimisers({
   appState,
 }) {
   const bassHeavyAction = useBassHeavyAction(projectId, versionId);
+  // Front cabinets stay behind the screen, exactly as in the Bass Seating Guide.
+  const screenWidthM = resolveEffectiveViewableDimsM(appState?.screen).widthM;
+  const searchRoom = useMemo(() => roomDims && { ...roomDims, screenWidthM }, [roomDims, screenWidthM]);
   const recommendationsActive = !!bassHeavyAction?.requestId
     && ["optimise", "compare"].includes(bassHeavyAction.action)
     && ["requested", "running", "complete"].includes(bassHeavyAction.status);
@@ -63,7 +68,7 @@ export function useRoomDesignerPlacementOptimisers({
   const stage1Optimisation = useStage1PlacementOptimiser({
     projectId,
     versionId: versionId || "free",
-    roomDims,
+    roomDims: searchRoom,
     rspPosition,
     seatingPositions,
     enabled: recommendationsActive,
@@ -92,18 +97,9 @@ export function useRoomDesignerPlacementOptimisers({
     return (count === 1 || count === 2 || count === 3 || count === 4) ? count : null;
   }, [appState?.subwoofers, appState?.subwooferInstances]);
 
-  const stage2SubBottomHeightM = useMemo(() => {
-    const instances = appState?.subwooferInstances || [];
-    const firstInstance = instances.find((i) => i?.enabled !== false);
-    if (firstInstance && Number.isFinite(Number(firstInstance.bottomHeightM))) {
-      return Number(firstInstance.bottomHeightM);
-    }
-    const subs = appState?.subwoofers || [];
-    if (subs[0] && Number.isFinite(Number(subs[0].bottomHeightM))) {
-      return Number(subs[0].bottomHeightM);
-    }
-    return null;
-  }, [appState?.subwoofers, appState?.subwooferInstances]);
+  // The designer's own front and rear heights; the convention fills only what is unset.
+  const stage2SubBottomHeightM = installedBottomHeights(
+    appState?.subwooferInstances, appState?.frontSubsCfg, appState?.rearSubsCfg);
 
   // ── Stage 1 → Stage 2 fingerprint handoff ─────────────────────────────
   // The Stage 1 fingerprint the current geometry + selected subwoofer quantity
@@ -111,17 +107,17 @@ export function useRoomDesignerPlacementOptimisers({
   // result and release scheduling — and to refuse a stale Stage 1 snapshot left
   // over from a previous geometry. Same authority + scope suffix as Stage 1.
   const expectedStage1Fingerprint = useMemo(() => {
-    const base = computeStage1Fingerprint({ roomDims, rspPosition, seatingPositions });
+    const base = computeStage1Fingerprint({ roomDims: searchRoom, rspPosition, seatingPositions });
     if (!base) return null;
     const scope = bassHeavyAction?.selectedQuantityOnly === true
       && [1, 2, 3, 4].includes(stage2CurrentQty) ? stage2CurrentQty : null;
     return scope ? `${base}|sel:${scope}` : base;
-  }, [roomDims, rspPosition, seatingPositions, bassHeavyAction?.selectedQuantityOnly, stage2CurrentQty]);
+  }, [searchRoom, rspPosition, seatingPositions, bassHeavyAction?.selectedQuantityOnly, stage2CurrentQty]);
 
   const stage2Optimisation = useStage2PlacementOptimiser({
     projectId,
     versionId: versionId || "free",
-    roomDims,
+    roomDims: searchRoom,
     rspPosition,
     seatingPositions,
     selectedSubModel: stage2SubModel,

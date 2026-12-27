@@ -43,6 +43,8 @@
 // ---------------------------------------------------------------------------
 
 import { useStage1ResponseRepair } from "./useStage1ResponseRepair";
+import { bottomHeightIdentity, installedBottomHeights } from "@/components/utils/subwooferMounting";
+import { resolveEffectiveViewableDimsM } from "@/components/models/screen/resolveEffectiveScreen";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useStage1PlacementOptimiser } from "../stage1/useStage1PlacementOptimiser";
 import { useStage2PlacementOptimiser } from "../stage2/useStage2PlacementOptimiser";
@@ -101,11 +103,7 @@ export function deriveEvaluatedInputs({
   amplifierPowerPerSubW,
 }) {
   const selectedSubModel = normaliseModelKey(frontSubsCfg?.model || rearSubsCfg?.model) || null;
-  const subwooferBottomHeightM = Number.isFinite(Number(frontSubsCfg?.bottomHeightM))
-    ? Number(frontSubsCfg.bottomHeightM)
-    : Number.isFinite(Number(rearSubsCfg?.bottomHeightM))
-      ? Number(rearSubsCfg.bottomHeightM)
-      : 0;
+  const subwooferBottomHeightM = installedBottomHeights(subwooferInstances, frontSubsCfg, rearSubsCfg);
   const frontOrientation = frontSubsCfg?.orientation ?? null;
   const rearOrientation = rearSubsCfg?.orientation ?? null;
   const currentQuantity = (Array.isArray(subwooferInstances) ? subwooferInstances : [])
@@ -148,7 +146,7 @@ export function deriveEvaluatedInputs({
 }
 
 export function useEvaluatedPlacementRecommendations({
-  roomDims,
+  roomDims: projectRoomDims,
   rspPosition,
   seatingPositions,
   frontSubsCfg,
@@ -159,6 +157,10 @@ export function useEvaluatedPlacementRecommendations({
 }) {
   const projectId = useActiveProjectId();
   const versionId = appState?.activeVersionId || null;
+  // Front cabinets stay behind the screen, exactly as in the Bass Seating Guide.
+  const screenWidthM = resolveEffectiveViewableDimsM(appState?.screen).widthM;
+  const roomDims = useMemo(() => projectRoomDims && { ...projectRoomDims, screenWidthM },
+    [projectRoomDims, screenWidthM]);
   const explicitAction = useBassHeavyAction(projectId, versionId);
   const explicitPlacementRunning = ["optimise", "compare"].includes(explicitAction?.action)
     && ["requested", "running"].includes(explicitAction?.status);
@@ -227,7 +229,7 @@ export function useEvaluatedPlacementRecommendations({
       geometryFingerprint,
       `m:${inputs.selectedSubModel || 'none'}`,
       `p14:${inputs.p14TargetKey}`,
-      `h:${inputs.subwooferBottomHeightM}`,
+      `h:${bottomHeightIdentity(inputs.subwooferBottomHeightM)}`,
       `fo:${inputs.frontOrientation || ''}`,
       `ro:${inputs.rearOrientation || ''}`,
       `a:${inputs.amplifierPowerPerSubW || ''}`,

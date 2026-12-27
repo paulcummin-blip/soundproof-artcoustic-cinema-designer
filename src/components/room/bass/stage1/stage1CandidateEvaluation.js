@@ -22,8 +22,8 @@ import {
   STAGE1_SCREENING_FREQ_MIN_HZ,
   STAGE1_SCREENING_FREQ_MAX_HZ,
   STAGE1_POINTS_PER_OCTAVE,
-  STAGE1_FALLBACK_SOURCE_HEIGHT_M,
 } from "./stage1Constants";
+import { stage1Installation } from "./stage1Installation";
 import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import { finalistKey } from "./stage1FinalistEvidence";
 import { screenCandidate } from "./stage1Screening";
@@ -58,7 +58,8 @@ export function prepareStage1Context({ roomDims, rspPosition, seatingPositions, 
   const engineOptions = buildStage1EngineOptions(physicsOptions);
   const preparedModes = prepareModeBank(roomDims, engineOptions);
   const fingerprint = computeStage1Fingerprint({ roomDims, rspPosition, seatingPositions, physicsOptions });
-  return { roomDims, rspPosition, seatingPositions, physicsOptions, preparedModes, fingerprint };
+  const installation = stage1Installation(roomDims);
+  return { roomDims, rspPosition, seatingPositions, physicsOptions, preparedModes, fingerprint, installation };
 }
 
 function filterToDisplayBand(curve) {
@@ -88,20 +89,17 @@ export function buildResponseEvidence(transfer) {
   };
 }
 
-function stage1Source(s, i, roomDims, mounting) {
+function stage1Source(s, i, installation) {
   return {
     id: `stage1-src-${i + 1}`,
-    x: s.xNorm * roomDims.widthM,
-    y: s.yNorm * roomDims.lengthM,
-    z: STAGE1_FALLBACK_SOURCE_HEIGHT_M,
+    ...installation.centre(s),
     placement: "front",
-    ...(mounting ? mounting.centre(s) : {}),
     tuning: { gainDb: 0, delayMs: 0, polarity: 0 },
   };
 }
 
-function candidateToSources(candidate, roomDims, mounting) {
-  return candidate.sources.map((s, i) => stage1Source(s, i, roomDims, mounting));
+function candidateToSources(candidate, installation) {
+  return candidate.sources.map((s, i) => stage1Source(s, i, installation));
 }
 
 /**
@@ -124,7 +122,7 @@ export function computeStage1SourceTransfer(source, context, pointsPerOctave) {
     roomDims,
     rspPosition,
     seatingPositions,
-    source: stage1Source(source, 0, roomDims, context.mounting),
+    source: stage1Source(source, 0, context.installation),
     physicsOptions,
     pointsPerOctave,
     preparedModes,
@@ -150,7 +148,7 @@ export function evaluateCandidate(candidate, context, options = {}) {
   const pointsPerOctave = Number.isFinite(options.pointsPerOctave) && options.pointsPerOctave > 0
     ? options.pointsPerOctave
     : STAGE1_POINTS_PER_OCTAVE;
-  const sources = candidateToSources(candidate, roomDims, context.mounting);
+  const sources = candidateToSources(candidate, context.installation);
   // Source transfers calculated once for the run (see stage1SourceTransferKey). A
   // source with none supplied is calculated here, exactly as before. Electronic
   // optimisation re-sums these same transfers, so it needs every one of them.

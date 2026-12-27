@@ -81,7 +81,8 @@ export function computeStage1Fingerprint({ roomDims, rspPosition, seatingPositio
   const canonical = {
     algorithmVersion: STAGE1_PLACEMENT_ALGORITHM_VERSION,
     familyPolicyVersion: STAGE1_FAMILY_POLICY_VERSION,
-    room: { widthM: W, lengthM: L, heightM: H },
+    // The screen limits where front cabinets may stand.
+    room: { widthM: W, lengthM: L, heightM: H, ...(roomDims.screenWidthM > 0 ? { screenWidthM: roomDims.screenWidthM } : {}) },
     rsp: hasRsp ? { x: Math.round(rspPosition.x * 1000) / 1000, y: Math.round(rspPosition.y * 1000) / 1000, z: Number.isFinite(rspPosition.z) ? Math.round(rspPosition.z * 1000) / 1000 : 1.2 } : null,
     seats,
     physics: physicsIdentity,

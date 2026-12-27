@@ -7,6 +7,7 @@ import { deriveSubWallOrientation, subHalfExtents } from "@/components/room/rv/u
 import { validateCabinetBoundary } from "@/components/room/bass/stage2/installableWallCentreAuthority";
 import { validateCandidateCabinets } from "@/components/room/bass/stage2/physicalCandidateGeometry";
 import { normaliseModelKey } from "@/components/models/speakers/registry";
+import { defaultBottomHeightM } from "@/components/utils/subwooferMounting";
 
 export const COORDINATE_TOLERANCE_M = 0.01; // 10 mm
 
@@ -346,12 +347,6 @@ export function buildAppliedInstances(layout, currentInstances, frontSubsCfg, re
     return { enabled, disabled, all: [...enabled, ...disabled] };
   };
 
-  const resolvedBottomHeight = Number.isFinite(Number(frontSubsCfg?.bottomHeightM))
-    ? Math.max(0, Math.min(2.5, Number(frontSubsCfg.bottomHeightM)))
-    : Number.isFinite(Number(rearSubsCfg?.bottomHeightM))
-      ? Math.max(0, Math.min(2.5, Number(rearSubsCfg.bottomHeightM)))
-      : 0.05;
-
   const groupResults = new Map();
 
   for (const group of PLACEMENT_GROUPS) {
@@ -421,7 +416,7 @@ export function buildAppliedInstances(layout, currentInstances, frontSubsCfg, re
           position: { x: Number(rec.x), y: Number(rec.y) },
           bottomHeightM: Number.isFinite(Number(cfg?.bottomHeightM))
             ? Math.max(0, Math.min(2.5, Number(cfg.bottomHeightM)))
-            : resolvedBottomHeight,
+            : defaultBottomHeightM(group === "front"),
           rotationDeg: ROTATION_BY_GROUP[group] ?? 0,
           positionSource: "user",
           legacyGroup: group,

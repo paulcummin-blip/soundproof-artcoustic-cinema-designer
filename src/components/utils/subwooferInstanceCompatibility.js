@@ -16,6 +16,7 @@ import {
   getCabinetDepthM,
 } from "./subwooferInstanceMigration";
 import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
+import { defaultBottomHeightM } from "@/components/utils/subwooferMounting";
 
 export const MIGRATION_STATE = {
   NONE: "none",
@@ -185,7 +186,7 @@ export function applyCountChange(instances, group, newCount, cfg, roomDims) {
   const lengthM = Number(roomDims?.lengthM) || 6.0;
   const bottomHeightM = Number.isFinite(Number(cfg?.bottomHeightM))
     ? Math.max(0, Math.min(2.5, Number(cfg.bottomHeightM)))
-    : 0.05;
+    : defaultBottomHeightM(group === "front");
 
   const existingIds = new Set(afterReEnable.filter((i) => i?.id).map((i) => i.id));
   const newInstances = [];

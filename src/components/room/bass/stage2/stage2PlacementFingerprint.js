@@ -21,6 +21,7 @@ import {
 import { BASS_RESULT_SCHEMA_VERSION } from "../bassOptimiserWorkerProtocol";
 import { RP22_BASS_METRIC_SCHEMA_VERSION } from "../../../../lib/bassAuthorityVersion.js";
 import { normaliseModelKey } from "@/components/models/speakers/registry";
+import { bottomHeightIdentity } from "@/components/utils/subwooferMounting";
 
 // NOTE: p18TargetBasis (Minimum/Recommended) is a PRESENTATION-ONLY grading
 // view. The achieved P18 extension Hz is identical regardless of which
@@ -110,9 +111,7 @@ export function computeStage2PlacementFingerprint({
     stage1Fingerprint,
     finalistIdentity: buildFinalistIdentity(stage1Finalists),
     selectedSubModel: normaliseModelKey(selectedSubModel),
-    subwooferBottomHeightM: (subwooferBottomHeightM != null && Number.isFinite(Number(subwooferBottomHeightM)))
-      ? Math.round(Number(subwooferBottomHeightM) * 1000) / 1000
-      : "default",
+    subwooferBottomHeightM: bottomHeightIdentity(subwooferBottomHeightM),
     amplifierPowerPerSubW: Number.isFinite(Number(amplifierPowerPerSubW))
       ? Math.round(Number(amplifierPowerPerSubW) * 100) / 100
       : "default",

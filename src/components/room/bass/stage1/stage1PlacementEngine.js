@@ -15,7 +15,6 @@ import {
   STAGE1_FINALIST_COUNT,
   STAGE1_DIVERSITY_MIN_DISPLACEMENT_NORM,
   STAGE1_CONCURRENCY,
-  STAGE1_FALLBACK_SOURCE_HEIGHT_M,
   STAGE1_POINTS_PER_OCTAVE,
   STAGE1_REFINEMENT_POINTS_PER_OCTAVE,
   STAGE1_REFINEMENT_POOL_SIZE,
@@ -39,6 +38,7 @@ import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stag
 import { compactRefinedCandidates } from "./stage1RefinedRetention";
 import { createSourceTransferStore } from "./stage1SourceTransferStore";
 import { standardArrangements } from "../seatingGuide/standardArrangements";
+import { stage1Installation } from "./stage1Installation";
 import {
   STAGE1_ADAPTIVE_SEARCH_VERSION,
   assessAdaptiveNeed,
@@ -254,8 +254,6 @@ export async function runStage1SearchForQuantity({
   // Demonstrated electronic optimisation of the refined arrangements. The switch exists
   // so tests and measurements can run the neutral search alone for comparison.
   electronic = true,
-  // Optional physical constraints for an isolated, in-memory Guide search only.
-  mounting = null,
 }) {
   const started = performance.now();
   const compareRefined = electronic ? compareRefinedEvidence : compareScreeningResults;
@@ -278,8 +276,9 @@ export async function runStage1SearchForQuantity({
   const { candidates: existingCandidates, rejected, familyCoverage } = generateStage1Candidates(quantity);
   // The same standard arrangements for the Room Mode Optimiser and the Guide.
   existingCandidates.push(...standardArrangements(quantity, existingCandidates));
-  // Any extra layout a Guide mounting constraint needs.
-  if (mounting) existingCandidates.push(...mounting.seeds());
+  // Any extra layout the screen constraint needs.
+  const installation = stage1Installation(roomDims);
+  existingCandidates.push(...installation.seeds(quantity));
   // Added coverage is screened in the same coarse phase, ranked by the same
   // comparator, and competes on the same evidence as every existing candidate.
   const addedCandidates = includeAddedCoverage
@@ -293,18 +292,17 @@ export async function runStage1SearchForQuantity({
   // is never offered because a smaller cabinet might theoretically fit.
   let physicallyInfeasibleCount = 0;
   const buildable = (list) => list.filter((candidate) => {
-    if (mounting && !mounting.accept(candidate)) return false;
-    if (stage1CandidateFeasibility(candidate, roomDims).feasible) return true;
+    if (installation.accept(candidate) && stage1CandidateFeasibility(candidate, roomDims).feasible) return true;
     physicallyInfeasibleCount += 1;
     return false;
   });
   const coarseCandidates = buildable([...existingCandidates, ...addedCandidates]);
   // On a narrow screen the usual coarse pairs can all be too wide. Reuse the
   // same family's fine points inside the available span before giving up.
-  if (mounting && (quantity === 2 || quantity === 4) &&
+  if ((quantity === 2 || quantity === 4) &&
     !coarseCandidates.some((c) => c.sources.filter((s) => s.yNorm === 0).length === 2)) {
     const family = quantity === 2 ? FAMILY_IDS.FRONT_THIRD_PAIR : FAMILY_IDS.FOUR_THIRD_PAIRS;
-    const fitting = buildable(generateFineCandidates(family, mounting.pairSeed));
+    const fitting = buildable(generateFineCandidates(family, installation.pairSeed));
     existingCandidates.push(...fitting);
     coarseCandidates.push(...fitting);
   }
@@ -501,7 +499,7 @@ export async function runStage1SearchForQuantity({
           known: new Set(physicallyDistinct.map(buildPhysicalArrangementFingerprint)),
           roomDims,
         });
-        if (mounting) generated.candidates = generated.candidates.filter(mounting.accept);
+        generated.candidates = generated.candidates.filter(installation.accept);
         adaptiveSearch.candidateCount += generated.candidates.length;
         adaptiveSearch.infeasibleCount += generated.infeasibleCount;
         if (generated.candidates.length === 0) continue;
@@ -629,8 +627,8 @@ export async function runStage1SearchForQuantity({
         : COORDINATE_SPACE.CABINET_CENTRE,
       x: round(s.xNorm * W, 3),
       y: round(s.yNorm * L, 3),
-      z: STAGE1_FALLBACK_SOURCE_HEIGHT_M,
-      ...(mounting ? mounting.centre(s) : {}),
+      // x, y stay the wall reference; z is the installed acoustic-centre height.
+      z: installation.centre(s).z,
     })),
     // `screening` is the refined 32 PPO screening (ranking + display).
     screening: f.screening,

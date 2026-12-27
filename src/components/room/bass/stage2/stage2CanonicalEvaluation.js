@@ -28,7 +28,8 @@ import { evaluateCanonicalBassAuthority } from "@/components/utils/canonicalBass
 import { resolveSubwooferBassCapability } from "@/components/utils/speakerModelResolver";
 import { MODELS, normaliseModelKey } from "@/components/models/speakers/registry";
 import { BASS_NORMALIZED_PHYSICS_DEFAULTS } from "../bassPhysicsDefaults";
-import { STAGE2_FALLBACK_SOURCE_HEIGHT_M, STAGE2_PRODUCT_ENGINEERING_VERSION, STAGE2_CANONICAL_VERSION } from "./stage2Constants";
+import { mountedBottomHeightM } from "@/components/utils/subwooferMounting";
+import { STAGE2_PRODUCT_ENGINEERING_VERSION, STAGE2_CANONICAL_VERSION } from "./stage2Constants";
 import { deriveCentreZ, getCabinetHeightM } from "@/components/utils/subwooferInstanceMigration";
 import { resolveCabinetCentre, validateCabinetBoundary, validateCabinetOverlap, COORDINATE_SPACE } from "./installableWallCentreAuthority";
 import { gradeP19FromRaw, gradeP20FromRaw } from "../completedBassResultPersistence";
@@ -80,9 +81,6 @@ const STAGE2_POSITION_LABELS = ["left", "right"];
 export function buildStage2Sources(finalist, roomDims, selectedSubModel, amplifierPowerPerSubW, subwooferBottomHeightM, rspPosition, zeroTuning = false, frontOrientation = null, rearOrientation = null) {
   const W = Number(roomDims.widthM);
   const L = Number(roomDims.lengthM);
-  const fallbackBottomHeightM = (subwooferBottomHeightM != null && Number.isFinite(Number(subwooferBottomHeightM)))
-    ? Math.max(0, Number(subwooferBottomHeightM))
-    : STAGE2_FALLBACK_SOURCE_HEIGHT_M;
   const fallbackModelKey = normaliseModelKey(selectedSubModel);
 
   // A finalist may move an installed source, but it must not replace that
@@ -95,7 +93,7 @@ export function buildStage2Sources(finalist, roomDims, selectedSubModel, amplifi
     const modelKey = normaliseModelKey(source?.modelKey || source?.model || fallbackModelKey);
     const bottomHeightM = Number.isFinite(Number(source?.bottomHeightM))
       ? Math.max(0, Number(source.bottomHeightM))
-      : fallbackBottomHeightM;
+      : mountedBottomHeightM(Number(source?.yNorm) <= 0, subwooferBottomHeightM);
     const group = Number(source?.yNorm) < 0.5 ? "front" : "rear";
     const orientation = source?.orientation
       || (group === "front" ? frontOrientation : rearOrientation)
