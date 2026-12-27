@@ -476,6 +476,16 @@ function buildSnapshot({ version, projectId, technicalEvidence, visualEvidence, 
       assessment_basis: rp22Facts.assessment_basis || null,
     },
     report_parameters: engineering.parameters,
+    // Print-only projection. Retain individual grades and terminal states,
+    // never copy seat coordinates, raw values or unpublished calculations.
+    pillar_evidence: {
+      states: (technicalEvidence.parameters || []).map(p=>({id:p.parameter_id,state:p.state})),
+      seats: (technicalEvidence.seating?.per_seat || []).map(s=>({
+        id:s.seat_id,priority:s.priority,
+        results:Object.fromEntries(Object.entries(s.rp22_results || {}).map(([key,r])=>
+          [key,{level:r?.level,status:r?.status,state:r?.state,priority:r?.priority,isPrimary:r?.isPrimary}]))
+      }))
+    },
     // The scoped seat-group results the Technical Report states, or the Visual
     // Report's copy of them, exactly as that report's evidence states them. Null
     // where that evidence carries none, in which case no scoped claim exists.
