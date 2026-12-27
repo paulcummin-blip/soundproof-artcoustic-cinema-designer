@@ -152,7 +152,8 @@ test('the presentation layer adds no request, no generation and no storage', () 
 
 test('completion is handed over only from the authoritative publication status', () => {
   const hook = read('src/components/report/client/generation/useGenerationScreen.js');
-  assert.match(hook, /if \(publication\.status === 'complete'\) onStored\(completion\(\)\)/);
+  // The verified report may finish independently of a pending companion schedule.
+  assert.match(hook, /if \(publication\.status === 'complete' \|\| publication\.reportStored === true\) onStored\(completion\(\)\)/);
   const page = read('src/pages/RP22ClientReport.jsx');
   assert.doesNotMatch(page, /if \(publication\.status === 'complete'\) onStored\(\);/);
 });
