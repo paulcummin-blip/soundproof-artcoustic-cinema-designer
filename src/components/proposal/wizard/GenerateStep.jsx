@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 // operation can offer a service retry. Never prompt the user to repair copy.
 export const GENERATION_PHASE = Object.freeze({
   PREPARING: 'Generating proposal',
-  WRITING: 'Writing sections',
+  WRITING: 'Creating your proposal',
   OPENING: 'Opening editor',
   READY: 'Proposal ready',
   FAILED: 'Generation failed',
@@ -14,18 +14,11 @@ export const GENERATION_PHASE = Object.freeze({
 /** The line shown under each phase, in the designer's terms. */
 const PHASE_DETAIL = Object.freeze({
   [GENERATION_PHASE.PREPARING]: 'We’re checking your design and brief.',
-  [GENERATION_PHASE.WRITING]: 'We’re writing your proposal and checking it against your design.',
+  [GENERATION_PHASE.WRITING]: 'We’re checking the wording against your brief and design as we write.',
   [GENERATION_PHASE.OPENING]: 'We’re preparing the pages for you to review.',
   [GENERATION_PHASE.READY]: 'The proposal is complete. Opening the editor.',
   [GENERATION_PHASE.FAILED]: 'Your project, design information and selections are all safe. Try again whenever you are ready.',
 });
-
-const STEPS = [
-  GENERATION_PHASE.PREPARING,
-  GENERATION_PHASE.WRITING,
-  GENERATION_PHASE.OPENING,
-  GENERATION_PHASE.READY,
-];
 
 export default function GenerateStep({
   phase = GENERATION_PHASE.PREPARING,
@@ -37,14 +30,15 @@ export default function GenerateStep({
   incidentRecorded = false,
   recoveryAvailable = false,
 }) {
-  const [started] = React.useState(() => Date.now());
   const [seconds,setSeconds] = React.useState(0);
   const finished = Boolean(error) || phase === GENERATION_PHASE.READY || phase === GENERATION_PHASE.FAILED;
   React.useEffect(() => {
     if (finished) return;
+    const started = Date.now();
+    setSeconds(0);
     const timer = setInterval(() => setSeconds(Math.max(0, Math.floor((Date.now()-started)/1000))), 1000);
     return () => clearInterval(timer);
-  }, [finished, started]);
+  }, [finished]);
 
   if (error || phase === GENERATION_PHASE.FAILED) {
     return (
@@ -86,7 +80,6 @@ export default function GenerateStep({
     );
   }
 
-  const activeIndex = Math.max(0, STEPS.indexOf(phase));
 
   return (
     <div className="flex flex-col items-center justify-center py-24 text-center">
@@ -106,16 +99,6 @@ export default function GenerateStep({
           We’re still working on your proposal. It will open here when it’s ready.
         </p>
       )}
-      <ol className="mt-8 space-y-2 text-left">
-        {STEPS.map((step, index) => (
-          <li
-            key={step}
-            className={`text-xs uppercase tracking-[0.14em] ${index <= activeIndex ? 'text-[#213428]' : 'text-[#C3BCA9]'}`}
-          >
-            {step}
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
