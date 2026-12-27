@@ -82,6 +82,10 @@ export const COMPARISON_SECTION_TITLES = Object.freeze({
  * section: every other report type keeps the title it was written with.
  */
 export function resolveSectionTitle(sectionType, title, proposalType = 'system_summary') {
+  if (proposalType === 'system_summary') {
+    if (sectionType === 'system_design_summary' && title === 'System Design Summary') return 'Designed for Your Room';
+    if (sectionType === 'overall_design' && title === 'Overall Design') return 'The Result';
+  }
   if (proposalType !== 'comparison') return title;
   return COMPARISON_SECTION_TITLES[sectionType] || title;
 }
