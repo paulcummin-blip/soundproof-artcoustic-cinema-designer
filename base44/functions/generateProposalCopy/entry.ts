@@ -89,6 +89,7 @@ export default async function(req) {
     // ── One attempt ──
     const attempt = await runProposalCopyGeneration({
       automaticRedraft: true,
+      editorialReview: true,
       proposal,
       projectId,
       accountId: proposalAccountId,
