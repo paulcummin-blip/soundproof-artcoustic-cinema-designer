@@ -80,6 +80,32 @@ test('Preparation stops on failure and restarts on a deliberate retry', async()=
   assert.equal(complete,1);
   await act(async()=>tree.unmount());
 });
+test('A paused screen replaces the working message, timer and progress list with recovery',async()=>{
+  const stubs={'react-dom':'export const createPortal=element=>element',
+    '@/components/branding/SoundProofBrandLockup':'export default ()=>null'};
+  register('data:text/javascript,'+encodeURIComponent(`const map=${JSON.stringify(stubs)};
+    export function resolve(s,c,next){return Object.hasOwn(map,s)?{url:'data:text/javascript,'+encodeURIComponent(map[s]),shortCircuit:true}:next(s,c)}`));
+  const {default:Overlay}=await import('../src/components/report/client/generation/TechnicalReportGenerationOverlay.jsx');
+  const original=globalThis.document;
+  globalThis.document={body:{}};
+  let tree;
+  try {
+    const {onRetry,...copy}=reportSaveNotice('write',()=>{});
+    await act(async()=>{tree=Renderer.create(React.createElement(Overlay,{
+      mode:'attention',steps:[{label:'Preparing report',state:'attention'}],
+      notice:{...copy,items:[]},onRetryGeneric:onRetry,onBack:()=>{},
+      clock:{running:false,getElapsedSeconds:()=>321,getStageSeconds:()=>321}
+    }))});
+    const ui=JSON.stringify(tree.toJSON());
+    assert.doesNotMatch(ui,/coming together|Elapsed|5:21|Preparing report/);
+    assert.match(ui,/Preparation paused/);
+    assert.match(ui,/Retry save/);
+    assert.match(ui,/Back to Project/);
+  } finally {
+    if(tree)await act(async()=>tree.unmount());
+    globalThis.document=original;
+  }
+});
 test('Unverified design, permissions and bass results never trigger blind retries',()=>{
   for(const kind of ['access','bass','assessment','conflict','changed','evidence']){
     assert.equal(reportSaveNotice(kind,()=>{}).onRetry,null);
