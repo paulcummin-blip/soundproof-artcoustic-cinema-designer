@@ -277,7 +277,7 @@ export const WRITER_CONTRACT_VERSION = 2;
 // achieved result, a client agreement or a reason the installer did not record.
 // Section identities, word limits, claim grounding, validation rules and every
 // engineering safeguard are unchanged.
-export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-51';
+export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-52';
 
 /** The only pack generation a draft may be written from. */
 export const WRITER_ACCEPTED_PACK_SCHEMA_VERSION = 2;
@@ -485,8 +485,8 @@ export const WRITER_SECTIONS = Object.freeze([
   {
     section: 'decision_summary',
     title: 'Decision Summary',
-    title_single: 'Design Summary',
-    requirement_single: 'Establish what the customer wants from this cinema and the central design proposition that answers it: what the room is for where the interpretation states one, the display and why it suits the room, the seating, and the experience this design is intended to deliver. Where a significant design decision makes the most compelling opening, lead with it. Write as an experienced cinema designer would write for a homeowner or architect, in the dealer\'s own confident voice. The introduction and the Design Overview have complementary jobs: this section establishes what the cinema is for and the one design idea that matters most in it, and the detailed account of how the loudspeakers and subwoofers are arranged belongs to the Design Overview, so do not give it twice. Do not list equipment, do not dump specifications, and do not restate the performance claim here. Never say this proposal outlines, this design presents, this option, decision or selected option. Use as many paragraphs as the design has substance for, with no fixed paragraph count or order, and never pad with invented detail to reach a length. This is the one section that establishes the whole cinema, so it takes the design\'s own story rather than the top-scoring result. Explain the reasoning the design_philosophy block and the designer\'s recorded intent state: what the client wants to achieve, which listening positions the brief or recorded designer reasoning prioritise (the assessment reference position is an engineering reference, never a priority), how the display and the seating were balanced, the practical constraints, the coverage and bass approaches, and why the finished design suits this brief. Never invent a reason, a priority, a budget or a decision the interpretation does not record, and never present the highest available level as the objective regardless of cost or practical consequence.',
+    title_single: 'Designed for Your Room',
+    requirement_single: "Designed for Your Room. Give the central design idea in the installer’s natural British voice. Show how a choice answers this particular brief in one or two flowing paragraphs. Usually 50–85 words. Leave the picture, speaker and performance details to their own chapters. Start from the finished design if the brief is sparse. No headings.",
     word_limit: 250,
     requirement: 'State the decision between the options in the pack\'s own framing, and only where the pack allows a framing.',
   },
@@ -495,18 +495,18 @@ export const WRITER_SECTIONS = Object.freeze([
     title: 'What Stays the Same',
     // A single-option proposal is not a comparison: the same section, the same
     // slot and the same word limit, labelled for what it actually says.
-    title_single: 'Design Overview',
+    title_single: 'The Picture',
     word_limit: 180,
     requirement: 'State only what every option shares, from the shared-result claims the pack allows. Where the copy also contrasts the options, cite the shared-result claims for what is unchanged and the pack\'s factual-change or material-gain claims for what differs.',
-    requirement_single: 'Explain the professional judgement behind how the system is arranged, in terms of what the client hears from each part: the loudspeaker layout, where the screen channels, the surrounds and any overhead loudspeakers the design actually has are placed, the seating and the display, and what each choice brings to the person watching in this room. Give the designer\'s recorded reasons, from the Design Intent, the Optional Design Notes and the clarification answers, where they exist; where none is recorded, state the arrangement and what the evidence supports and write no reason. Keep to the design decisions and the judgement behind them: the soundfield, the dynamics and the tonal character each have their own sections, so mention them here only where a decision cannot be explained without them. Add to the Design Summary rather than repeating it: do not re-introduce the room or restate its opening point. Describe the layout this design HAS: never state a channel count, never name a layer, a format or a loudspeaker the design does not include, and never explain how a mechanism works or why a measurement matters. Write from the design-identity and shared-result claims the pack allows, and from the interpretation\'s account of the architecture. Never mention another option or a baseline.',
+    requirement_single: "The Picture. Make the display a subject in its own right. Explain how the verified display, viewing position or integration gives this particular room a cinematic picture. Use an approved size or aspect ratio where it explains the experience. Use only the actual display type. Avoid viewing angles, projector mechanics, obvious fitting constraints and “fills your view”. Where no display facts are available, use supported seating or sightline context without inventing a display. Keep it proportionate, usually 45–85 words. No audio tour.",
   },
   {
     section: 'what_changes',
     title: 'What Changes',
-    title_single: 'Why This Specification',
+    title_single: 'The Sound',
     word_limit: 220,
     requirement: 'State only the differences the pack records, and call one a gain only where the pack allows a gain.',
-    requirement_single: "Explain why this specification suits the room. Choose the verified product or layout choice that most affects how the client will watch a film. Where the installer supplied a relevant reason, use it. Give one concrete listening consequence, in the seats the claim covers. Use the allowed strengths and credibility claims only. A trade-off belongs here only if recorded. Describe what the listener may notice, without judgement or advice about further work. Never compare with an imagined alternative. Leave detail about space, dynamics and tone to their own sections.",
+    requirement_single: "The Sound. Choose one or two verified loudspeaker, integration or subwoofer choices with a clear benefit here. Use product knowledge and the installer’s recorded reasons where relevant. Link choices naturally to what the listener will hear. Avoid a tour of the equipment, imaginary scenes and repeating the picture or the three performance chapters. Usually 65–110 words. Respect the exact seating scope and all material qualifications.",
   },
   {
     section: 'key_performance_highlights',
@@ -550,7 +550,8 @@ export const WRITER_SECTIONS = Object.freeze([
   {
     section: 'overall_design',
     title: 'Overall Design',
-    requirement_single: "Write a natural, engaging conclusion that is specific to this customer. Keep it conversational and do not walk back through the strengths. A short paragraph is enough. Let one detail already established answer a real concern from the brief, or explain why the arrangement suits the room. No recap, new claims, figures, promise about every seat, assumed household habits, invitation or sales pitch.",
+    title_single: 'The Result',
+    requirement_single: "The Result. Give a confident personal judgement in understated British English, with the warmth of a designer who knows the room well. Usually 90–150 words in two or three natural paragraphs, shorter for a simple brief. Let the strongest two or three supported qualities work together. You may deliberately return to defining facts when they make the judgement tangible. Where justified, bring the scale of the image together with the immersion or dynamic range of the soundtrack. Explain any exceptional bass or tonal consistency in terms of the seats it actually covers. Choose different strengths when the evidence calls for them. A verified picture size, layout or loudspeaker count may recur naturally. Distinguish speakers, channels and subwoofers. Avoid a specification list, measurements of output, grades and claims of identical sound. End with a fresh observation about what makes this particular room worth owning. Never invent habits, needs, images or design intent. No stock opening, sales pitch, invitation or call to action. Follow all claim and recommendation limits.",
     word_limit: 200,
     requirement: 'Close on the design as a whole, using only the credibility claims the pack allows: where the pack also carries a recommendation claim it may be used, and where it does not, the closing states the design intent without one.',
   },
@@ -767,11 +768,11 @@ export const WRITER_WRITING_RULES = Object.freeze([
   'Write to the client: benefit-led, dealer-safe language, with no internal parameter codes and no engineering jargon.',
   'No sentence of 10 or more words may appear verbatim in more than one section. Do not reuse complete evidence sentences with minor word substitutions. Facts may recur only for a genuinely different editorial purpose.',
   'Give each section its own job as set out in its requirement, and review the proposal as ONE connected document: every section contributes something the others do not, the closing Overall Design never restates the opening summary, and the same strengths are never carried through the document in slightly different words. A subject may appear in more than one section only where it contributes genuinely different information.',
-  'Use each engineering figure normally once in main prose. Keep output figures in Dynamic Range, any viewing angle with the seating and display description, and only where it helps the customer (never in Spatial Resolution) and extension proof where it explains deep bass. Repeat only where it adds real value, never in Overall Design.',
+  'Use each engineering figure normally once in main prose. Keep output figures in Dynamic Range, any viewing angle with the seating and display description, and only where it helps the customer (never in Spatial Resolution) and extension proof where it explains deep bass. A defining display size, speaker count or layout may return in The Result to support a new judgement.',
   'Never write L1, L2, L3, L4, L4 result or RP22 Level 4 in narrative prose. Never write (OH); write overhead channels. Structured grading tables and pills are not narrative prose.',
   'Tonal consistency across seats supports only tonal character, and it is stated for the speaker group and the seats its own result covers: never broaden it into equal seats, overall experience balance, bass consistency, placement consistency or whole-room balance, and never write it as a match between the screen, surround and overhead loudspeakers.',
   'Use the ranked story as evidence, not as a sentence to read aloud. Translate its meaning into natural client language while retaining its scope, exact facts and claim IDs.',
-  'Close on what this particular cinema will give this customer, in new words rather than a recap of the strengths already described, and never with generic endings such as treats every seat as a priority, balances high-resolution spatial imaging with authoritative bass performance, high-quality experience for everyone or immersive and consistent experience for the home.',
+  'Close on what this particular cinema will give this customer, joining the most relevant verified strengths in a new observation, and never with generic endings such as treats every seat as a priority, balances high-resolution spatial imaging with authoritative bass performance, high-quality experience for everyone or immersive and consistent experience for the home.',
   'Tell the story, never the mechanism. Never use a channel count as a selling point ("5 discrete channels"), never name a feature or a layer the design does not include ("no overhead channels are specified"), and never explain how a mechanism works: no "reproduce the system\'s low-frequency content", and no account of what nearby walls, reflections or room modes do. Keep an exact boundary distance, a spacing, an angle and any other parameter number out of the Design Summary, the Design Overview, Key Performance Highlights and the closing narrative, where the client is reading a design explanation rather than a measurement. Say what the client hears, and let the evidence support that account rather than become it.',
   'Keep every paragraph to one to three sentences, and keep every section inside its word limit.',
   'Explain what each recorded result means for the room, rather than naming the number and moving on.',
