@@ -22,7 +22,7 @@ export function roomModeField(width, length, height, range = 'standard') {
   }
   const xScore = axis(width), yScore = axis(length);
   return {width, length, low, high, xScore, yScore,
-    red: (x,y) => xScore(x) + yScore(y) >= 0.5};
+    red: (x,y) => xScore(x) + yScore(y) >= 0.5 - 1e-10};
 }
 
 export function paintModeField(field, ctx, w, h) {
