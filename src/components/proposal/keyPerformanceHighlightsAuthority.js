@@ -527,20 +527,20 @@ import { PARAM_WEIGHTS, ASSUMED_PARAMETER_KEYS } from '@/shared/canonicalParamet
 const benefits = {
   1: 'Distance from the walls helps keep nearby reflections from colouring dialogue.',
   2: 'Individual effects can be heard in distinct positions, even in a busy scene.',
-  3: 'The sound of an approaching car can follow it right across the picture.',
-  4: 'Dialogue stays centred on the action even when you sit off centre.',
-  5: 'As a car passes, its sound can travel smoothly from one speaker to the next.',
+  3: 'The front loudspeakers help place sound where the action appears on screen.',
+  4: 'The balance between the front loudspeakers helps keep dialogue centred.',
+  5: 'Sound can move smoothly around you as the action moves off screen.',
   6: 'A nearby surround speaker is less likely to draw attention to itself.',
   7: 'Sounds can move smoothly from the edge of the picture to your side.',
-  9: 'You can follow the path of an aircraft as it passes overhead.',
+  9: 'You can follow the direction of a sound as it moves overhead.',
   10: 'Overhead effects have a similar presence across the seating.',
-  11: 'You can distinguish rain falling overhead from footsteps beside you.',
-  12: 'An orchestral crescendo has room to build without sounding strained.',
+  11: 'Overhead effects are distinct from sounds at ear level.',
+  12: 'The front loudspeakers can reproduce powerful musical passages with clarity and composure.',
   13: 'A sudden impact behind you can carry real weight.',
-  14: 'There is enough power in reserve for the sudden impact of a thunderclap.',
+  14: 'The bass system has the power to deliver low frequencies with considerable impact.',
   16: 'A familiar voice should sound much the same from one seat to the next.',
   17: 'The tone of the surrounding sound changes little as you move between seats.',
-  18: 'You can feel the low rumble of a distant engine before it comes into view.',
+  18: 'Bass extends deep enough to give film soundtracks a real physical presence.',
   19: 'At the reference seat, a bass line sounds even as the notes change.',
   20: 'Listeners across the assessed seats hear much the same depth and weight of bass.'
 };
@@ -572,7 +572,9 @@ export function selectProposalSuccesses(snapshot) {
       const group = list.filter(r => r.id >= first && r.id <= last);
       return group.filter(r => r.n >= floor)
         .sort((a,b) => b.score - a.score || b.n - a.n || a.id - b.id)
-        .slice(0,4).map(r => ({...r, category}));
+        .slice(0,4)
+        // Selection uses achievement and weight. The client reads the selected set in RP22 order.
+        .sort((a,b) => a.id - b.id).map(r => ({...r, category}));
     });
 }
 
