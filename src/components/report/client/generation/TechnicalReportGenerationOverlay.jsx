@@ -78,6 +78,8 @@ const DETAIL_SLOT_HEIGHT = 18;
 // slightly smaller and lighter voice. Both stay on one line at every width.
 const HEADLINE = {
   [GENERATION_MODE.WORKING]: { lead: 'Your Cinema Design', tail: 'is coming together.' },
+  [GENERATION_MODE.ATTENTION]: { lead: 'Technical Report', tail: 'Preparation paused' },
+  [GENERATION_MODE.PENDING]: { lead: 'Technical Report', tail: 'Confirming storage' },
   [GENERATION_MODE.READY]: { lead: 'Your Technical Report', tail: 'is ready.' },
   [GENERATION_MODE.FAILED]: { lead: 'Your Technical Report', tail: 'could not be completed.' },
 };
@@ -202,7 +204,8 @@ export default function TechnicalReportGenerationOverlay({
   // and this screen alone — never the mounted report, and never the capture
   // running underneath it. What it shows is the real elapsed time, read from the
   // clock at the moment it paints: nothing catches up and nothing is simulated.
-  const ticking = Boolean(clock) && !ready && !failed;
+  const needsAction = mode === GENERATION_MODE.ATTENTION;
+  const ticking = Boolean(clock) && clock.running !== false && !ready && !failed && !needsAction;
   const [, setTick] = useState(0);
   const [designHeading, setDesignHeading] = useState(null);
   useEffect(() => {
@@ -303,7 +306,7 @@ export default function TechnicalReportGenerationOverlay({
             </div>
           )}
 
-          <ol
+          {!needsAction && <ol
             style={{
               listStyle: 'none',
               margin: `${GAP.steps}px auto 0`,
@@ -357,13 +360,13 @@ export default function TechnicalReportGenerationOverlay({
                 </li>
               );
             })}
-          </ol>
+          </ol>}
 
-          {notice && <Notice notice={notice} tone={failed ? 'failed' : 'calm'} onRetryItem={onRetryItem} onRetryGeneric={onRetryGeneric} />}
+          {notice && <Notice notice={notice} tone={failed || needsAction ? 'failed' : 'calm'} onRetryItem={onRetryItem} onRetryGeneric={onRetryGeneric} />}
 
           {/* Reserved reassurance band: the elapsed timer and the actions below
               keep their exact position whether or not this text is showing. */}
-          <div role="status" style={{ minHeight: 34, marginTop: GAP.reassurance, fontSize: 13, lineHeight: 1.6, color: MUTED }}>
+          {!needsAction && <div role="status" style={{ minHeight: 34, marginTop: GAP.reassurance, fontSize: 13, lineHeight: 1.6, color: MUTED }}>
             {working && <div style={{ color: TAUPE }}>
               <ReportProgressMessage seconds={liveElapsedSeconds} />
             </div>}
@@ -373,9 +376,9 @@ export default function TechnicalReportGenerationOverlay({
                 {waitingDetail && <div>{waitingDetail}</div>}
               </>
             )}
-          </div>
+          </div>}
 
-          <div
+          {!needsAction && <div
             style={{
               marginTop: GAP.timer,
               fontSize: 12,
@@ -387,7 +390,7 @@ export default function TechnicalReportGenerationOverlay({
             }}
           >
             {ready ? 'Completed in' : 'Elapsed'} {formatElapsed(liveElapsedSeconds)}
-          </div>
+          </div>}
 
           {ready && onView && (
             <div style={{ marginTop: GAP.action }}>
@@ -406,7 +409,7 @@ export default function TechnicalReportGenerationOverlay({
               <button
                 type="button"
                 onClick={onBack}
-                style={{ fontFamily: BODY, fontSize: 12, color: MUTED, background: 'transparent', border: 'none', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}
+                style={{ fontFamily: BODY, fontSize: needsAction ? 15 : 12, padding: needsAction ? '12px 18px' : undefined, color: needsAction ? GREEN : MUTED, background: 'transparent', border: 'none', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}
               >
                 Back to Project
               </button>
