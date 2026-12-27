@@ -1,4 +1,5 @@
 import {buildPillarOverview, PILLAR_ORDER, PILLAR_RANGES, OVERVIEW_EXCLUDED_PARAM_IDS} from '@/components/rp22/performanceOverviewPillarLimits';
+import {PARAM_CATEGORIES} from '@/components/report/technical/technicalParameterMeta';
 import {RP22_PRESENTATION_PARAMETERS} from '@/components/utils/rp22ParameterPresentation';
 
 const groupNames=['primary','secondary'];
@@ -55,7 +56,10 @@ export function proposalSeatMinimums(snapshot,comparison=false) {
     if(RP22_PRESENTATION_PARAMETERS.some(p=>p.id>=lo&&p.id<=hi&&p.scope==='Seat'))
       for(const group of groupNames)if(!seen.has(group))delete groups[group];
   }
-  const overview=buildPillarOverview({reportCounts:{seatResultsByParameter},roomResultsByParameter});
+  // Proposal highlights use the RP22 ranges. The legacy report card map
+  // names P16 as Dynamic, which would silently drop it from BOTH ranges.
+  const overview=buildPillarOverview({reportCounts:{seatResultsByParameter},roomResultsByParameter},
+    {...PARAM_CATEGORIES,16:'Timbre Matching'});
   const result={};
   for(const pillar of PILLAR_ORDER){
     const key=pillar.toLowerCase().replaceAll(' ','_');
