@@ -32,6 +32,7 @@
 import { redraftReviewedCopy } from '../proposalWriter/automaticRedraft.js';
 import { buildProposalEvidence } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { buildProposalNarrativeContext } from '../proposalNarrativeContext.js';
+import { reviewProposal } from '../proposalWriter/reviewProposal.js';
 import { buildWriterInput } from '../proposalWriter/writerInputBuilder.js';
 import { buildWriterDesignContext } from '../proposalWriter/writerDesignContext.js';
 import { assertWriterInputCarriesNoLiveState } from '../proposalWriter/writerPromptBuilder.js';
@@ -143,6 +144,7 @@ export async function runProposalCopyGeneration({
   designRationale = null,
   operation = 'initial_generation',
   automaticRedraft = false,
+  editorialReview = false,
 } = {}) {
   // 1. The flag. Nothing is read and nothing is sent while it is off.
   if (flag?.enabled !== true) {
@@ -359,6 +361,18 @@ export async function runProposalCopyGeneration({
     }
   }
 
+  // A read-through of the complete proposal is distinct from repairing a failed draft.
+  // No intermediate save, no recursive calls, and only fully verified copy can replace it.
+  let editorial = null;
+  if (editorialReview && finalValidation?.valid === true) {
+    const result = await reviewProposal({input:writerInput,invokeLLM,output:finalOutput,startedAt:writingStarted});
+    editorial = {status:result.status,changed:result.changed};
+    if (result.validation?.valid === true) {
+      finalValidation = result.validation;
+      finalOutput = result.output;
+    }
+  }
+
   // 7b. What the draft did with the designer's own brief: every substantive
   //     request is either addressed in the narrative or flagged here, so nothing is
   //     silently ignored. This is an audit of coverage — it rejects nothing, and it
@@ -439,6 +453,7 @@ export async function runProposalCopyGeneration({
     clarification_answers_supplied: writerInput.clarification_answers?.supplied === true,
     clarification_questions_passed: writerInput.clarification_answers?.passed_questions || [],
     // What the brief asked for and what the draft did with it, item by item.
+    editorial,
     client_brief_coverage: clientBriefCoverage,
     // EDITORIAL COMPLETENESS, reported separately from the engineering validation
     // above: the brief is complete only where every supported request it makes is
