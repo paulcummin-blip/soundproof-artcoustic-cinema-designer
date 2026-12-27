@@ -6,7 +6,7 @@ import { SidebarInset } from "@/components/ui/sidebar"; // NEW: Import SidebarIn
 import { CollapsiblePanel } from "@/components/ui/CollapsiblePanel";
 import ResizableTwoColumnLayout from "@/components/ui/ResizableTwoColumnLayout";
 import ResetDesignerDialog from "@/components/roomdesigner/ResetDesignerDialog";
-
+import { useGuideRange } from "@/components/room/bass/seatingGuide/guideStore";
 import AppStateProvider, { useAppState, useScreenFrontPlaneY } from "@/components/AppStateProvider";
 import { useActiveProjectId } from "@/components/state/project-session";
 import { useCanonicalProject } from "@/components/state/projectHydrationStore";
@@ -302,7 +302,7 @@ function RoomDesignerWithState() {
   const [localLiveImpactMode, setLocalLiveImpactMode] = React.useState("off");
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [freeMoveLcr, setFreeMoveLcr] = useState(false); // Free Move (LCR) toggle
-  const [modeRange, setModeRange] = useState("standard");
+  const [modeRange, setModeRange] = useGuideRange();
   const [measureMode, setMeasureMode] = useState(false);
   useEffect(() => { setMeasureMode(false); }, [resolvedProjectId, appState?.activeVersionId]);
   const [leftPanelView, setLeftPanelView] = useState('plan'); // 'plan' | 'front' | 'side'

@@ -1,6 +1,7 @@
 import { getCabinetHeightM } from '@/components/utils/subwooferInstanceMigration';
 import { stage1CabinetPlacement, STAGE1_SYMBOL_MODEL } from '@/components/room/bass/stage1/stage1PhysicalFeasibility';
-import { prepareStage1Context, evaluateCandidate, computeStage1SourceTransfer } from '@/components/room/bass/stage1/stage1CandidateEvaluation';
+import { prepareStage1Context, evaluateCandidate, computeStage1SourceTransfer, stage1SourceTransferKey } from '@/components/room/bass/stage1/stage1CandidateEvaluation';
+import { standardArrangements } from '@/components/room/bass/seatingGuide/standardArrangements';
 import { runStage1SearchForQuantity } from '@/components/room/bass/stage1/stage1PlacementEngine';
 import { tuningFromElectronic } from '@/components/room/bass/stage1/stage1ElectronicCarryForward';
 import { verifiedFinalist } from '@/components/room/bass/stage1/stage1FinalistEvidence';
@@ -10,8 +11,9 @@ export const planningHeightM = getCabinetHeightM(STAGE1_SYMBOL_MODEL, 'vertical'
 function wallMounting({roomDims, quantity, screenWidthM}) {
   const {widthM, lengthM, heightM} = roomDims;
   const footprint = s => stage1CabinetPlacement({x:s.xNorm*widthM, y:s.yNorm*lengthM}, roomDims);
+  // Front or rear wall only; four sources are always two front and two rear.
   const accept = ({sources}) => sources.length === quantity &&
-    sources.filter(s => s.yNorm === 0).length === Math.min(quantity, 2) &&
+    (quantity < 4 || sources.filter(s => s.yNorm === 0).length === 2) &&
     sources.every(s => {
       if (s.yNorm === 1) return true;
       if (s.yNorm !== 0 || heightM < 0.8 + planningHeightM) return false;
@@ -24,19 +26,30 @@ function wallMounting({roomDims, quantity, screenWidthM}) {
   };
   // Halfway between touching the centreline and the screen edge.
   const pairSeed = Math.min(0.45, 0.5 - screenWidthM/(4*widthM));
-  return {accept, centre, pairSeed};
+  const seeds = existing => standardArrangements(quantity, existing);
+  return {accept, centre, pairSeed, seeds};
 }
 
 // Run the existing quantity search in the Guide worker, never through the durable
-// placement store. Its per-run transfer store is private to this mounting geometry.
-export async function preliminaryPlacement(input) {
+// placement store. `transfers` may be shared between quantities of the SAME room,
+// listeners and physics: a source's transfer does not depend on the others.
+// `turn` lets the worker hold a background quantity back between evaluations.
+export async function preliminaryPlacement(input, {turn, transfers = new Map()} = {}) {
   const {quantity, seatingPositions} = input;
   if (![1,2,4].includes(quantity) || !seatingPositions?.length) return null;
   const mounting = wallMounting(input);
   const context = {...prepareStage1Context(input), mounting};
   const pool = {
-    evaluate: async (candidate, options) => evaluateCandidate(candidate, context, options),
-    computeSource: async (source, options) => computeStage1SourceTransfer(source, context, options.pointsPerOctave),
+    evaluate: async (candidate, options) => {
+      await turn?.();
+      return evaluateCandidate(candidate, context, options);
+    },
+    computeSource: async (source, options) => {
+      await turn?.();
+      const key = stage1SourceTransferKey(source, options.pointsPerOctave);
+      if (!transfers.has(key)) transfers.set(key, computeStage1SourceTransfer(source, context, options.pointsPerOctave));
+      return transfers.get(key);
+    },
   };
   const result = await runStage1SearchForQuantity({...input, mounting, pool, electronic:true});
   if (result?.status !== 'complete' || !result.recommendationId) return null;

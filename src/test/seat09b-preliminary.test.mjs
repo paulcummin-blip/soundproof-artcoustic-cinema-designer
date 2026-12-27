@@ -44,11 +44,13 @@ test('preliminary sources are read-only and cannot override installed or incompl
   assert.deepEqual(state,before);
 });
 
-test('narrow screen uses fitting wall pairs or no solution, never a fabricated layout',async()=>{
-  const input=cinema(rooms[0],2);
-  const pair=await preliminaryPlacement({...input,screenWidthM:1.6});
-  assert.ok(pair?.sources.length===2 && pair.sources.every(s=>Math.abs(s.x-2.5)+0.3<=0.8+1e-9));
-  assert.equal(await preliminaryPlacement({...input,screenWidthM:1}),null);
+test('narrow screen never puts a front cabinet outside it, or fabricates a layout',async()=>{
+  const behind=(plan,width)=>plan.sources.filter(s=>s.z===1.1).every(s=>Math.abs(s.x-2.5)+0.3<=width/2+1e-9);
+  const pair=await preliminaryPlacement({...cinema(rooms[0],2),screenWidthM:1.6});
+  assert.ok(pair?.sources.length===2 && behind(pair,1.6));
+  const rear=await preliminaryPlacement({...cinema(rooms[0],2),screenWidthM:1});
+  assert.ok(behind(rear,1));
+  assert.equal(await preliminaryPlacement({...cinema(rooms[0],4),screenWidthM:1}),null);
 });
 
 for(const room of rooms) test(`wall mounting, tuning and Guide parity in ${room[0]} m room`, async()=>{
@@ -58,7 +60,7 @@ for(const room of rooms) test(`wall mounting, tuning and Guide parity in ${room[
     const plan=await preliminaryPlacement(input);
     assert.deepEqual(input,before);
     assert.equal(plan.sources.length,q);
-    assert.equal(plan.sources.filter(s=>s.z===1.1).length,Math.min(q,2));
+    if(q===4) assert.equal(plan.sources.filter(s=>s.z===1.1).length,2);
     for(const s of plan.sources) {
       assert.ok(!s.model && !s.modelKey);
       if(s.z===1.1) {assert.equal(s.y,0.1375); assert.ok(Math.abs(s.x-roomDims.widthM/2)+0.3<=1.27+1e-9);}

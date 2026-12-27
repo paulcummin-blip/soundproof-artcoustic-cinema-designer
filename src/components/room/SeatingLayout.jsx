@@ -23,6 +23,7 @@ import {
   resolveRowEarHeights,
 } from './seatingRowHeightDefaults';
 import SeatPrioritySelector from './SeatPrioritySelector';
+import BassGuideControls from './BassGuideControls';
 import { Switch } from '@/components/ui/switch';
 import { resolveSeatPriority } from '@/components/utils/seatPriorityAuthority';
 
@@ -586,6 +587,8 @@ export default function SeatingLayout({
           onRspModeChange={onRspModeChange}
         />
       </div>
+
+      <BassGuideControls />
     </div>
 
     {/* 3. POSITIONING */}

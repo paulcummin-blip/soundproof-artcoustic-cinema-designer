@@ -423,7 +423,7 @@ export default function RvPlanCanvas({
               screenFrontPlaneM={screenFrontPlaneM}
             />
 
-            {guide?.field && <RvModalZonesOverlay field={guide.field} toPx={toPx} />}
+            {guide?.field && <g opacity={guide.stale ? 0.45 : 1}><RvModalZonesOverlay field={guide.field} toPx={toPx} /></g>}
 
              <RvZonesAndOverlays
               exportMode={exportMode}
@@ -713,7 +713,7 @@ export default function RvPlanCanvas({
             />
 
 
-            {guide?.plan?.sources && <PreliminarySources sources={guide.plan.sources} toPx={toPx} scale={scale} zoom={zoom} />}
+            {guide?.sources && <g opacity={guide.stale ? 0.45 : 1}><PreliminarySources sources={guide.sources} toPx={toPx} scale={scale} zoom={zoom} /></g>}
 
             {/* RP22 Surround Angles Overlay */}
             {/* RP22 Surround Angles Overlay — fed the live effective positions so the
@@ -916,7 +916,7 @@ export default function RvPlanCanvas({
         </div>
       )}
 
-      {guide?.plan && <PreliminaryQuantity quantity={guide.plan.quantity} onChange={guide.plan.onChange} />}
+      {guide?.selector && <PreliminaryQuantity quantity={guide.selector.quantity} onChange={guide.selector.onChange} />}
       {guide && <BassGuideLegend loading={guide.loading} unavailable={guide.unavailable} />}
 
       {/* Reset view — only when zoomed/panned away from the fitted default */}

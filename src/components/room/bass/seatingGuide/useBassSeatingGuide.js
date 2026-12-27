@@ -1,72 +1,81 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useOptionalSharedBassResults } from '@/components/room/bass/bassResultsStore';
-import { guideInputs, listenerPosition } from '@/components/room/bass/seatingGuide/guideInputs';
+import { resolveSeatPriority } from '@/components/utils/seatPriorityAuthority';
+import { resolveEffectiveViewableDimsM } from '@/components/models/screen/resolveEffectiveScreen';
+import { canPlanBass, guideInputs, listenerPosition } from '@/components/room/bass/seatingGuide/guideInputs';
+import { useGuideSettings } from '@/components/room/bass/seatingGuide/guideStore';
+import { PLAN_VERSION, getPlan, planVersion, requestPlans, subscribePlans } from '@/components/room/bass/seatingGuide/planService';
+import { checkSeats, fieldFailed, fieldVersion, getField, getSeatDepth, subscribeFields, wantFields } from '@/components/room/bass/seatingGuide/fieldService';
 
-import usePreliminaryPlan from '@/components/room/bass/seatingGuide/usePreliminaryPlan';
+const QUANTITIES = [2, 1, 4];
 
+// Only committed listener geometry enters the arrangement search. Drafts are
+// checked directly against the current field. Seats are only ever read.
 export default function useBassSeatingGuide(enabled, state, seats, range, movingSub, committedSeats, screen) {
   const shared = useOptionalSharedBassResults();
-  const plan = usePreliminaryPlan(enabled, state, shared, committedSeats, screen);
-  const setup = enabled && (!plan || plan.sources) && state?.roomDims &&
-    guideInputs(state, shared?.authoritative, state.roomDims, seats || [], plan?.sources);
-  const key = setup ? JSON.stringify(setup) : null;
-  const seatKey = key && JSON.stringify((seats || []).map(listenerPosition));
-  const worker = useRef(null);
-  const currentSeats = useRef(seatKey);
-  currentSeats.current = seatKey;
-  const [map, setMap] = useState(null);
-  const [checks, setChecks] = useState(null);
-  const [failed, setFailed] = useState(null);
-  const cached = useRef(new Map());
-  const sent = useRef(null);
+  const [{quantity}, update] = useGuideSettings();
+  useSyncExternalStore(subscribePlans, planVersion, planVersion);
+  useSyncExternalStore(subscribeFields, fieldVersion, fieldVersion);
+
+  const preliminary = enabled && canPlanBass(state);
+  const {normalizedPhysicsOptions: physicsOptions, rspPosition} = shared?.authoritative || {};
+  const {widthM, lengthM, heightM} = state?.roomDims || {};
+  const ready = preliminary && physicsOptions && rspPosition && committedSeats?.length &&
+    [widthM, lengthM, heightM, rspPosition.y].every(n => Number.isFinite(n) && n > 0);
+  const room = ready ? {widthM, lengthM, heightM} : null;
+  const screenWidthM = ready ? resolveEffectiveViewableDimsM(screen).widthM : null;
+  const scope = ready ? JSON.stringify([shared?.scopeId, state.activeVersionId]) : null;
+  const base = ready ? JSON.stringify({version: PLAN_VERSION, scope, physicsOptions, rspPosition,
+    roomDims: room, screenWidthM, seatingPositions: committedSeats.map(s =>
+      ({id: s.id, ...listenerPosition(s), priority: resolveSeatPriority(s)}))}) : null;
 
   useEffect(() => {
-    if (!key) return;
-    setFailed(null);
-    const previous = cached.current.get(key);
-    if (previous) setMap(previous);
-    const job = new Worker(new URL('./guide.worker.js', import.meta.url), {type:'module'});
-    worker.current = job;
-    job.onmessage = ({data}) => {
-      if (job !== worker.current) return;
-      if (data.field) {
-        const next = {key, ...data.field};
-        if (next.complete) {
-          if (cached.current.size >= 3) cached.current.delete(cached.current.keys().next().value);
-          cached.current.set(key, next);
-        }
-        setMap(next);
-      } else setChecks({key, ...data});
-    };
-    job.onerror = () => { if (worker.current === job) setFailed(key); };
-    sent.current = currentSeats.current;
-    job.postMessage({setup: JSON.parse(key), cached: !!previous, seatKey: sent.current});
-    return () => { worker.current = null; job.terminate(); };
-  }, [key]);
+    if (!base) return;
+    const timer = setTimeout(() => requestPlans(base, quantity), 100);
+    return () => clearTimeout(timer);
+  }, [base, quantity]);
 
-  useEffect(() => {
-    // The worker coalesces incoming listeners between batches. Never wait for
-    // the pointer to stop moving before checking the latest draft.
-    if (!key || sent.current === seatKey) return;
-    sent.current = seatKey;
-    worker.current?.postMessage({seatKey});
-  }, [key, seatKey]);
+  const plan = base ? getPlan(base, quantity) : undefined;
+  const setupKey = sources => {
+    if (!enabled || !state?.roomDims) return null;
+    const setup = guideInputs(state, shared?.authoritative, state.roomDims, seats || [], sources);
+    return setup ? JSON.stringify(setup) : null;
+  };
+  const key = preliminary ? (plan?.sources ? setupKey(plan.sources) : null) : setupKey();
+  // The other quantities' fields are prepared behind the one on screen.
+  const others = base ? QUANTITIES.filter(q => q !== quantity)
+    .map(q => getPlan(base, q)?.sources).filter(Boolean).map(setupKey).filter(Boolean) : [];
+  const wantedKey = enabled ? JSON.stringify([key, ...others].filter(Boolean)) : null;
+  useEffect(() => { if (wantedKey) wantFields(JSON.parse(wantedKey)); }, [wantedKey]);
+
+  const positions = key ? (seats || []).map(listenerPosition) : [];
+  const seatKey = JSON.stringify(positions);
+  useEffect(() => { if (key) checkSeats(key, JSON.parse(seatKey)); }, [key, seatKey]);
+
+  // After a committed move the previous arrangement stays, visibly updating,
+  // until the new one has a field. Markers and field always belong together.
+  const identity = preliminary && base
+    ? JSON.stringify([scope, quantity, room, screenWidthM, physicsOptions]) : null;
+  const band = range === 'focus' ? 'focus' : 'standard';
+  const current = key ? getField(key) : null;
+  const shown = useRef(null);
+  if (current && identity) shown.current = {identity, field: current, sources: plan.sources};
 
   if (!enabled) return null;
-  if (plan?.loading) return {plan, loading:true};
-  if (!key || key === failed) return {plan, unavailable:true};
-  if (movingSub) return {loading:true};
-  const band = range === 'focus' ? 'focus' : 'standard';
-  const field = map?.key === key ? map[band] : null;
-  const current = checks?.key === key ? checks : null;
-  const ready = current?.seatKey === seatKey;
-  const previous = current && !ready ? JSON.parse(current.seatKey) : null;
-  const depths = current?.depths.map((pair,i) => {
-    if (!ready) {
-      const p = seats[i] && listenerPosition(seats[i]);
-      if (!p || p.x !== previous[i].x || p.y !== previous[i].y || p.z !== previous[i].z) return null;
-    }
-    return pair[band];
-  });
-  return {plan, field, depths, loading: !field || !map.complete || !ready};
+  const selector = preliminary ? {quantity, onChange: q => update({quantity: q})} : null;
+  if (movingSub) return {selector, loading: true};
+  const planning = Boolean(base) && plan === undefined;
+  const unavailable = !planning && (!key || fieldFailed(key));
+  const stale = !current && !unavailable && identity !== null && shown.current?.identity === identity;
+  const visible = stale ? shown.current.field : current;
+  const depths = key ? positions.map(p => getSeatDepth(key, p)?.[band] ?? null) : undefined;
+  return {
+    selector,
+    unavailable,
+    stale,
+    field: unavailable ? null : visible?.[band] ?? null,
+    sources: preliminary && !unavailable ? (stale ? shown.current.sources : plan?.sources ?? null) : null,
+    depths,
+    loading: !unavailable && (planning || !current?.complete || depths.includes(null)),
+  };
 }

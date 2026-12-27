@@ -29,7 +29,7 @@ export function prepareGuide({ roomDims, physicsOptions, subsForSimulation }) {
 
 // Regular room-space grid, not canvas pixels. Compute alternating nodes first
 // for an early preview. Refinement fills the gaps without repeating a point.
-export function* guideGrid({roomDims: {widthM: width, lengthM: length}, z, physicsOptions, subsForSimulation}, evaluate) {
+export function guidePlan({roomDims: {widthM: width, lengthM: length}, z, physicsOptions, subsForSimulation}) {
   // Only reuse a reflection if the complete flat-source field is invariant:
   // matching boundaries and a one-to-one match of XYZ and every tuning value.
   // Never infer symmetry from quantity or layout names. Seats are always exact.
@@ -55,6 +55,7 @@ export function* guideGrid({roomDims: {widthM: width, lengthM: length}, z, physi
   const focus = new Float64Array(standard.length);
   const varied = new Set(subsForSimulation?.map(s => JSON.stringify(s.tuning))).size > 1;
   const firstStep = varied || nx * ny > 900 ? 4 : 2;
+  const passes = [];
   for (let step = firstStep; step >= 1; step /= 2) {
     const points = [];
     for (let j = 0; j <= (mirrorY ? ny / 2 : ny); j += step) {
@@ -66,20 +67,36 @@ export function* guideGrid({roomDims: {widthM: width, lengthM: length}, z, physi
         points.push({x: i * width / nx, y: j * length / ny, z, indices});
       }
     }
-    const batchSize = varied ? 24 : 64;
-    for (let start = 0; start < points.length; start += batchSize) {
-      const chunk = points.slice(start, start + batchSize);
-      evaluate(chunk).forEach((value, i) => {
+    passes.push({step, points});
+  }
+  return {
+    passes,
+    batchSize: varied ? 24 : 64,
+    apply(chunk, values) {
+      values.forEach((value, i) => {
         for (const index of chunk[i].indices) {
           standard[index] = value.standard;
           focus[index] = value.focus;
         }
       });
+    },
+    field(step) {
+      const visible = (_, i) => !(i % (nx + 1) % step || Math.floor(i / (nx + 1)) % step);
+      const plane = values => ({width, length, nx: nx / step, ny: ny / step,
+        values: step === 1 ? values : values.filter(visible)});
+      return {standard: plane(standard), focus: plane(focus), complete: step === 1};
+    },
+  };
+}
+
+export function* guideGrid(setup, evaluate) {
+  const plan = guidePlan(setup);
+  for (const {step, points} of plan.passes) {
+    for (let start = 0; start < points.length; start += plan.batchSize) {
+      const chunk = points.slice(start, start + plan.batchSize);
+      plan.apply(chunk, evaluate(chunk));
       if (start + chunk.length < points.length) yield null;
     }
-    const visible = (_, i) => !(i % (nx + 1) % step || Math.floor(i / (nx + 1)) % step);
-    const plane = values => ({width, length, nx: nx / step, ny: ny / step,
-      values: step === 1 ? values : values.filter(visible)});
-    yield {standard: plane(standard), focus: plane(focus), complete: step === 1};
+    yield plan.field(step);
   }
 }

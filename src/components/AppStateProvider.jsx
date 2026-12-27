@@ -18,6 +18,7 @@ import { normaliseViewingPriority } from "@/components/utils/viewingPriorityAuth
 import { normaliseP14Level } from "@/components/room/bass/p14TargetSelectionState";
 import { applyManualOverrideToScreen } from "@/components/models/screen/resolveEffectiveScreen";
 import { sameCentreCabinetAim } from "@/components/utils/dualCentrePairAuthority";
+import { useGuideSettings } from "@/components/room/bass/seatingGuide/guideStore";
 import { isCentreCabinetRole } from "@/components/utils/frontStageModeAuthority";
 import { resolveRoomDimsIntegrity, ROOM_DIMS_INTEGRITY } from "@/components/utils/roomDimensionsIntegrity";
 import { normalizeAssumedLevel } from "@/components/utils/assumedParameterAuthority";
@@ -512,7 +513,8 @@ function useDesignerState() {
   const [enableFrontWides, setEnableFrontWides] = useState(false);
   const [useFrontWidesInsteadOfRear, setUseFrontWidesInsteadOfRear] = useState(false);
   const [useWidesInsteadOfRears, setUseWidesInsteadOfRears] = useState(false);
-  const [showRoomModesOverlay, setShowRoomModesOverlay] = useState(false);
+  const [{ enabled: showRoomModesOverlay }, updateGuideSettings] = useGuideSettings();
+  const setShowRoomModesOverlay = useCallback((enabled) => updateGuideSettings({ enabled: !!enabled }), [updateGuideSettings]);
   
   const DBG_FW = typeof window !== 'undefined' && window.DBG_FW;
 

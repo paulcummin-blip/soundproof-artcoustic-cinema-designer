@@ -275,6 +275,8 @@ export async function runStage1SearchForQuantity({
 
   // ── Coarse search ───────────────────────────────────────────────────
   const { candidates: existingCandidates, rejected, familyCoverage } = generateStage1Candidates(quantity);
+  // The preliminary Guide's standard arrangements (in-memory search only).
+  if (mounting?.seeds) existingCandidates.push(...mounting.seeds(existingCandidates));
   // Added coverage is screened in the same coarse phase, ranked by the same
   // comparator, and competes on the same evidence as every existing candidate.
   const addedCandidates = includeAddedCoverage
@@ -296,7 +298,8 @@ export async function runStage1SearchForQuantity({
   const coarseCandidates = buildable([...existingCandidates, ...addedCandidates]);
   // On a narrow screen the usual coarse pairs can all be too wide. Reuse the
   // same family's fine points inside the available span before giving up.
-  if (mounting && !coarseCandidates.length && (quantity === 2 || quantity === 4)) {
+  if (mounting && (quantity === 2 || quantity === 4) &&
+    !coarseCandidates.some((c) => c.sources.filter((s) => s.yNorm === 0).length === 2)) {
     const family = quantity === 2 ? FAMILY_IDS.FRONT_THIRD_PAIR : FAMILY_IDS.FOUR_THIRD_PAIRS;
     const fitting = buildable(generateFineCandidates(family, mounting.pairSeed));
     existingCandidates.push(...fitting);
