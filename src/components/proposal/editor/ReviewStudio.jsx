@@ -110,11 +110,7 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
     const artifact=await captureCompositionToPdf({...book.snapshot,onProgress:({message})=>status((message||'Preparing PDF…').replace(/report/gi,'proposal'))});
     if(artifact.pageCount!==book.snapshot.compositionInventory.length)throw Error('The page count changed. Please check the proposal.');
     const sha=await hashPdf(artifact.blob);
-    if((import.meta.env.DEV || location.hostname==='preview--sound-proof-cinema-designer.base44.app')&&!shared){
-      const s=p.engineering_snapshot||{}, data=s.pillar_evidence;
-      console.info('[preview] category review',JSON.stringify({states:data?.states?.map(x=>x.state),groups:data?.seats?.map(s=>s.priority),rows:s.report_parameters?.map(r=>[r.parameter_id,r.level]),status:[...new Set((data?.seats||[]).flatMap(s=>Object.values(s.results||{}).map(r=>r.status)))],scope:['primary','secondary'].map(k=>s.seat_scopes?.[k]?.seat_count)}));
-    }
-    setProof({artifact,snapshot:book.snapshot,key,filename,sha,viewUrl:(import.meta.env.DEV || location.hostname==='preview--sound-proof-cinema-designer.base44.app')&&!shared?URL.createObjectURL(artifact.blob):null});display(false);setStage('proof');
+    setProof({artifact,snapshot:book.snapshot,key,filename,sha});display(false);setStage('proof');
   });
  }
  function issue(){
@@ -164,7 +160,6 @@ export default function ReviewStudio({proposal:p,shared=false,paused=false,conte
    {editing?<><button className={soft04} disabled={block||!!picked} onClick={()=>select({brief:true})}>Client Brief</button>
     <button className={action04} disabled={!ready||!!issues||block||!!picked||!!book?.unused.length} onClick={finish}>Finish</button></>:
     checking?<><button className={soft04} disabled={!!busy} onClick={()=>setStage('edit')}>Back to editing</button>
-    {(import.meta.env.DEV || location.hostname==='preview--sound-proof-cinema-designer.base44.app') && !shared && checking && proof?.artifact && proof.key===key && proof.snapshot===book?.snapshot && pdfReady && !busy && proof.viewUrl && <a className={soft04} href={proof.viewUrl} target="_blank" rel="noopener noreferrer">Open Preview PDF</a>}
     <button className={action04} disabled={!pdfReady||!!busy||proof?.key!==key||proof?.snapshot!==book?.snapshot} onClick={issue}>{approved===proof?.sha?'Retry storage':'Approve & save PDF'}</button></>:
     <><button className={soft04} onClick={revise}>New revision</button>{translate}<button className={action04} onClick={download}>Download PDF</button></>}
    </div>
