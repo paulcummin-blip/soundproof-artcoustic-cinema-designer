@@ -38,7 +38,11 @@ export function useDocumentCreationReadiness({ projectId = null, versionId = nul
 
   return useMemo(
     () => ({ ...resolveDocumentCreation({ systemComplete: system.complete, readiness }),
-      missingBassSelection: readiness?.missingBassSelection, publicationStatus: readiness?.publicationStatus }),
+      missingBassSelection: readiness?.missingBassSelection, publicationStatus: readiness?.publicationStatus,
+      assessment: readiness.assessment,
+      assessmentBlocked: readiness.missing?.some(item => ['engineering_publication','rp22','bass'].includes(item.key)),
+      issue: readiness.issues?.[0],
+    }),
     [system.complete, readiness],
   );
 }
