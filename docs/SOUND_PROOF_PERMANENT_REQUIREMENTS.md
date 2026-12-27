@@ -1451,7 +1451,7 @@ A conflicting account must remain blocked and receive an ownership check instruc
 
 ### Client Proposal editorial review and pillar results · 27 December 2026
 - Review the full verified proposal against its saved brief in the original generation request. Preserve every claim reference, scope and accepted brief item. Revalidate all edits. If time, availability or validation prevents improvement, keep the verified draft. End The Result with a specific benefit of owning this room.
-- For individual designs, show a category minimum only from complete, scored evidence for the relevant group. Primary qualifies at L3 or higher, Secondary at L2 or higher. Use the actual minimum and standard print pills. Use the proposal ranges with P16 in Timbre Matching. Exclude assumed P15/P21 and keep P19 Primary only. Never infer a floor from the curated highlights. Never attach the first design’s result to a comparison.
+- For individual designs, show a category minimum only from complete, scored evidence for the relevant group. Show the Primary result first and only at L3 or higher. Add Secondary at L2 or higher only alongside a qualifying Primary result. Otherwise omit Secondary. Never show a Secondary-only line. Use the actual minimum and standard print pills. Use the proposal ranges with P16 in Timbre Matching. Exclude assumed P15/P21 and keep P19 Primary only. Never infer a floor from the curated highlights. Never attach the first design’s result to a comparison.
 - In a two-page design section, allow an editable approved cinema photograph between The Picture and The Sound only when the measured page can take it. Protect explicit image choices, body type and pagination.
 
 ### Background document checks · 27 December 2026
