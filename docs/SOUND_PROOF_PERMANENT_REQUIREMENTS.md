@@ -1498,6 +1498,13 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 - One authority: `base44/shared/adiLanguage/designerAuthorship.js`, carried by `adiWriter/premiumWriter.js` to generation, regeneration and rewriting. Translation and product-only explanations opt out.
 - **Enforced by** `test/report-voice01-authorship.test.mjs`.
 
+## 24. Subwoofer mounting heights (SEAT-10H, 27 December 2026)
+
+- Preliminary planning mounts cabinet bottoms 800 mm on the front wall and 100 mm on rear and side walls. A height the designer has stored always takes precedence and is never overwritten.
+- The Bass Seating Guide, Room Mode Optimiser, product assessment and Apply use the same front and rear heights, so assessed, applied, saved and reopened arrangements agree. Existing subwoofers keep their own height; new ones take the assessed height for the wall they stand on.
+- One authority: `src/components/utils/subwooferMounting.js`.
+- **Enforced by** `test/seat10h-installation.test.mjs` and `test/seat10h-height-consistency.test.mjs`.
+
 ## 22. Client Proposal Method page (REPORT-06D, 26 December 2026)
 
 - "What makes great cinema sound?" (section identifier, METHOD, heading, two-column introduction, Spatial Resolution, Dynamic Range, Timbre Matching and A considered approach) occupies ONE complete A4 page in every Client Proposal that carries it. The following section starts on a fresh page.
