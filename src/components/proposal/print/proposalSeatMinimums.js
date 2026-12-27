@@ -68,7 +68,8 @@ export function proposalSeatMinimums(snapshot,comparison=false) {
       const qualifies=group==='primary'?['L3','L4']:['L2','L3','L4'];
       return eligible[pillar][group]&&qualifies.includes(level)?[{group,level}]:[];
     });
-    if(matches.length)result[key]=matches;
+    // Secondary seats can only supplement a qualifying Primary result.
+    if(matches[0]?.group==='primary')result[key]=matches;
   }
   return result;
 }
