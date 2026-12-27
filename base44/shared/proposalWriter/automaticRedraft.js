@@ -4,7 +4,8 @@ import { callWriterProvider } from './writerProvider.js';
 // A rejected draft is disposable. The evidence, brief, document identity and
 // choice of provider are not. This routine never invokes a write or a wizard.
 const content = new Set([...Object.values(WRITER_REJECTION),
-  'commercial_sections_incomplete', 'output_not_readable']);
+  'commercial_sections_incomplete', 'output_not_readable', 'report_commercial_protection',
+  'p14_surplus_promotion', 'design_context_coverage_missing']);
 const sections = new Set(WRITER_SECTIONS.map(row => row.section));
 const WINDOW_MS = 210000;
 
@@ -25,6 +26,7 @@ export async function redraftReviewedCopy({invokeLLM, input, model, fileUrls, vi
     'A previous draft failed review. Do not refer to this review in the document.',
     'Review especially: ' + (affected.join(', ') || 'all sections') + '. Rules: ' + rules.join(', ') + '.',
     'Use only supported benefits and allowed citations for each option. Check each named speaker, number, seat group and claim before returning the full response. Preserve every material qualification.',
+    'If saved reasons are required, convey the decision and the reason accurately. Leave out comparisons between subwoofer output and its target. Do not introduce any margin or reserve claim.',
     'For tonal consistency distinguish screen from surround speakers and the assessed seats from the whole room. Do not infer better dialogue, identical seats or a match between groups from one result. Omit a conjecture rather than inventing support.',
   ].join('\n');
   const fresh = Object.assign(request => invokeLLM({
