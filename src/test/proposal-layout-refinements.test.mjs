@@ -169,7 +169,7 @@ describe('B. Design Overview and Why This Specification stay on one sheet', () =
 
 describe('C. No repeated DESIGN label under the shared Sound Experience heading', () => {
   it('passes no kicker for the three structures', () => {
-    expect(PACK_DOCUMENT).toMatch(/const sectionKicker = isPillarSection\(section\.section_type\) \? null : 'Design';/);
+    expect(PACK_DOCUMENT).toMatch(/const sectionKicker = isPillarSection\(section\.section_type\) \? null\s*:\s*reportType === 'system_summary' && section\.section_type === 'overall_design' \? 'The Design' : 'Design';/);
     expect(PACK_DOCUMENT).toMatch(/kicker=\{sectionKicker\}/);
   });
 
