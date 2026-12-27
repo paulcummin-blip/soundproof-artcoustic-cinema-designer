@@ -11,7 +11,8 @@ import RvRoomBaseLayers from "@/components/room/rv/render/RvRoomBaseLayers";
 import RvBaffleAndScreen from "@/components/room/rv/render/RvBaffleAndScreen";
 import RvZonesAndOverlays from "@/components/room/rv/render/RvZonesAndOverlays";
 import RvDolbyZones from "@/components/room/rv/render/RvDolbyZones";
-import {roomModeField} from './roomModeField';
+import useBassSeatingGuide from '@/components/room/bass/seatingGuide/useBassSeatingGuide';
+import BassGuideLegend from '@/components/room/rv/render/BassGuideLegend';
 import RvModalZonesOverlay from "@/components/room/rv/render/RvModalZonesOverlay";
 import RvRoomElementsLayer from "@/components/room/rv/render/RvRoomElementsLayer";
 import RvCustomWallLayer from "@/components/room/rv/render/RvCustomWallLayer";
@@ -243,10 +244,6 @@ export default function RvPlanCanvas({
     })) : subs;
   }, [dragging, draftRearSubsRef, lastValidDraftRearSubs, rearSubs, rearSubsCfg, subDragTick]);
 
-  const modeField = useMemo(() => showRoomModesOverlay && exportMode === 'default'
-    ? roomModeField(widthM, lengthM, heightM, modeRange) : null,
-    [showRoomModesOverlay, exportMode, widthM, lengthM, heightM, modeRange]);
-
   // Draft-aware seats: read from draftSeatsRef during drag, fall back to committed
   const seatsLive = useMemo(() => {
     if (dragging && Array.isArray(draftSeatsRef?.current)) {
@@ -254,6 +251,9 @@ export default function RvPlanCanvas({
     }
     return seatingPositions;
   }, [dragging, draftSeatsRef, seatingPositions, seatDragTick]);
+
+  const guide = useBassSeatingGuide(showRoomModesOverlay && exportMode === 'default',
+    appState, seatsLive, modeRange, dragging && dragType === 'sub');
 
   // Draft-aware speakers: ONE effective position source for the whole canvas.
   // The parent owns the live draft lookup; when it is not supplied (static /
@@ -421,7 +421,7 @@ export default function RvPlanCanvas({
               screenFrontPlaneM={screenFrontPlaneM}
             />
 
-            {modeField && <RvModalZonesOverlay field={modeField} toPx={toPx} />}
+            {guide?.field && <RvModalZonesOverlay field={guide.field} toPx={toPx} />}
 
              <RvZonesAndOverlays
               exportMode={exportMode}
@@ -655,7 +655,7 @@ export default function RvPlanCanvas({
             />
 
             {/* Layer 9: Draggable Seating Positions */}
-            <RvSeatLayer seatingPositions={seatsLive} modeField={modeField} toPx={toPx} scale={scale} exportMode={exportMode} speakerPositionsView={speakerPositionsView} rowFrontWallLabelSeatIds={rowFrontWallLabelSeatIds} rowDistanceLabelSeatIds={rowDistanceLabelSeatIds} _overlays={_overlays} hudPinnedSeatId={hudPinnedSeatId} handleMouseDown={handleMouseDown} handleSeatClick={handleSeatClick} seatGesture={seatGesture} selectedSeatId={selectedSeatId} dimensionSeatId={dimensionSeatId} clampMlpY={clampMlpY} MLPMarker={MLPMarker} />
+            <RvSeatLayer seatingPositions={seatsLive} modeField={guide?.depths} toPx={toPx} scale={scale} exportMode={exportMode} speakerPositionsView={speakerPositionsView} rowFrontWallLabelSeatIds={rowFrontWallLabelSeatIds} rowDistanceLabelSeatIds={rowDistanceLabelSeatIds} _overlays={_overlays} hudPinnedSeatId={hudPinnedSeatId} handleMouseDown={handleMouseDown} handleSeatClick={handleSeatClick} seatGesture={seatGesture} selectedSeatId={selectedSeatId} dimensionSeatId={dimensionSeatId} clampMlpY={clampMlpY} MLPMarker={MLPMarker} />
 
             {/* Seat snap-to-zero indicator */}
             {isSeatSnapping && mlpPoint && (() => {
@@ -911,6 +911,8 @@ export default function RvPlanCanvas({
             disabled={zoom >= 4} style={{width:44,height:44,fontSize:24}}>+</button>
         </div>
       )}
+
+      {guide && <BassGuideLegend loading={guide.loading} unavailable={guide.unavailable} />}
 
       {/* Reset view — only when zoomed/panned away from the fitted default */}
       {showResetView && (

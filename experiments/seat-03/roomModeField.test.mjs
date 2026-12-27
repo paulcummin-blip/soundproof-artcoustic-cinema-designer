@@ -1,26 +1,81 @@
+// SEAT-08B: replaces the retired theoretical node proximity tests.
+// node --import ./test/_alias-register.mjs experiments/seat-03/roomModeField.test.mjs
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture} from './compare.mjs';
-import {roomModeField,paintModeField} from '../../src/components/room/rv/render/roomModeField.js';
-for (let n=1;n<=6;n++){
-  const {room:{widthM:w,lengthM:l,heightM:h},seats}=fixture(n,'eight');
-  for (const range of ['focus','standard','schroeder']){
-    const field=roomModeField(w,l,h,range);
-    assert.equal(field.high,range==='focus'?60:range==='standard'?120:2000*Math.sqrt(.4/(w*l*h)));
-    const W=Math.round(w*100), H=Math.round(l*100);
-    let pixels;
-    paintModeField(field,{createImageData:()=>({data:new Uint8ClampedArray(W*H*4)}),putImageData:image=>pixels=image.data},W,H);
-    let reds=0,greens=0;
-    for(let j=0;j<H;j+=7) for(let i=0;i<W;i+=11){
-      const x=(i+.5)*w/W,y=(j+.5)*l/H;
-      const red=field.red(x,y);
-      assert.equal(red,field.red(w-x,l-y));
-      const g=pixels[(j*W+i)*4+1];
-      if(red){assert.ok(g<=155);reds++}else{assert.ok(g>=154);greens++}
-    }
-    assert(reds && greens);
-    const alerts=seats.slice(1).map(s=>Number(field.red(s.x,s.y))).join('');
-    console.log(n,range,Math.round(field.high),alerts);
+import { guideDepth, guideOpacity, assessCurve, driveReference } from '@/components/room/bass/seatingGuide/guideAssessment';
+import { guideInputs, listenerPosition } from '@/components/room/bass/seatingGuide/guideInputs';
+import { guideGrid } from '@/components/room/bass/seatingGuide/guideField';
+import { paintGuide } from '@/components/room/bass/seatingGuide/guidePaint';
+import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physics } from '@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot';
+import { buildFrequencyAxis } from '@/bass/core/rewCorePrimitives';
+import { fixture } from './compare.mjs';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import RvSeatLayer from '@/components/room/rv/render/RvSeatLayer';
+
+test('whole dB, fixed continuous ink scale, no percentile redistribution', () => {
+  assert.deepEqual([-9,0,3.9,4,5.9,6,6.9,10.9].map(guideDepth),[0,0,3,4,5,6,6,10]);
+  assert.equal(guideOpacity(3),0);
+  for(let db=4; db<=35; db++) assert.ok(guideOpacity(db)>guideOpacity(db-1));
+  const sources=[{tuning:{gainDb:0}}];
+  assert.equal(driveReference(sources,94),94);
+  assert.equal(driveReference([{tuning:{gainDb:-6}}],94),88);
+});
+
+test('deepest supported trough survives, broad loss survives, isolated spikes and peaks do not count',()=>{
+  const curve = fn => assessCurve(buildFrequencyAxis(15,200,96).map((frequency,i)=>({frequency,spl:fn(i)})),0);
+  assert.deepEqual(curve(i=>i===240||i===241?-15:0),{standard:15,focus:0});
+  assert.deepEqual(curve(i=>i===96||i===97?-10.9:0),{standard:10,focus:10});
+  assert.deepEqual(curve(i=>i===192||i===191?-6.9:0),{standard:6,focus:6});
+  assert.deepEqual(curve(i=>i===288||i===287?-7:0),{standard:7,focus:0});
+  assert.deepEqual(curve(()=>-8),{standard:8,focus:8});
+  assert.deepEqual(curve(i=>i===155?-20:i===207?23:0),{standard:0,focus:0});
+});
+
+test('no map invalidation for XY/priority/display; canonical electronics, geometry, boundary and height drive the map',()=>{
+  const {room,seats}=fixture(5,'eight');
+  const active={id:'s',legacyGroup:'rear',model:'SUB2-12',position:{x:2,y:5},bottomHeightM:0.3,delayMs:2,gainDb:-3,polarity:-1,tuningSource:'v2-optimised'};
+  const state={subwooferInstancesStatus:'valid',subwooferInstances:[active,{...active,id:'off',enabled:false}]};
+  const authority={normalizedPhysicsOptions:physics,autoAlignDelays:{s:8}};
+  const inputs=()=>guideInputs(state,authority,room,seats.slice(1));
+  const start=inputs(); assert.equal(start.subsForSimulation.length,1);
+  assert.equal(start.subsForSimulation[0].tuning.delayMs,2);
+  assert.equal(start.z,1.2);assert.equal(listenerPosition(seats[5]).z,1.35);
+  seats[1].x+=0.5;seats[1].priority='secondary';state.zoom=3;state.splConfig={power:1};
+  assert.deepEqual(inputs(),start);
+  for(const [key,value] of Object.entries({delayMs:4,gainDb:1,polarity:1,bottomHeightM:1,phaseControlDeg:42,position:{x:2.5,y:5}})){
+    const previous=active[key];active[key]=value;assert.notDeepEqual(inputs(),start);active[key]=previous;
   }
-}
-assert.equal(roomModeField(4,4.5,2.4).high,120);
-assert.equal(roomModeField(4,4.5,0),null);
+  seats[1].z=1.4; assert.equal(inputs().z,1.4);seats[1].z=1.2;
+  state.subwooferInstances.push({...active,id:'other',legacyGroup:null});assert.equal(inputs().subsForSimulation.length,2);
+  state.subwooferInstances.pop();authority.normalizedPhysicsOptions={...physics,roomDamping:7};assert.notDeepEqual(inputs(),start);
+  authority.normalizedPhysicsOptions=physics;active.tuningSource='manual';assert.equal(inputs().subsForSimulation[0].tuning.delayMs,10);
+  active.enabled=false;assert.equal(inputs(),null);
+});
+
+test('grid evaluates every point once, the raster preserves even a lone severe node',()=>{
+  const keys=new Set();let field;
+  const run=guideGrid({roomDims:{widthM:4,lengthM:4},z:1.2},points=>points.map(p=>{
+    const id=`${p.x}/${p.y}`;assert.ok(!keys.has(id));keys.add(id);
+    return {standard:p.x===2&&p.y===2?17:0,focus:0};
+  }));
+  for(const part of run) if(part) field=part;
+  assert.equal(keys.size,441);assert.ok(field.complete);
+  let pixels;
+  paintGuide(field.standard,{createImageData:()=>({data:new Uint8ClampedArray(201*201*4)}),putImageData:image=>pixels=image.data},201,201);
+  const alpha=x=>pixels[(100*201+x)*4+3];
+  assert.equal(alpha(100),Math.round(255*guideOpacity(17)));
+  assert.ok(alpha(95)>0 && alpha(95)<alpha(100));assert.equal(alpha(90),0);
+});
+
+test('actual plan seat markup: red only at six, priority outlines stable at 60%, 100%, 200%, 400%',()=>{
+  const seats=fixture(1,'eight').seats;
+  for(const zoom of [0.6,1,2,4]) for(const modeField of [null,[5,6],[6,5],null]){
+    const output=renderToStaticMarkup(React.createElement('svg',null,React.createElement('g',{transform:`scale(${zoom})`},React.createElement(RvSeatLayer,{
+      seatingPositions:[seats[1],seats[5]],modeField,toPx:(x,y)=>[100*x,100*y],scale:100,exportMode:'default',rowDistanceLabelSeatIds:new Set(),rowFrontWallLabelSeatIds:new Set(),
+    }))));
+    const ovals=output.match(/<ellipse[^>]+stroke-width="[12]"[^>]*>/g);
+    assert.equal(ovals.length,2);assert.match(ovals[0],/stroke="#1B1A1A" stroke-width="2"/);assert.match(ovals[1],/stroke="#8A8A87" stroke-width="1"/);
+    ovals.forEach((o,i)=>assert.equal(o.includes('#92132C'),modeField?.[i]>=6));
+  }
+});

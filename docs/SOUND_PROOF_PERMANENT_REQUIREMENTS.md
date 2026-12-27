@@ -1478,6 +1478,10 @@ Use privateProjectImage for every customer upload. Authenticate each retrieval a
 
 The report writer, its read-only comparison and proposal validation must restrict photographs by project, account and eligible version even for an administrator. Validate returned rows against that scope before using notes, computing approval revisions or passing any photo to the writer. Never infer ownership from the operator. Keep catalogue files public. A historical storage migration must preserve verified image identity and approval status, with separate checks for genuine replacements and edits.
 
+## Bass Seating Guide (SEAT-08B, 27 December 2026)
+
+The plan uses the existing coherent normalized subwoofer transfer, installed XYZ, live boundaries and applied electronics once, never theoretical node proximity, EQ, product output, amplifier power, headroom, SPL grading or RP22. No separate optimisation action. Row one sets the map height; check each seat at its own ear height. Seat XY, priority, view changes and band selection never rebuild the field. Changed applied tuning or physical inputs invalidate it. Keep both 20–120 Hz (default) and 30–60 Hz. Preserve broad losses and deep supported dips with a consistent, non-percentile reference. Only the Guide floors positive cancellation depth: 0–3 dB clear, 4–5 light red, 6+ progressively deeper red and a dark red seat fill, especially visible zones from 10 dB. Keep engineering precision and all report rounding unchanged. Enforced by `seatingGuide/guideAssessment.js`, `guideField.js`, `useBassSeatingGuide.js` and `experiments/seat-03/roomModeField.test.mjs`.
+
 ## Seat priority appearance on the plan (SEAT-07R, 27 December 2026)
 
 Primary seats carry a dark grey outline matching the Seat Priority controls, slightly thicker than the thinner neutral grey outline of Secondary seats. No brown outlines. A bass seating overlay marks a problem seat with a bold dark red fill only, never by changing its priority outline, and the normal appearance returns as soon as the overlay is off. Implemented in `RvSeatLayer.jsx`.

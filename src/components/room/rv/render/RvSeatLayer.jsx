@@ -63,7 +63,7 @@ export default function RvSeatLayer({
 
   return (
     <g className="seats-layer" style={{ pointerEvents: 'auto' }}>
-      {seatingPositions.map((seat) => {
+      {seatingPositions.map((seat, index) => {
         // accept either { x, y } or { position: { x, y } }
         const xM = Number(
           seat.x ??
@@ -77,7 +77,7 @@ export default function RvSeatLayer({
         );
 
         const [seatX, seatY] = toPx(xM, yM);
-        const inRed = modeField?.red(xM, yM);
+        const inRed = modeField?.[index] >= 6;
         const isPinned = hudPinnedSeatId === seat.id;
         const isSelected = sameSeat(selectedSeatId, seat.id);
         const isDimensional = sameSeat(dimensionSeatId, seat.id);

@@ -69,14 +69,13 @@ function OverlaysPopover({
         <div className="space-y-2.5">
           {modes && <div className="space-y-2 border-b border-[#E2DED7] pb-2.5">
             <div className="flex items-center justify-between text-xs">
-              <label htmlFor="room-mode-toggle">Show room modes</label>
+              <label className="cursor-pointer" htmlFor="room-mode-toggle">Bass Seating Guide</label>
               <Switch id="room-mode-toggle" checked={!!modes.enabled} onCheckedChange={modes.toggle} />
             </div>
             {modes.enabled && <select className="w-full rounded border bg-white p-1.5 text-xs"
               aria-label="Frequency range" value={modes.range} onChange={e => modes.setRange(e.target.value)}>
               <option value="focus">30–60 Hz</option>
               <option value="standard">20–120 Hz</option>
-              <option value="schroeder">20 Hz–Schroeder</option>
             </select>}
           </div>}
           {overlayItems.map(({ key, label }) => (

@@ -1,0 +1,83 @@
+import { computeNormalizedRoomTransfer } from '@/components/room/bass/normalizedRoomTransferEngine';
+import { prepareModeBank } from '@/bass/core/rewBassEngine';
+import { canUseExactRoomPreviewBatch } from '@/components/room/bass/exactRoomPreviewBatch';
+import { assessCurve, driveReference } from '@/components/room/bass/seatingGuide/guideAssessment';
+
+// One immutable source setup per worker. Keep the original mode bank and full
+// frequency axis even for the narrow view. No RSP, product response or EQ.
+export function prepareGuide({ roomDims, physicsOptions, subsForSimulation }) {
+  const pointsPerOctave = 96;
+  const preparedModes = prepareModeBank(roomDims, {
+    ...physicsOptions, freqMinHz: 15, freqMaxHz: 200, smoothing: 'none', pointsPerOctave,
+  });
+  return positions => {
+    if (!positions.length) return [];
+    const result = computeNormalizedRoomTransfer({
+      roomDims, physicsOptions, subsForSimulation, preparedModes, pointsPerOctave,
+      seatingPositions: positions, listenerSelection: {mode:'all'}, useExactPreviewBatch: true,
+    });
+    if (result.status !== 'complete' || result.seatCurves.length !== positions.length) throw Error('Incomplete transfer');
+    const reference = driveReference(subsForSimulation, result.normalizationReference.sourceCurveDb);
+    return result.seatCurves.map(({responseData, seatIndex}, index) => {
+      if (index !== seatIndex || responseData.length !== result.frequencies.length || !Number.isFinite(reference)) {
+        throw Error('Incomplete guide point');
+      }
+      return assessCurve(responseData, reference);
+    });
+  };
+}
+
+// Regular room-space grid, not canvas pixels. Compute alternating nodes first
+// for an early preview. Refinement fills the gaps without repeating a point.
+export function* guideGrid({roomDims: {widthM: width, lengthM: length}, z, physicsOptions, subsForSimulation}, evaluate) {
+  // Only reuse a reflection if the complete flat-source field is invariant:
+  // matching boundaries and a one-to-one match of XYZ and every tuning value.
+  // Never infer symmetry from quantity or layout names. Seats are always exact.
+  const symmetric = (axis, size, wall, opposite) => {
+    if (!canUseExactRoomPreviewBatch(physicsOptions, subsForSimulation)) return false;
+    const absorption = physicsOptions.surfaceAbsorption;
+    if (!absorption || absorption[wall] !== absorption[opposite]) return false;
+    const other = axis === 'x' ? 'y' : 'x';
+    const remaining = [...subsForSimulation];
+    return subsForSimulation.every(s => {
+      const i = remaining.findIndex(t => s[axis] + t[axis] === size && s[other] === t[other]
+        && s.z === t.z && JSON.stringify(s.tuning) === JSON.stringify(t.tuning));
+      if (i < 0) return false;
+      remaining.splice(i, 1);
+      return true;
+    });
+  };
+  const mirrorX = symmetric('x', width, 'left', 'right');
+  const mirrorY = symmetric('y', length, 'front', 'back');
+  const intervals = size => 2 * Math.min(28, Math.ceil(size / 0.4));
+  const nx = intervals(width), ny = intervals(length);
+  const standard = new Float64Array((nx + 1) * (ny + 1));
+  const focus = new Float64Array(standard.length);
+  for (const step of [2, 1]) {
+    const points = [];
+    for (let j = 0; j <= (mirrorY ? ny / 2 : ny); j += step) {
+      for (let i = 0; i <= (mirrorX ? nx / 2 : nx); i += step) {
+        if (step === 1 && !(i % 2 || j % 2)) continue;
+        const columns = mirrorX ? [i, nx - i] : [i];
+        const rows = mirrorY ? [j, ny - j] : [j];
+        const indices = rows.flatMap(r => columns.map(c => r * (nx + 1) + c));
+        points.push({x: i * width / nx, y: j * length / ny, z, indices});
+      }
+    }
+    const batchSize = new Set(subsForSimulation?.map(s => JSON.stringify(s.tuning))).size > 1 ? 24 : 80;
+    for (let start = 0; start < points.length; start += batchSize) {
+      const chunk = points.slice(start, start + batchSize);
+      evaluate(chunk).forEach((value, i) => {
+        for (const index of chunk[i].indices) {
+          standard[index] = value.standard;
+          focus[index] = value.focus;
+        }
+      });
+      if (start + chunk.length < points.length) yield null;
+    }
+    const visible = (_, i) => !(i % (nx + 1) % step || Math.floor(i / (nx + 1)) % step);
+    const plane = values => ({width, length, nx: nx / step, ny: ny / step,
+      values: step === 1 ? values : values.filter(visible)});
+    yield {standard: plane(standard), focus: plane(focus), complete: step === 1};
+  }
+}
