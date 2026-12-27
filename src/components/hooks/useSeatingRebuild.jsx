@@ -58,6 +58,7 @@ export function useSeatingRebuild({
   seatingConfigEpoch,
   seatingLoadedEpochRef,
   didUserRequestResetRef,
+  screenRepositionRef,
   _seatsPerRowByRow,
   _seatingRows,
   _seatsPerRow,
@@ -117,6 +118,17 @@ export function useSeatingRebuild({
       scopeRef.current = scope;
       pristineDefaultProjectRef.current = null;
       prevRoomDimsRef.current = prevMlpYRef.current = prevVisibleWidthMRef.current = prevSeatingBlockOffsetRef.current = null;
+    }
+    // A designer screen-width change has already moved the RSP and seating as one
+    // layout. Adopt that as the new baseline so nothing shifts it a second time.
+    if (screenRepositionRef?.current) {
+      screenRepositionRef.current = false;
+      seatingLoadedEpochRef.current = seatingConfigEpoch;
+      pristineDefaultProjectRef.current = null;
+      prevVisibleWidthMRef.current = resolveVisibleWidthInches(appState?.screen) * 0.0254;
+      prevMlpYRef.current = Number.isFinite(appState?.mlpY_m) ? appState.mlpY_m : null;
+      prevSeatingBlockOffsetRef.current = Number(appState?.seatingBlockOffset);
+      return;
     }
     const userHasChangedSeatingSinceLoad =
       seatingConfigEpoch !== (seatingLoadedEpochRef?.current ?? 0);

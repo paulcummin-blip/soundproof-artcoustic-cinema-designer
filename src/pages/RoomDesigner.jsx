@@ -63,7 +63,7 @@ import { useEditingControl } from "@/components/roomdesigner/useEditingControl";
 import { useSpeakerSystemStore } from "@/components/hooks/useSpeakerSystemStore";
 import { useSpeakerReconciliation } from "@/components/hooks/useSpeakerReconciliation";
 import { useSeatingRebuild } from "@/components/hooks/useSeatingRebuild";
-import { useSeatingCentreline } from "@/components/hooks/useSeatingCentreline";
+import { useSeatingCentreline } from "@/components/hooks/useSeatingCentreline"; import { useScreenSizeReposition } from "@/components/hooks/useScreenSizeReposition";
 import { useSubwooferSync } from "@/components/hooks/useSubwooferSync";
 import { useInRoomDepths } from "@/components/hooks/useInRoomDepths";
 import RoomDesignerHeader from "@/components/roomdesigner/RoomDesignerHeader";
@@ -1066,7 +1066,7 @@ function RoomDesignerWithState() {
 
 
   // NEW: Guarded setters for each tab (tab names align with UI below)
-  const setScreenGuarded = useGuardedSetter(_setScreen, 'screen');
+  const { setScreenGuarded, screenRepositionRef } = useScreenSizeReposition({ appState, roomLengthM: stableDimensions.length, roomWidthM: stableDimensions.width, reference: seatingArrangementBasis });
   const setSeatingPositionsGuarded = useGuardedSetter(appState?.setSeatingPositions, 'seating');
   const setSeatingRowsGuarded = useGuardedSetter(appState?.setSeatingRows, 'seating');
   const setSeatsPerRowGuarded = useGuardedSetter(appState?.setSeatsPerRow, 'seating');
@@ -1517,7 +1517,7 @@ function RoomDesignerWithState() {
     appState, resolvedProjectId, projectIdState, loadState, seatingConfigEpoch,
     seatingLoadedEpochRef, didUserRequestResetRef, _seatsPerRowByRow, _seatingRows,
     _seatsPerRow, _seatSpacing, _rowSpacingM, _mlpBasis, seatingArrangementBasis,
-    stableDimensions,
+    stableDimensions, screenRepositionRef,
     _rowEarHeights: appState?.rowEarHeights,
   });
 

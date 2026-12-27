@@ -1511,6 +1511,13 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 - In Front Elevation a vertical drag changes only the held subwoofer's height. Horizontal pairing remains, and Side Elevation still adjusts the group's height.
 - **Enforced by** `test/seat10k-interaction.test.mjs`.
 
+## 26. Screen size and seating position (SCREEN-01A, 27 December 2026)
+
+- A designer's screen-width change returns the RSP to the 57.5° horizontal viewing angle, including after manual positioning, and moves the whole seating layout with it. Seat and row spacing are preserved; the room length limits the move as one block. A locked seating tab keeps its seats.
+- The designer may then move the RSP and seats freely. Opening a project and unrelated design changes never move seating.
+- One authority: `src/components/hooks/useScreenSizeReposition.js`.
+- **Enforced by** `test/screen01a-reposition.test.mjs`.
+
 ## 22. Client Proposal Method page (REPORT-06D, 26 December 2026)
 
 - "What makes great cinema sound?" (section identifier, METHOD, heading, two-column introduction, Spatial Resolution, Dynamic Range, Timbre Matching and A considered approach) occupies ONE complete A4 page in every Client Proposal that carries it. The following section starts on a fresh page.
