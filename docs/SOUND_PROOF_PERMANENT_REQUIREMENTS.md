@@ -1449,6 +1449,12 @@ Enforced by `productCommentarySubjects.js`, `productCommentaryRequest.js`,
 ### HEALTH-23 — Reopening and creating replacement documents
 A conflicting account must remain blocked and receive an ownership check instruction. Reopening an unchanged version cannot resolve account conflicts. Keep safe access to authorised existing files and explain paused creation. On explicit Technical Report updates refresh a stored stale snapshot from verified evidence before writing, even when fingerprints match. Preserve bass, evidence and narrative checks. Explicit Speaker Design creation may request a new PDF. Automatic companion saves must reuse a matching stored PDF. See docs/HEALTH_23_LEIGH.md.
 
+### Background document checks · 27 December 2026
+
+Full Client Proposal generation, comparison, regeneration and Technical Report narrative generation run their checks within the original request. A valid first draft needs no further writing. Retain the existing narrowly scoped wording correction. If a content rejection remains, automaticRedraft.js permits one independent replacement within the remaining writing budget. Use the same authorised provider, inputs, evidence, account, project and versions. Recheck the whole document. Never retry a write or accept a rejected passage to hide a failure. The Technical Report also rechecks the six sections and required design reasons. Optional product explanations keep their separate correction and omission rules.
+
+Only final failures should interrupt the dealer. Keep deliberate edits and optional revisions to accepted wording available. The proposal timer shows elapsed time only. Approval and issuance remain separate.
+
 ### Proposal review and document storage · 24 December 2026
 
 Use the owning account, project and applicable version together when selecting option guidance. A missing owner supplies no guidance. Keep the proposal specific to the brief and actual room. Avoid scripted scenes in each section. Preserve claim scope, validation and the existing correction boundary. Explain rejections using approved section names without exposing draft text. A missing preparation receipt warrants a fresh read before reporting uncertainty. Never treat it as proof of a different PDF or overwrite a conflicting receipt.
