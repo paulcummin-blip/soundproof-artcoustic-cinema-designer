@@ -1,5 +1,5 @@
 import { sheetContext } from '../productSheetContext.js';
-import {opening,overview} from './cinemaEditorial.js';
+
 /**
  * writerInputBuilder.js (shared)
  * -------------------------------
@@ -216,10 +216,12 @@ export function buildWriterInput({
     { pack, mode },
   );
 
-  if (single && pack.options?.[0]?.facts?.screen?.display_type === 'projector_screen') {
+  if (single) {
     for (const entry of sections) {
-      if (entry.section === 'decision_summary') entry.requirement = opening;
-      if (entry.section === 'what_stays_same') entry.requirement = overview;
+      // Keep the compact TV limits. All display types share the chapter remit.
+      if (['decision_summary','what_stays_same','what_changes'].includes(entry.section)) {
+        entry.requirement = writerSectionRequirements(mode).find(r => r.section === entry.section).requirement;
+      }
     }
   }
   const core = {
@@ -388,7 +390,7 @@ export function buildWriterInput({
       display: 'name the display exactly as the frozen evidence names it; where it is a TV write the TV and never a screen size, aspect ratio, viewable width or projector word',
       report_voice: 'never write assessed at, published result, results are derived from, technical evaluation of, engineering model, performance results, stated on its own result or according to the report in main prose; Appendix is concise source attribution only',
       duplication: 'no sentence of ten or more words repeated across sections; no near-verbatim evidence-sentence reuse; a repeated fact must do a different editorial job',
-      figures: 'normally use each figure once: benefit-led Highlights, the capability itself explained in Dynamic Range with every exact value left to the evidence table, experience-led closing without figures; no dBC value is written into narrative prose as the point of a sentence. Leave bass output figures and margins to the evidence table',
+      figures: single ? 'The Result may return to a verified display size, layout or speaker count to support a fresh judgement. Keep dBC, grades and numerical performance evidence in the table.' : 'normally use each figure once: benefit-led Highlights, the capability itself explained in Dynamic Range with every exact value left to the evidence table, experience-led closing without figures; no dBC value is written into narrative prose as the point of a sentence. Leave bass output figures and margins to the evidence table',
       tonal_scope: 'all-seat tonal consistency is only tonal character, not whole-experience equality, balanced seats, bass consistency or placement consistency',
       plain_language: 'no raw L1/L2/L3/L4 or RP22 Level language in prose; no (OH), write overhead channels',
       project_vocabulary: PROJECT_VOCABULARY_RULE,
@@ -398,7 +400,7 @@ export function buildWriterInput({
       installation_default: 'written before installation: specified, selected, designed, modelled or proposed, never installed or installation, unless the frozen evidence says the system is installed',
       timbre_language: 'tonal continuity is described as a voice or an effect keeping its character as the loudspeakers hand it on: natural handover wording is welcome, and it is the design\'s own tonal aim rather than a match measured between the speaker groups. The tonal results are seat-to-seat frequency-response results, one speaker group each, so they are never written as a screen-to-surround or any other between-group match and their figures are never attached to one: see timbre_metric_authority. Never imply the design\'s loudspeaker package differs from another option\'s unless the pack records that change, and never broaden tonal consistency into equal seats or an equal whole experience',
       brief_completeness: 'a request the brief makes is met only where the copy states it: where the client asked for a result the pack carries as a supporting_result claim, the figure has to be on the page, and where the client explicitly asked for results or a comparison by seating row, each row is stated on its own result (naming both rows only as where the cinema is used is shared use, not such a request)',
-      closing: 'no contents sentence such as "the following sections explain", and no generic closing about the design as a whole: finish on what this particular cinema gives the client, and never repeat a benefit another section has already made',
+      closing: single ? 'Connect the strongest supported qualities in The Result, then relate their combined benefit to the owner. Avoid repeating sentences, stock endings and sales pitches.' : 'no contents sentence such as "the following sections explain", and no generic closing about the design as a whole: finish on what this particular cinema gives the client, and never repeat a benefit another section has already made',
       design_philosophy: 'explain the professional judgement the design_interpretation records: what the client wants to achieve, the listening positions the brief or recorded designer reasoning prioritise (the assessment reference position is an engineering reference, never a priority), the display and seating balance, the constraints, the coverage and bass approaches, the strongest results, the lower results that are conscious trade-offs, and why the finished design suits the brief. Never invent a reason, a priority, a budget or a decision it does not record, and never present the highest available level as the objective regardless of cost. Design Summary explains the complete cinema and the reasoning behind it; Why This Specification carries the strongest expression of professional judgement. Where the interpretation records that the design already takes an improvement without substantial additional expenditure, say what it gives the client, and never write an opportunity as an instruction to change the finished design',
       narrative_register: CLIENT_NARRATIVE_REGISTER_RULE,
       evidence_in_narrative: PROPOSAL_PARAMETER_RESTRAINT_RULE,
