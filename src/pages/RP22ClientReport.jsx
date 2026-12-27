@@ -112,6 +112,7 @@ import { useEditingControl } from '@/components/roomdesigner/useEditingControl';
 import { fetchSharedRecord, isSharedProject } from '@/components/state/sharedProjectStore';
 import StoredTechnicalReport from '@/components/report/client/StoredTechnicalReport';
 import TranslateReportPanel from '@/components/documentTranslation/TranslateReportPanel';
+import { reportSaveNotice } from '@/components/report/reportPreparationRecovery';
 import { buildProjectReportTitle } from '@/components/report/reportPdfTitle';
 
 export default function RP22ClientReport() {
@@ -1054,18 +1055,18 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
   // publication.
   useReportActionIntent({
     requested: reportIntent.exportPdf,
-    ready: reportFullyReady && filenameIdentity.ready && orderedPages.length > 0 && !exporting && exportIntegrity.ready && !!reportSnapshot.saved?.id && !reportSnapshot.saving && reportSnapshot.status !== REPORT_SNAPSHOT_STATUS.STALE && !refreshingEvidence,
+    ready: reportFullyReady && filenameIdentity.ready && orderedPages.length > 0 && !exporting && exportIntegrity.ready && !!reportSnapshot.saved?.id && !reportSnapshot.saving && !reportSnapshot.saveFailed && reportSnapshot.status !== REPORT_SNAPSHOT_STATUS.STALE && !refreshingEvidence,
     onRun: handleStoreOnly,
   });
   useReportActionIntent({
     requested: reportIntent.autoStore || reportIntent.updateReport || reportIntent.regenerateIntent,
-    ready: reportFullyReady && filenameIdentity.ready && orderedPages.length > 0 && !exporting && exportIntegrity.ready && !!reportSnapshot.saved?.id && !reportSnapshot.saving && reportSnapshot.status !== REPORT_SNAPSHOT_STATUS.STALE && !refreshingEvidence,
+    ready: reportFullyReady && filenameIdentity.ready && orderedPages.length > 0 && !exporting && exportIntegrity.ready && !!reportSnapshot.saved?.id && !reportSnapshot.saving && !reportSnapshot.saveFailed && reportSnapshot.status !== REPORT_SNAPSHOT_STATUS.STALE && !refreshingEvidence,
     onRun: handleStoreOnly,
   });
   useReportActionIntent({
     requested: reportIntent.updateReport,
     ready: reportReady
-      && !reportSnapshot.loading
+      && !reportSnapshot.loading && !reportSnapshot.saveFailed
       && (reportSnapshot.status === REPORT_SNAPSHOT_STATUS.STALE || reportSnapshot.saved?.status === REPORT_SNAPSHOT_STATUS.STALE)
       && !reportSnapshot.saving,
     onRun: reportSnapshot.regenerate,
@@ -1137,7 +1138,7 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
     snapshotSaving: reportSnapshot.saving,
     snapshotAttention: reportReady && !reportSnapshot.saving
       ? (reportSnapshot.saveFailed
-        ? { heading: 'Your Technical Report could not be saved', message: 'The report record could not be saved, so the document has not been created. Please try again.', retryLabel: 'Try again', onRetry: reportSnapshot.regenerate }
+        ? reportSaveNotice(reportSnapshot.saveFailureKind, reportSnapshot.regenerate)
         : (staleSavedReport && !updateRequested
           ? { heading: 'The design has changed since this report was last saved', message: 'Create an updated Technical Report from the design as it now stands.', retryLabel: 'Create updated report', onRetry: reportSnapshot.regenerate }
           : null))
