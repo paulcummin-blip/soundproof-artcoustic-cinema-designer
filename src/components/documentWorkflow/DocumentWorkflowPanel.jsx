@@ -41,6 +41,7 @@ import { useProjectImageCount } from './useProjectImageCount';
 import { useMissingSelectionRecovery } from './useMissingSelectionRecovery';
 import { useResultsRecovery } from './useResultsRecovery';
 import { RESULTS_MESSAGE, RESULTS_NOTICE } from './resultsNotice';
+import { useDocumentPreparation } from './useDocumentPreparation';
 import { useDocumentCreationReadiness } from './useDocumentCreationReadiness';
 import { useDocumentDownloadStatus } from './useDocumentDownloadStatus';
 import DocumentCard from './DocumentCard';
@@ -257,6 +258,14 @@ export default function DocumentWorkflowPanel({
   const sdState = speakerDesign.state;
   const cpState = clientProposal?.state || WORKFLOW_STATE.NOT_CREATED;
 
+  const preparation = useDocumentPreparation({
+    projectId, versionId, disabled, workflowStatus, creation,
+    report: handleTechnicalReportAct, speakers: handleSpeakerDesignAct,
+  });
+  const prepareReport = preparation.canPrepare && trState === WORKFLOW_STATE.OUTDATED;
+  const prepareSpeakers = preparation.canPrepare && sdState === WORKFLOW_STATE.OUTDATED;
+  const updating = preparation.pending;
+  const hasPrevious = [trState,sdState,cpState].includes(WORKFLOW_STATE.OUTDATED);
   const missingPrerequisites = [];
   if (trState !== WORKFLOW_STATE.READY) missingPrerequisites.push('Technical Report');
   if (sdState !== WORKFLOW_STATE.READY) missingPrerequisites.push('Speaker Design');
@@ -303,8 +312,8 @@ export default function DocumentWorkflowPanel({
   const sdCanAct = sdIsVerificationUnavailable ? (needsUpdate || !verificationError) : isCreatable(sdState);
   const cpCanAct = cpIsVerificationUnavailable ? (needsUpdate || !verificationError) :
     isCreatable(cpState) && (cpState !== WORKFLOW_STATE.PREVIOUS || proposalAvailable);
-  const trActDisabled = disabled || (!trIsVerificationUnavailable && !creation.canCreate);
-  const sdActDisabled = disabled || (!sdIsVerificationUnavailable && !creation.canCreate);
+  const trActDisabled = disabled || (!trIsVerificationUnavailable && !creation.canCreate && !prepareReport);
+  const sdActDisabled = disabled || (!sdIsVerificationUnavailable && !creation.canCreate && !prepareSpeakers);
   const cpActDisabled = disabled || (!cpIsVerificationUnavailable && !proposalAvailable);
   // One short explanation, only while a creation button is held back by the design.
   const creationHint = !creation.canCreate && !loading
@@ -322,8 +331,10 @@ export default function DocumentWorkflowPanel({
     ? (notice.action || "Check again")
     : cpState === WORKFLOW_STATE.OUTDATED ? 'Update Client Proposal' : cpState === WORKFLOW_STATE.FAILED ? 'Retry Client Proposal' : 'Create Client Proposal';
 
-  const trOnAct = trIsVerificationUnavailable ? onUpdateResults : handleTechnicalReportAct;
-  const sdOnAct = sdIsVerificationUnavailable ? onUpdateResults : handleSpeakerDesignAct;
+  const trOnAct = trIsVerificationUnavailable ? onUpdateResults : prepareReport
+    ? () => preparation.start('report') : handleTechnicalReportAct;
+  const sdOnAct = sdIsVerificationUnavailable ? onUpdateResults : prepareSpeakers
+    ? () => preparation.start('speakers') : handleSpeakerDesignAct;
   const cpOnAct = cpIsVerificationUnavailable ? onUpdateResults : handleClientProposalAct;
 
   const cpIsCreated = cpState === WORKFLOW_STATE.READY;
@@ -334,8 +345,8 @@ export default function DocumentWorkflowPanel({
       : null;
   // The existing proposal prerequisite, stated once the system itself is ready
   // (before then the single design hint above already explains what is needed).
-  const cpHint = cpCanAct && !cpIsVerificationUnavailable && !proposalAvailable && creation.canCreate && missingPrerequisites.length > 0
-    ? `Available once the ${missingPrerequisites.join(' and ')} have been created.`
+  const cpHint = cpCanAct && !cpIsVerificationUnavailable && !proposalAvailable && missingPrerequisites.length > 0
+    ? `Available once the ${missingPrerequisites.join(' and ')} ${missingPrerequisites.length === 1 ? 'is' : 'are'} up to date.`
     : null;
 
   return (
@@ -345,26 +356,39 @@ export default function DocumentWorkflowPanel({
         {(needsUpdate || !verificationError) && <button className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
           type="button" disabled={disabled && workflowStatus.designChanged} onClick={onUpdateResults}>{notice.action || "Check again"}</button>}
       </div>}
-      {notice.kind === RESULTS_NOTICE.CURRENT && !combinedCheck && !loading && (
-        <p role="status" className="text-[11px] text-[#8B8378] px-0.5">{notice.message}</p>
+      {updating ? (
+        <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-[#EDF2EF] text-sm text-[#213428]">
+          <span className="animate-spin w-4 h-4 border-2 border-current border-r-transparent rounded-full" aria-hidden="true"/>
+          <span role="status" className="flex-1">{preparation.message}</span>
+          <button type="button" onClick={preparation.cancel} className="px-2 min-h-11 font-semibold">Cancel</button>
+        </div>
+      ) : !loading && !verificationError && !combinedCheck && (
+        <div role="status" className="text-sm text-[#213428] leading-snug py-1">
+          {preparation.message || selection?.message || (prepareReport || prepareSpeakers
+            ? 'Your design has changed. We’ll check the latest results as part of the update.'
+            : !creation.canCreate ? creationHint || creation.message
+            : hasPrevious ? 'Your design has changed. Update the documents you need.' : null)}
+          {selection?.retry && <button type="button" className="ml-4 font-semibold underline underline-offset-4"
+            onClick={selection.retry}>{RESULTS_MESSAGE.UPDATE_ACTION}</button>}
+        </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <DocumentCard
           verifying={loading || (trIsVerificationUnavailable && recovering)}
-          groupNotice={combinedCheck} verifyingLabel={notice.message}
+          groupNotice={combinedCheck || updating} verifyingLabel={notice.message}
           number="1a"
           label="Technical Report"
           icon={FileText}
           state={trState}
           stateLabel={combinedCheck ? null : trLabel}
           reason={combinedCheck ? null : trDisplayReason}
-          canAct={!combinedCheck && trCanAct}
+          canAct={!updating && !combinedCheck && trCanAct}
           actDisabled={trActDisabled}
           actLabel={trActLabel}
           onAct={trOnAct}
           onOpen={technicalReport.record ? () => openStoredPdf(technicalReport.record) : null}
-          openLabel="Open"
-          onSecondary={(trState === WORKFLOW_STATE.READY || freshReport) && canIssueFresh && creation.canCreate ? handleTechnicalReportAct : null}
+          openLabel={trState === WORKFLOW_STATE.OUTDATED ? 'Open previous PDF' : 'Open'}
+          onSecondary={(trState === WORKFLOW_STATE.READY || freshReport) && canIssueFresh && creation.canCreate && !updating ? handleTechnicalReportAct : null}
           secondaryLabel="Create New"
           onDownload={onTrDownload}
           downloadState={trDownloadState}
@@ -372,20 +396,20 @@ export default function DocumentWorkflowPanel({
         />
         <DocumentCard
           verifying={loading || (sdIsVerificationUnavailable && recovering)}
-          groupNotice={combinedCheck} verifyingLabel={notice.message}
+          groupNotice={combinedCheck || updating} verifyingLabel={notice.message}
           number="1b"
           label="Speaker Design"
           icon={Speaker}
           state={sdState}
           stateLabel={combinedCheck ? null : sdLabel}
           reason={combinedCheck ? null : sdDisplayReason}
-          canAct={!combinedCheck && sdCanAct}
+          canAct={!updating && !combinedCheck && sdCanAct}
           actDisabled={sdActDisabled}
           actLabel={sdActLabel}
           onAct={sdOnAct}
           onOpen={speakerDesign.record ? () => openStoredPdf(speakerDesign.record) : null}
-          openLabel="Open"
-          onSecondary={(sdState === WORKFLOW_STATE.READY || freshSchedule) && creation.canCreate && canIssueFresh
+          openLabel={sdState === WORKFLOW_STATE.OUTDATED ? 'Open previous PDF' : 'Open'}
+          onSecondary={(sdState === WORKFLOW_STATE.READY || freshSchedule) && creation.canCreate && canIssueFresh && !updating
             ? () => handleSpeakerDesignAct(true) : null}
           secondaryLabel="Create New"
           onDownload={onSdDownload}
@@ -393,34 +417,26 @@ export default function DocumentWorkflowPanel({
         />
       </div>
 
-      {!loading && !verificationError && !creation.canCreate && !creationHint && (trState===WORKFLOW_STATE.READY || sdState===WORKFLOW_STATE.READY) &&
-        <p role="status" className="text-sm text-[#555650]">{creation.message}</p>}
-      {creationHint && (
-        <p className="text-[11px] text-[#8B8378] leading-snug px-0.5" role="status">
-          {selection?.message || creationHint}
-          {selection?.retry && <button type="button" className="ml-4 font-semibold text-[#213428] underline underline-offset-4"
-            onClick={selection.retry}>{RESULTS_MESSAGE.UPDATE_ACTION}</button>}
-        </p>
-      )}
+
 
       <DocumentCard
         verifying={loading || (cpIsVerificationUnavailable && recovering)}
-        groupNotice={combinedCheck} verifyingLabel={notice.message}
+        groupNotice={combinedCheck || updating} verifyingLabel={notice.message}
         number="2"
         label="Client Proposal"
         icon={Presentation}
         state={cpState}
         stateLabel={combinedCheck ? null : cpLabel}
         reason={combinedCheck ? null : cpDisplayReason}
-        canAct={!combinedCheck && cpCanAct}
+        canAct={!updating && !combinedCheck && cpCanAct}
         actDisabled={cpActDisabled}
         hint={cpHint}
         actLabel={cpActLabel}
         onAct={cpOnAct}
         onOpen={clientProposal.record ? () => openStoredPdf(clientProposal.record) : null}
-        openLabel="Open"
+        openLabel={cpState === WORKFLOW_STATE.OUTDATED ? 'Open previous PDF' : 'Open'}
         primary={proposalAvailable && !cpIsCreated}
-        onSecondary={cpIsCreated ? handleClientProposalAct : null}
+        onSecondary={!updating && cpIsCreated ? handleClientProposalAct : null}
         secondaryLabel={cpIsCreated ? 'Create New' : null}
         onDownload={onCpDownload}
         downloadState={cpDownloadState}
