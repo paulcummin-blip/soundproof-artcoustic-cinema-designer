@@ -71,4 +71,7 @@ for(const [n,before,after] of cinemas){
   }
   data.push(result);
 }
+const alternative=[];
+for(const q of [1,2,4]) alternative.push(await assess(layout(5,[3.11,4.64]),q,null));
+data[1].alternative={entries:alternative,leading:[...alternative].sort((a,b)=>compareBestAvailable(a.score,b.score))[0].quantity};
 writeFileSync(process.argv[2],JSON.stringify(data));
