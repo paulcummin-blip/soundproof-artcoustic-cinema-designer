@@ -699,7 +699,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         })),
       });
       if (/preview|sandbox|localhost/.test(window.location.hostname) && response?.data?.writing_review) {
-        console.info('[proposal] validated draft', response.data.writing_review);
+        console.info('[proposal] validated draft', response.data.writing_review, response.data.editorial_review, (response.data.editorial_sections||[]).join(','));
       }
       const proposalId = response?.data?.proposal_id;
       if (proposalId) {
