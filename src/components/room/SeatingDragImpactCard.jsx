@@ -40,7 +40,8 @@ function motionLabel(motion, fmt) {
   if (kind === 'sub') return 'Subwoofer';
   if (kind === 'roomElement') return 'Room element';
   if (kind === 'projector') return 'Projector';
-  return item?.role || 'Speaker';
+  if (kind === 'speaker') return item?.role || 'Speaker';
+  return item?.role || 'Moving';
 }
 
 function Change({change, count, detail}) {
