@@ -63,7 +63,7 @@ function CreateAction({ label, state, primary, onAct, disabled = false }) {
       <Button
         type="button"
         disabled
-        className="w-full h-9 text-[12px] font-semibold bg-[#ECEAE5] text-[#A39A88] border border-[#E2DED7] opacity-100"
+        className="w-full min-h-11 text-[13px] font-semibold bg-[#ECEAE5] text-[#A39A88] border border-[#E2DED7] opacity-100"
       >
         {label}
         <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
@@ -74,7 +74,7 @@ function CreateAction({ label, state, primary, onAct, disabled = false }) {
     return (
       <Button
         type="button"
-        className="w-full h-9 text-[12px] font-semibold border-0"
+        className="w-full min-h-11 text-[13px] font-semibold border-0"
         style={{ background: '#213428', color: '#FFFFFF' }}
         onClick={onAct}
       >
@@ -88,7 +88,7 @@ function CreateAction({ label, state, primary, onAct, disabled = false }) {
     <Button
       type="button"
       variant="outline"
-      className="w-full h-9 text-[12px] font-semibold border-[#213428] text-[#213428] hover:bg-[#F4F7F4]"
+      className="w-full min-h-11 text-[13px] font-semibold border-[#213428] text-[#213428] hover:bg-[#F4F7F4]"
       onClick={onAct}
     >
       {(isRetry || isVerify) && <RefreshCw className="w-3.5 h-3.5 mr-1.5" />}
@@ -176,6 +176,24 @@ export default function DocumentCard({
       </div>
     );
   }
+  // Lead with the next action. The existing PDF remains available as a link.
+  if (state === WORKFLOW_STATE.OUTDATED) {
+    return (
+      <section className="rounded-lg border border-[#E2DED7] bg-white px-3 py-3 flex flex-col gap-2">
+        <div className="flex gap-2 items-center flex-wrap">
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-semibold text-white bg-[#213428]">{number}</span>
+          <h3 className="text-xs font-semibold tracking-wide uppercase flex-1 text-[#213428]">{label}</h3>
+          {onOpen && <button type="button" onClick={onOpen} className="text-xs text-[#48574F] underline underline-offset-4 py-2">{openLabel}</button>}
+        </div>
+        {hint && actDisabled ? <p className="text-sm text-[#555650]">{hint}</p> :
+          canAct && <CreateAction label={actLabel} state={state} primary={primary} onAct={onAct} disabled={actDisabled}/>}
+        {reason && <details className="text-xs text-[#625143]">
+          <summary className="cursor-pointer py-1">What changed?</summary>
+          <p className="pt-1">{reason}</p>
+        </details>}
+      </section>
+    );
+  }
   const isCreated = state === WORKFLOW_STATE.READY;
   const showDescription = !isCreated && Boolean(description);
   const badge = badgeClass(state);
@@ -256,11 +274,6 @@ export default function DocumentCard({
       {reason && state === WORKFLOW_STATE.FAILED && (
         <p className="text-[10px] text-[#B23A3A] leading-snug">{reason}</p>
       )}
-      {state === WORKFLOW_STATE.OUTDATED && (
-        <p className="text-[10px] text-[#B37A2B] leading-snug">
-          {reason || 'Results need updating.'}
-        </p>
-      )}
       {groupNotice && !onOpen && state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE && (
         <p className="text-xs text-[#555650]">Creation is paused until the saved results can be verified.</p>
       )}
@@ -269,7 +282,7 @@ export default function DocumentCard({
           {reason || 'Results need updating.'}
         </p>
       )}
-      {onOpen && (state === WORKFLOW_STATE.OUTDATED || state === WORKFLOW_STATE.FAILED || state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE) && (
+      {onOpen && (state === WORKFLOW_STATE.FAILED || state === WORKFLOW_STATE.VERIFICATION_UNAVAILABLE) && (
         <button
           type="button"
           onClick={onOpen}
