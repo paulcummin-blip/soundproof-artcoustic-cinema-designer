@@ -622,6 +622,7 @@ export default async function(req) {
     await reportOperationProgress(base44, { operation_id: request_id, stage: 'writing_proposal' });
     const attempt = await runProposalCopyGeneration({
       automaticRedraft: true,
+      editorialReview: true,
       proposal,
       projectId: project_id,
       accountId: effectiveAccountId,
@@ -814,6 +815,8 @@ export default async function(req) {
       proposal: completedProposal,
       section_count: sectionRecords.length,
       status: 'generated',
+      editorial_review: attempt.editorial?.status || null,
+      editorial_sections: attempt.editorial?.changed || [],
       writing_review: attempt.correction?.succeeded ? attempt.correction.reason : 'first_pass',
       idempotent_replay: false,
     });
