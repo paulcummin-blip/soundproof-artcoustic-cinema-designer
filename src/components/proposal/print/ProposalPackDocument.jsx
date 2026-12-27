@@ -98,7 +98,7 @@ export default function ProposalPackDocument({
   const clientName = projectClientName?.trim() || null;
   const snapshot = source ? {...source, project: {...source.project, project_name: projectName?.trim() || null, client_name: clientName, project_reference: projectReference?.trim() || null}} : null;
   const reportType = proposal?.proposal_type;
-  const reportTypeLabel = getProposalTypeLabel(reportType);
+  const reportTypeLabel = reportType === 'system_summary' ? 'Your Cinema Proposal' : getProposalTypeLabel(reportType);
   // Held across renders, so a placement rule that is broken is reported once
   // rather than on every re-render of the editor.
   const reportedPlanRef = React.useRef(null);
@@ -462,7 +462,7 @@ export default function ProposalPackDocument({
       // one the duplicate-heading rule matches on.
       const displayTitle = resolveSectionTitle(section.section_type, title, reportType);
       const body = prepareSectionBody(section.body, {
-        title,
+        title: displayTitle,
         sectionType: section.section_type,
         dealerAuthored: Boolean(section.last_user_edited_at),
         // The printed page is prose only outside the single evidence table: a
@@ -607,7 +607,8 @@ export default function ProposalPackDocument({
       // Experience heading, which already names this part of the document. Their
       // own headings carry the structure's name alone: the repeated "Design"
       // label is printed nowhere in the group, on either of the sheets it needs.
-      const sectionKicker = isPillarSection(section.section_type) ? null : 'Design';
+      const sectionKicker = isPillarSection(section.section_type) ? null
+        : reportType === 'system_summary' && section.section_type === 'overall_design' ? 'The Design' : 'Design';
       const header = (
         <ProposalPageHeader
           number={continuesOpenSheet ? null : takeNumber()}
