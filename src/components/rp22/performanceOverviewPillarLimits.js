@@ -93,7 +93,7 @@ const accumulate = (rank, limiter, worstRef, limitersRef) => {
   if (rank === worstRef.value) limitersRef.push(limiter);
 };
 
-export function buildPillarOverview(liveSummary) {
+export function buildPillarOverview(liveSummary, categories = PARAM_CATEGORIES) {
   const out = {};
   for (const pillar of PILLAR_ORDER) {
     const [lo, hi] = PILLAR_RANGES[pillar];
@@ -106,7 +106,7 @@ export function buildPillarOverview(liveSummary) {
       if (p.id < lo || p.id > hi) continue;
       // Confirm the catalog pillar matches the range (defensive; the range is
       // the authority for the overview grouping).
-      if (PARAM_CATEGORIES[p.id] !== pillar) continue;
+      if (categories[p.id] !== pillar) continue;
       // Assumed parameters (P15, P21) are excluded from this overview's
       // limiting calculation and hover detail. They are not measured design
       // results a designer can improve, so they must never limit a pillar here.
