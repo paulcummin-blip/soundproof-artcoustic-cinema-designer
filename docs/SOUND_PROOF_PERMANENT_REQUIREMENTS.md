@@ -1505,6 +1505,12 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 - One authority: `src/components/utils/subwooferMounting.js`.
 - **Enforced by** `test/seat10h-installation.test.mjs` and `test/seat10h-height-consistency.test.mjs`.
 
+## 25. Direct movement of seats and subwoofers (SEAT-10K, 27 December 2026)
+
+- With the Bass Seating Guide active, dragging a selected seat moves only that seat along the room length; dragging an unselected seat moves its row. A single-seat move never changes the stored row or block position. Outside the Guide, the block moves as before.
+- In Front Elevation a vertical drag changes only the held subwoofer's height. Horizontal pairing remains, and Side Elevation still adjusts the group's height.
+- **Enforced by** `test/seat10k-interaction.test.mjs`.
+
 ## 22. Client Proposal Method page (REPORT-06D, 26 December 2026)
 
 - "What makes great cinema sound?" (section identifier, METHOD, heading, two-column introduction, Spatial Resolution, Dynamic Range, Timbre Matching and A considered approach) occupies ONE complete A4 page in every Client Proposal that carries it. The following section starts on a fresh page.

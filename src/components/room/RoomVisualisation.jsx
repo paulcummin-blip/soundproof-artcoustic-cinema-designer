@@ -1460,8 +1460,8 @@ const byId = useEntitiesById({
     if (scoped) props.onGuideSeatCommit?.();
     onSetSeatingPositions(draftSeats.map(s => scoped && !moved(s) ? s : { ...s, positionSource: 'user' }));
 
-    // Sync seatingBlockOffset and rowCentersM from the committed positions
-    if (appState?.setSeatingBlockOffset || appState?.setRowCentersM) {
+    // Sync the row position, never from one seat: a rebuild would move the others to follow it.
+    if (baseline?.scope !== 'single' && (appState?.setSeatingBlockOffset || appState?.setRowCentersM)) {
       const row1Seats = draftSeats.filter(s => s.rowNumber === 1);
       const refSeats = row1Seats.length > 0 ? row1Seats : [draftSeats[0]];
       const newRow1Y = Math.round(

@@ -198,11 +198,8 @@ export default function FrontElevation({ dimensions, screen, placedSpeakers = []
         const otherIdx = 1 - drag.subIndex;
         const otherCurrent = subItemsRef.current[otherIdx];
         liveMap[otherIdx] = { x: rW - snappedX, z: liveDragSubsRef.current?.[otherIdx]?.z ?? otherCurrent?.z ?? snappedZ };
-      } else if (totalFrontSubs === 2 && drag.axisLocked === 'z') {
-        const otherIdx = 1 - drag.subIndex;
-        const otherCurrent = subItemsRef.current[otherIdx];
-        liveMap[otherIdx] = { x: liveDragSubsRef.current?.[otherIdx]?.x ?? otherCurrent?.x ?? snappedX, z: snappedZ };
       }
+      // A height drag moves only the cabinet held: each keeps its own height.
       liveDragSubsRef.current = liveMap;
       setLiveDragSubs({ ...liveMap });
     } else {
