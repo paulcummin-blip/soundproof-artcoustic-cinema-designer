@@ -28,7 +28,7 @@ import { evaluateCanonicalBassAuthority } from "@/components/utils/canonicalBass
 import { resolveSubwooferBassCapability } from "@/components/utils/speakerModelResolver";
 import { MODELS, normaliseModelKey } from "@/components/models/speakers/registry";
 import { BASS_NORMALIZED_PHYSICS_DEFAULTS } from "../bassPhysicsDefaults";
-import { mountedBottomHeightM } from "@/components/utils/subwooferMounting";
+import { isFrontWallPosition, mountedBottomHeightM } from "@/components/utils/subwooferMounting";
 import { STAGE2_PRODUCT_ENGINEERING_VERSION, STAGE2_CANONICAL_VERSION } from "./stage2Constants";
 import { deriveCentreZ, getCabinetHeightM } from "@/components/utils/subwooferInstanceMigration";
 import { resolveCabinetCentre, validateCabinetBoundary, validateCabinetOverlap, COORDINATE_SPACE } from "./installableWallCentreAuthority";
@@ -93,7 +93,8 @@ export function buildStage2Sources(finalist, roomDims, selectedSubModel, amplifi
     const modelKey = normaliseModelKey(source?.modelKey || source?.model || fallbackModelKey);
     const bottomHeightM = Number.isFinite(Number(source?.bottomHeightM))
       ? Math.max(0, Number(source.bottomHeightM))
-      : mountedBottomHeightM(Number(source?.yNorm) <= 0, subwooferBottomHeightM);
+      : mountedBottomHeightM(isFrontWallPosition(Number(source?.yNorm) * L, modelKey), subwooferBottomHeightM,
+        { x: Number(source?.xNorm) * W, y: Number(source?.yNorm) * L }, roomDims);
     const group = Number(source?.yNorm) < 0.5 ? "front" : "rear";
     const orientation = source?.orientation
       || (group === "front" ? frontOrientation : rearOrientation)

@@ -1,4 +1,5 @@
 import { mirrorPairs, linkedSettings } from "../improveBassV2/electronicSymmetry";
+import { installedBottomHeights } from "@/components/utils/subwooferMounting";
 import { PERSISTENCE_OUTCOME as OUTCOME, isEditingUnavailable } from "../persistenceOutcome.js";
 import { getSaveMode } from "@/components/state/sharedProjectSave.js";
 import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
@@ -795,7 +796,7 @@ export default function OptimiseAndCalculate({
         frontSubsCfg,
         rearSubsCfg,
         amplifierPowerPerSubW: resolvedAmplifierPowerPerSubW,
-        subwooferBottomHeightM: frontSubsCfg?.bottomHeightM ?? rearSubsCfg?.bottomHeightM ?? 0,
+        subwooferBottomHeightM: installedBottomHeights(subInstancesRef.current),
         appState,
       });
 

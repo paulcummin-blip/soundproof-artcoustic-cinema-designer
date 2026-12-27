@@ -3,6 +3,7 @@ import { buildStage2Sources } from '../stage2/stage2CanonicalEvaluation.js';
 import { electronicContext, stable } from "../optimiseWorkflow/electronicApplication.js";
 import { validateConfirmedCandidate, validatePublishedBaseline, effectiveConfigurationKey, validateCandidateForRun } from "./confirmedCandidateValidity.js";
 import { currentPlacementFailure, findCurrentRawTransfer } from "./currentPlacementEvidence.js";
+import { deriveCentreZ } from "@/components/utils/subwooferInstanceMigration";
 import { extractAuthorityForComparison } from "./currentAuthorityComparison.js";
 import { selectConfirmedRecommendations } from "./confirmedRecommendationSelection.js";
 import { bindTuningToSourceIds } from "./improveBassV2ApplyCalibration.js";
@@ -279,12 +280,17 @@ export function gatherCandidates({
       groups,
     });
     if (!practicality.practical) continue;
+    // Moved subwoofers keep their own heights on Apply, so an earlier calculation
+    // is reused only when it stood them at those heights.
+    const installed = (subwooferInstances || []).filter((i) => i?.enabled !== false);
     const cached = cachedTransfers.get(finalist.id);
+    const atInstalledHeights = cached?.sources?.every((source, i) =>
+      Math.abs(Number(source.z) - deriveCentreZ(installed[i])) <= 1e-6);
     candidates.push({
       id: finalist.id,
       finalist,
       isCurrent: false,
-      rawTransfer: cached || null,
+      rawTransfer: atInstalledHeights ? cached : null,
       practicality: PLACEMENT_PRACTICALITY.PRACTICAL,
     });
   }

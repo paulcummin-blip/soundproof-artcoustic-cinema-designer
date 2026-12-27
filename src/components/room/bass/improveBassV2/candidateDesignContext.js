@@ -23,6 +23,7 @@
 // confirmed result is associated with the candidate, not the installed design.
 
 import { normaliseModelKey } from "@/components/utils/modelKeyNormaliser";
+import { isFrontWallPosition, mountedBottomHeightM } from "@/components/utils/subwooferMounting";
 
 /**
  * Maximum cross-quantity candidates evaluated per requested quantity.
@@ -60,9 +61,6 @@ export function buildCandidateDesignContext({
   const safeCoords = Array.isArray(coordinates) ? coordinates : [];
   const sourceIds = safeCoords.map((_, i) => `cand-${finalistId}-src-${i + 1}`);
   const modelKey = normaliseModelKey(selectedSubModel);
-  const fallbackHeight = Number.isFinite(Number(subwooferBottomHeightM))
-    ? Math.max(0, Number(subwooferBottomHeightM))
-    : 0;
 
   // Synthetic instances for effectiveConfigurationKey and future Apply paths.
   // These mirror the snapshot.allInstances format so the existing configuration
@@ -76,7 +74,8 @@ export function buildCandidateDesignContext({
       y: Number(coord?.y) || 0,
       z: 0,
     },
-    bottomHeightM: fallbackHeight,
+    // A matched installed position keeps its height; otherwise the wall convention.
+    bottomHeightM: mountedBottomHeightM(isFrontWallPosition(coord?.y, modelKey), subwooferBottomHeightM, coord),
     rotationDeg: 0,
     delayMs: 0,
     gainDb: 0,
@@ -91,7 +90,7 @@ export function buildCandidateDesignContext({
     sourceIds,
     instances,
     selectedSubModel: modelKey,
-    subwooferBottomHeightM: fallbackHeight,
+    subwooferBottomHeightM,
     seatingPositions: Array.isArray(seatingPositions) ? seatingPositions : [],
     rspPosition: rspPosition || null,
     crossover: crossover || null,

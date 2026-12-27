@@ -1,4 +1,5 @@
 import { completedPlanFailure } from "../optimiserPlan/completedPlanSave.js";
+import { installedBottomHeights } from "@/components/utils/subwooferMounting";
 // useRunOptimisationPlan.js
 // ---------------------------------------------------------------------------
 // The Bass Optimiser run — EVIDENCE ONLY.
@@ -258,7 +259,7 @@ export default function useRunOptimisationPlan({
         frontSubsCfg,
         rearSubsCfg,
         amplifierPowerPerSubW,
-        subwooferBottomHeightM: frontSubsCfg?.bottomHeightM ?? rearSubsCfg?.bottomHeightM ?? 0,
+        subwooferBottomHeightM: installedBottomHeights(subInstancesRef.current),
         appState,
         // THIS RUN OWNS ITS OWN PUBLICATION. It saves the evaluated plan, so the
         // recommendation is published ONCE — by the step below, with the plan

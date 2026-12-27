@@ -35,7 +35,7 @@
 // ---------------------------------------------------------------------------
 
 import { generateStableId } from "@/components/utils/stableIdGenerator";
-import { isFrontWallPosition, mountedBottomHeightM } from "@/components/utils/subwooferMounting";
+import { isAtPosition, isFrontWallPosition, mountedBottomHeightM } from "@/components/utils/subwooferMounting";
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
 import { validateCabinetBoundary } from "@/components/room/bass/stage2/installableWallCentreAuthority";
 import { getCabinetWidthM, getCabinetDepthM } from "@/components/utils/subwooferInstanceMigration";
@@ -183,19 +183,14 @@ export function buildQuantityApplyInstances({
   // explicitly so they are created for themselves, not for an index inferred
   // from the match count.
   const usedInstanceIds = new Set();
+  // Enabled cabinets first; the same position rule the assessment used for heights.
+  const candidatesForMatch = [...current].sort((a, b) => (a?.enabled === false) - (b?.enabled === false));
   const assignments = targetCoords.map((coord) => {
-    for (const instance of current) {
-      if (usedInstanceIds.has(instance.id)) continue;
-      const ix = Number(instance?.position?.x);
-      const iy = Number(instance?.position?.y);
-      if (!Number.isFinite(ix) || !Number.isFinite(iy)) continue;
-      if (Math.abs(ix - Number(coord.x)) <= POSITION_TOLERANCE_M
-        && Math.abs(iy - Number(coord.y)) <= POSITION_TOLERANCE_M) {
-        usedInstanceIds.add(instance.id);
-        return { kind: "match", instance };
-      }
-    }
-    return { kind: "create" };
+    const instance = candidatesForMatch.find((i) => !usedInstanceIds.has(i.id) && i?.position
+      && isAtPosition(i.position, coord, i, defaults.roomDims));
+    if (!instance) return { kind: "create" };
+    usedInstanceIds.add(instance.id);
+    return { kind: "match", instance };
   });
 
   // ---- Second pass: build the enabled arrangement in candidate order.

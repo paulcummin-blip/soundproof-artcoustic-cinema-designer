@@ -24,7 +24,7 @@ export default function useBassSeatingGuide(enabled, state, seats, range, moving
   const ready = preliminary && physicsOptions && rspPosition && committedSeats?.length &&
     [widthM, lengthM, heightM, rspPosition.y].every(n => Number.isFinite(n) && n > 0);
   const room = ready ? {widthM, lengthM, heightM, bottomHeights:
-    installedBottomHeights(state.subwooferInstances, state.frontSubsCfg, state.rearSubsCfg)} : null;
+    installedBottomHeights(state.subwooferInstances)} : null;
   const screenWidthM = ready ? resolveEffectiveViewableDimsM(screen).widthM : null;
   const scope = ready ? JSON.stringify([shared?.scopeId, state.activeVersionId]) : null;
   const base = ready ? JSON.stringify({version: PLAN_VERSION, scope, physicsOptions, rspPosition,

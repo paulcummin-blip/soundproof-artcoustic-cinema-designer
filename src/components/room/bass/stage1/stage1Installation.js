@@ -14,8 +14,9 @@ export function stage1Installation(roomDims) {
   const {widthM, lengthM, heightM} = roomDims;
   const screenWidthM = roomDims.screenWidthM > 0 ? roomDims.screenWidthM : widthM;
   const footprint = s => stage1CabinetPlacement({x: s.xNorm * widthM, y: s.yNorm * lengthM}, roomDims);
-  // The designer's own heights where set, otherwise the convention.
-  const bottom = s => mountedBottomHeightM(s.yNorm === 0, roomDims.bottomHeights);
+  // An installed subwoofer keeps its own height; a new position takes the convention.
+  const bottom = s => mountedBottomHeightM(s.yNorm === 0, roomDims.bottomHeights,
+    {x: s.xNorm * widthM, y: s.yNorm * lengthM}, roomDims);
 
   // Wall mounted on any wall. Front-wall cabinets stay behind the screen.
   const accept = ({sources}) => sources.every(s => {

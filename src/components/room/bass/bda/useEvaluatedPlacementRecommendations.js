@@ -103,7 +103,7 @@ export function deriveEvaluatedInputs({
   amplifierPowerPerSubW,
 }) {
   const selectedSubModel = normaliseModelKey(frontSubsCfg?.model || rearSubsCfg?.model) || null;
-  const subwooferBottomHeightM = installedBottomHeights(subwooferInstances, frontSubsCfg, rearSubsCfg);
+  const subwooferBottomHeightM = installedBottomHeights(subwooferInstances);
   const frontOrientation = frontSubsCfg?.orientation ?? null;
   const rearOrientation = rearSubsCfg?.orientation ?? null;
   const currentQuantity = (Array.isArray(subwooferInstances) ? subwooferInstances : [])
@@ -159,7 +159,7 @@ export function useEvaluatedPlacementRecommendations({
   const versionId = appState?.activeVersionId || null;
   // Front cabinets stay behind the screen, exactly as in the Bass Seating Guide.
   const screenWidthM = resolveEffectiveViewableDimsM(appState?.screen).widthM;
-  const bottomHeights = installedBottomHeights(subwooferInstances, frontSubsCfg, rearSubsCfg);
+  const bottomHeights = installedBottomHeights(subwooferInstances);
   const roomDims = useMemo(() => projectRoomDims && { ...projectRoomDims, screenWidthM, bottomHeights },
     [projectRoomDims, screenWidthM, bottomHeights]);
   const explicitAction = useBassHeavyAction(projectId, versionId);

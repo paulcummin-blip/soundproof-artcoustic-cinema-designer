@@ -62,6 +62,7 @@ import { buildCandidateDesignContext, validationContextForCandidate } from "./ca
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
 import { validateCoordinatedRspAuthority, attachRspAuthority } from "./coordinatedRspAuthority.js";
 import { validateCandidateCabinets } from "../stage2/physicalCandidateGeometry.js";
+import { isFrontWallPosition, mountedBottomHeightM } from "@/components/utils/subwooferMounting";
 
 // Bounded search contract — a small, topology-diverse set so the search
 // stays fast and the shortlist is cheap to confirm canonically.
@@ -505,7 +506,7 @@ export async function runCoordinatedPhysicalSearch(ctx) {
         },
         bottomHeightM: Number.isFinite(Number(inst.bottomHeightM))
           ? Number(inst.bottomHeightM)
-          : (Number.isFinite(Number(subwooferBottomHeightM)) ? Number(subwooferBottomHeightM) : 0),
+          : mountedBottomHeightM(isFrontWallPosition(coord?.y, inst.model || selectedSubModel), subwooferBottomHeightM, coord),
         rotationDeg: Number(inst.rotationDeg) || 0,
         orientation: inst.orientation ?? null,
       };
@@ -570,7 +571,7 @@ function injectCandidateSourceIds(finalist, designContext) {
       modelKey: source?.modelKey || designContext.selectedSubModel || null,
       bottomHeightM: Number.isFinite(Number(source?.bottomHeightM))
         ? Number(source.bottomHeightM)
-        : designContext.subwooferBottomHeightM,
+        : designContext.instances?.[index]?.bottomHeightM,
     })),
   };
 }

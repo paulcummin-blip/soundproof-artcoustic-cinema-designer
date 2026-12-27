@@ -133,7 +133,7 @@ export function arrangementMatchesOption(instances, option) {
   // Cabinet height: every enabled cabinet matches the assessed height for its wall.
   const heightOk = currentSources.every(
     (s) => Number.isFinite(s.bottomHeightM) && approxEqual(s.bottomHeightM,
-      mountedBottomHeightM(isFrontWallPosition(s.y, s.model), option.bottomHeightM), 0.01),
+      mountedBottomHeightM(isFrontWallPosition(s.y, s.model), option.bottomHeightM, s), 0.01),
   );
   if (!heightOk) return false;
 
@@ -346,6 +346,7 @@ export default function EvaluatedLayoutCards({
       defaults: {
         model: option.model || frontSubsCfg?.model || rearSubsCfg?.model || null,
         bottomHeightM: option.bottomHeightM,
+        roomDims,
         // Per-group cabinet axis orientation, resolved the SAME way Stage 2
         // resolves it (front group → frontSubsCfg.orientation, rear group →
         // rearSubsCfg.orientation). Never a facing rotation.
