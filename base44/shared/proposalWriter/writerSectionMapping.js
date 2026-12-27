@@ -236,7 +236,10 @@ export function writerDraftsFromProposalSectionBody({
   const headings = writerSections.map((id) => {
     const title = titleById.get(id) || id;
     const expression = new RegExp(`<h2[^>]*>\\s*${escapedPattern(title)}\\s*<\\/h2>`, 'i');
-    const match = expression.exec(String(body || ''));
+    // Retain the exact three-part structure of proposals saved before the new chapter names.
+    const legacy = mode === 'single' ? { decision_summary: 'Design Summary', what_stays_same: 'Design Overview', what_changes: 'Why This Specification' }[id] : null;
+    const match = expression.exec(String(body || '')) || (legacy
+      ? new RegExp(`<h2[^>]*>\\s*${escapedPattern(legacy)}\\s*<\\/h2>`, 'i').exec(String(body || '')) : null);
     if (!match) throw new Error(`Proposal section is missing the validated heading: ${title}.`);
     return { id, title, index: match.index, end: match.index + match[0].length };
   });
