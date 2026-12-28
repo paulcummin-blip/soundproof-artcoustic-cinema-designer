@@ -255,11 +255,12 @@ export function applyPlacementPreset(instances, group, cfg, roomDims) {
   const leftToRight = [...enabledGroupInstances].sort((a, b) => a.position.x - b.position.x);
   return instances.map((inst) => {
     if (inst?.legacyGroup !== group || inst.enabled === false) return inst;
-    const position = presetPosition(inst, cfg, group, widthM, lengthM, qty, leftToRight.indexOf(inst));
+    const wallInstance = inst.positionSource === "discovery" ? {...inst, rotationDeg:group==="rear"?180:0} : inst;
+    const position = presetPosition(wallInstance, cfg, group, widthM, lengthM, qty, leftToRight.indexOf(inst));
     if (qty === 1 && ["corners", "quarter", "third", "midpoint"].includes(cfg?.placementMode)) {
       // A single cabinet uses the same wall fractions as a pair, on its
       // existing side of the room. Centre remains an explicit choice.
-      const { halfX } = cabinetFootprint(inst.model, inst.orientation ?? cfg?.orientation, inst.rotationDeg);
+      const { halfX } = cabinetFootprint(inst.model, inst.orientation ?? cfg?.orientation, wallInstance.rotationDeg);
       const fraction = { corners: 0, quarter: .25, third: 1/3, midpoint: .5 }[cfg.placementMode];
       const x = widthM * (inst.position.x > widthM / 2 ? 1 - fraction : fraction);
       position.x = clampCentre(x, widthM, halfX);
@@ -268,6 +269,7 @@ export function applyPlacementPreset(instances, group, cfg, roomDims) {
       ...inst,
       position: { ...inst.position, ...position },
       positionSource: "default",
+      rotationDeg:wallInstance.rotationDeg,
     };
   });
 }

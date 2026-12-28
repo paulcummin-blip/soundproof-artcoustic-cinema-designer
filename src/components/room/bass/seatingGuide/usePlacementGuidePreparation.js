@@ -10,25 +10,31 @@ import {wantFields} from './fieldService';
 // canonical quantity helper may restore their geometry in an alternative.
 export function usePlacementGuideModel(state) {
   const shared=useOptionalSharedBassResults();
-  const [{quantity,picks},update]=useGuideSettings();
+  const [{quantity,picks,discoverySelected},update]=useGuideSettings();
   const physics=shared?.authoritative?.normalizedPhysicsOptions;
   const physicalIdentity=JSON.stringify({isProjectHydrationReady:state?.isProjectHydrationReady,
     subwooferInstancesStatus:state?.subwooferInstancesStatus,roomDims:state?.roomDims,
-    subwooferInstances:state?.subwooferInstances?.map(({id,model,enabled,position,bottomHeightM,orientation,rotationDeg,legacyGroup,orientationAuthority})=>
-      ({id,model,enabled,position,bottomHeightM,orientation,rotationDeg,legacyGroup,orientationAuthority})),
+    subwooferInstances:state?.subwooferInstances?.map(({id,model,enabled,position,bottomHeightM,orientation,rotationDeg,legacyGroup,orientationAuthority,positionSource})=>
+      ({id,model,enabled,position,bottomHeightM,orientation,rotationDeg,legacyGroup,orientationAuthority,positionSource})),
     frontSubsCfg:{placementMode:state?.frontSubsCfg?.placementMode},rearSubsCfg:{placementMode:state?.rearSubsCfg?.placementMode}});
   const physicsIdentity=JSON.stringify(physics);
   const catalog=useMemo(()=>buildPlacementGuideCatalog(JSON.parse(physicalIdentity),physicsIdentity?JSON.parse(physicsIdentity):null),[physicalIdentity,physicsIdentity]);
-  return {...resolvePlacementGuide(catalog,quantity,picks),preliminary:catalog?.preliminary,quantity,update};
+  const standardKeys=useMemo(()=>{
+    const roomDims=JSON.parse(physicalIdentity).roomDims;
+    if(!catalog||!physicsIdentity)return [];
+    const ref=buildPlacementGuideCatalog({roomDims,isProjectHydrationReady:true,subwooferInstancesStatus:'valid',subwooferInstances:[]},JSON.parse(physicsIdentity));
+    return ref?.entries.map(e=>e.key).sort()||[];
+  },[physicalIdentity,physicsIdentity,catalog]);
+  return {standardKeys,...resolvePlacementGuide(catalog,quantity,picks,discoverySelected),preliminary:catalog?.preliminary,quantity,update};
 }
 
 // Persistent owner inside Room Designer, including when the guide is disabled
 // or an elevation is showing. One background worker, active selection priority.
 export default function PlacementGuidePreparation({state}) {
-  const {current,keys,layouts}=usePlacementGuideModel(state);
+  const {current,keys,layouts,standardKeys}=usePlacementGuideModel(state);
   const key=current?.key ?? null;
-  const all=JSON.stringify(keys);
-  const discoveryKeys=JSON.stringify([...keys].sort());
+  const all=JSON.stringify([...new Set([...keys,...standardKeys])]);
+  const discoveryKeys=JSON.stringify(standardKeys);
   useEffect(()=>watchDiscovery(JSON.parse(discoveryKeys)),[discoveryKeys]);
   const layoutJson=layouts?JSON.stringify(layouts):null;
   const visible=Boolean(state?.showRoomModesOverlay);

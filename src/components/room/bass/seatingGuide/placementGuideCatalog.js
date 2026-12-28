@@ -1,6 +1,6 @@
 import { canPlanBass } from './guideInputs';
 import { layoutCandidates, layoutOf, matchesLayout } from './layoutSelection';
-import { stage1Installation } from '../stage1/stage1Installation';
+import { stage1Installation, planningHeightM } from '../stage1/stage1Installation';
 import { installedBottomHeights } from '@/components/utils/subwooferMounting';
 import { bassInputAdapter } from '@/components/utils/subwooferInstanceMigration';
 import { hasDrawableSubwooferModel } from '@/components/utils/subwooferDrawingAuthority';
@@ -88,7 +88,10 @@ export function buildPlacementGuideCatalog(state, physicsOptions) {
       }
       entries.push(...byLayout.values());
     }
-    return {preliminary:true,entries};
+    const active=state.subwooferInstances.filter(i=>i.enabled!==false);
+    const applied=active.length&&active.every(i=>i.positionSource==='discovery')
+      ? entry(active.length,defaultPick(active.length),active.map(i=>({x:i.position.x,y:i.position.y,z:Number(i.bottomHeightM)+planningHeightM/2}))) : null;
+    return {preliminary:true,entries,applied};
   }
   const current = knownSources(state.subwooferInstances);
   if (!current) return null; // Unknown product: no reference geometry substitution.
@@ -96,14 +99,15 @@ export function buildPlacementGuideCatalog(state, physicsOptions) {
   return {preliminary:false,current:entry(current.length,{location: state.subwooferInstances.some(i=>i.enabled!==false&&i.legacyGroup==='front') ? (state.subwooferInstances.some(i=>i.enabled!==false&&i.legacyGroup==='rear')?'both':'front') : 'rear'},current),entries:alternatives};
 }
 
-export function resolvePlacementGuide(catalog, quantity, picks) {
+export function resolvePlacementGuide(catalog, quantity, picks, discoverySelected) {
   if (!catalog) return {current:null,keys:[],layouts:null};
   const selectedQuantity = catalog.preliminary ? quantity : catalog.current.quantity;
   const options = catalog.entries.filter(e=>e.quantity===selectedQuantity);
   const pick = picks?.[selectedQuantity];
-  const current = catalog.preliminary ? (options.find(e=>pick&&matchesLayout(e.layout,pick)) ||
+  const standard = catalog.preliminary ? (options.find(e=>pick&&matchesLayout(e.layout,pick)) ||
     options.find(e=>matchesLayout(e.layout,defaultPick(selectedQuantity))) || options[0]) : catalog.current;
-  const layouts = catalog.preliminary ? {quantity,options:options.map(e=>e.layout),current:current?.layout || defaultPick(quantity)} : null;
+  const current=catalog.preliminary&&catalog.applied&&discoverySelected!==false?catalog.applied:standard;
+  const layouts = catalog.preliminary ? {quantity,options:options.map(e=>e.layout),current:standard?.layout || defaultPick(quantity)} : null;
   // Active field first, then likely immediate quantity changes and adjacent
   // wall choices, then the rest. No variant is discarded or ranked acoustically.
   const currentLocation = current?.layout?.location;

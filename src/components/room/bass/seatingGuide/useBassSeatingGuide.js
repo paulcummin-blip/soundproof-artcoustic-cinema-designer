@@ -17,7 +17,7 @@ export default function useBassSeatingGuide(enabled,state,seats,range,movingSub)
   const known=useRef({key:null,seats:new Map()});
   if(known.current.key!==key) known.current={key,seats:new Map()};
   if(!enabled)return null;
-  const selector=preliminary?{quantity,onChange:q=>update({quantity:q})}:null;
+  const selector=preliminary?{quantity,onChange:q=>update({quantity:q,discoverySelected:false})}:null;
   if(movingSub)return {selector,loading:true};
   const unavailable=!key||fieldFailed(key);
   const band=range==='focus'?'focus':'standard';
