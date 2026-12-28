@@ -23,7 +23,7 @@
 
 import React, { useId, useState } from "react";
 import { STAGE1_CURVE_STYLE, STAGE1_SPREAD_STYLE, STAGE1_LEGEND_ENTRIES, STAGE1_OPTIONAL_LEGEND_ENTRIES } from "./stage1GraphStyle";
-import { GRAPH_PADDING, makeScales, usable, pointsPath, bandPath, hasSpread } from "./stage1GraphGeometry";
+import { GRAPH_PADDING, makeScales, usable, pointsPath, bandPath, hasSpread, relativeLevelTicks } from "./stage1GraphGeometry";
 import Stage1LegendSwatch from "./Stage1LegendSwatch";
 import { useEngineeringMode } from "@/components/state/useEngineeringMode";
 import { formatNullMarkerLabel } from "./stage1PrimaryNullMarkers";
@@ -91,12 +91,16 @@ function Legend({ entries, optional, hidden, interactive, onToggle }) {
 // `interactiveLegend` (enlarged preview only) turns each legend entry into a
 // show/hide toggle and offers the optional layers. Hiding only omits the
 // drawing: scales and data are unchanged.
-export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width = 240, height = GRAPH_HEIGHT, showLegend = true, interactiveLegend = false }) {
+export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width = 240, height: requestedHeight = GRAPH_HEIGHT, showLegend = true, interactiveLegend = false }) {
   const [hidden, setHidden] = useState(INITIAL_HIDDEN);
   const { engineeringMode } = useEngineeringMode();
   const clipId = `s1g-${useId().replace(/:/g, "")}`;
   const toggle = (key) => setHidden((h) => ({ ...h, [key]: !h[key] }));
-  if (!preview || !Number.isFinite(yMin) || !Number.isFinite(yMax)) return <Unavailable repair={repair} height={height} />;
+  if (!preview || !Number.isFinite(yMin) || !Number.isFinite(yMax)) return <Unavailable repair={repair} height={requestedHeight} />;
+
+  const dbTicks = relativeLevelTicks(yMin, yMax);
+  // Keep every 6 dB tick readable even for unusually deep cancellations.
+  const height = Math.max(requestedHeight, GRAPH_PADDING.top + GRAPH_PADDING.bottom + (dbTicks.length - 1) * 10 + 6);
 
   // Axis spans exactly the supplied evidence (no extrapolation).
   const freqs = (preview.rspCurve || []).map((p) => p.frequency).filter(Number.isFinite);
@@ -131,18 +135,26 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
   const legendEntries = STAGE1_LEGEND_ENTRIES.filter((entry) => available[entry.key]);
   const optionalEntries = STAGE1_OPTIONAL_LEGEND_ENTRIES.filter((entry) => available[entry.key]);
 
-  const dbLabelMid = Math.round((yMin + yMax) / 2);
-  const dbTopY = sy(yMax, yMin, yMax);
-  const dbMidY = sy(dbLabelMid, yMin, yMax);
-  const dbBottomY = sy(yMin, yMin, yMax);
 
   return (
     <div>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Predicted relative room response for the Primary and Secondary seating"
         className="w-full rounded border border-[#E7E4DF] bg-[#F8F7F4]" style={{ height }}>
         <defs>
-          <clipPath id={clipId}><rect x={GRAPH_PADDING.left} y={GRAPH_PADDING.top} width={innerW} height={innerH} /></clipPath>
+          <clipPath id={clipId}><rect x={GRAPH_PADDING.left - 1.5} y={GRAPH_PADDING.top - 1.5} width={innerW + 3} height={innerH + 3} /></clipPath>
         </defs>
+        <text x={GRAPH_PADDING.left} y={9} fontSize="8" fill="#625143">Relative level (dB)</text>
+        {dbTicks.map(db => {
+          const y = sy(db, yMin, yMax);
+          return (
+            <g key={db} data-stage1-db-tick={db}>
+              <line x1={GRAPH_PADDING.left} x2={width - GRAPH_PADDING.right} y1={y} y2={y}
+                stroke={db === 0 ? "#625143" : "#E2DED7"} strokeWidth={db === 0 ? 1.2 : 0.6} />
+              <text x={GRAPH_PADDING.left - 4} y={y + 2.5} fontSize="7" fill={db === 0 ? "#1B1A1A" : "#8A7B6A"}
+                fontWeight={db === 0 ? 700 : 400} textAnchor="end">{db === 0 ? "0 dB" : db > 0 ? `+${db}` : db}</text>
+            </g>
+          );
+        })}
         <g clipPath={`url(#${clipId})`}>
           {/* Spreads sit behind the lines; Secondary behind Primary. */}
           {!off("secondarySpread") && <Band d={paths.secondarySpread} kind="secondary" />}
@@ -185,10 +197,6 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
             </text>
           </g>
         ))}
-        {/* Discreet dB axis labels (left edge) */}
-        <text x={2} y={Math.max(dbTopY + 5, 7)} fontSize="6.5" fill="#A89B89" textAnchor="start">{`${yMax}`}</text>
-        <text x={2} y={dbMidY + 2} fontSize="6.5" fill="#A89B89" textAnchor="start">{`${dbLabelMid}`}</text>
-        <text x={2} y={Math.min(dbBottomY - 1, height - 12)} fontSize="6.5" fill="#A89B89" textAnchor="start">{`${yMin}`}</text>
         {/* X-axis labels */}
         {TICKS_HZ.filter((hz) => hz >= fMin - 1e-6 && hz <= fMax + 1e-6).map((hz, i, all) => (
           <text key={hz} x={sx(hz)} y={height - 3} fontSize="7" fill="#8A7B6A"

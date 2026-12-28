@@ -1,3 +1,4 @@
+import { commonRelativeLevelDomain } from "./stage1GraphGeometry.js";
 // stage1ResponseRecovery.js
 // ---------------------------------------------------------------------------
 // Build Stage 1 recommendation preview curves from the REFINED response
@@ -169,7 +170,7 @@ export function buildStage1PreviewFromQualification(option) {
  */
 export function normalisePreviewsForDisplay(rawPreviews) {
   const valid = (Array.isArray(rawPreviews) ? rawPreviews : []).filter(Boolean);
-  if (valid.length === 0) return { previews: [], yMin: -15, yMax: 15 };
+  if (valid.length === 0) return { previews: [], ...commonRelativeLevelDomain([]) };
 
   const previews = valid.map((preview) => {
     const rspValues = (preview.rspCurve || []).map((p) => p.spl).filter(Number.isFinite);
@@ -203,32 +204,6 @@ export function normalisePreviewsForDisplay(rawPreviews) {
     };
   });
 
-  // Compute common y-range across the plotted seating curves. The RSP is not
-  // plotted on the cards, so it only sets the scale when a preview has no seat
-  // evidence at all (the graph then falls back to showing it).
-  let yMin = Infinity;
-  let yMax = -Infinity;
-  for (const p of previews) {
-    const seatCurves = [p.primaryAverage, p.primaryBand?.min, p.primaryBand?.max,
-      p.secondaryAverage, p.secondaryBand?.min, p.secondaryBand?.max];
-    const hasSeatEvidence = seatCurves.some((curve) => (curve || []).some((point) => Number.isFinite(point.spl)));
-    for (const curve of (hasSeatEvidence ? seatCurves : [p.rspCurve])) {
-      for (const point of (curve || [])) {
-        if (Number.isFinite(point.spl)) {
-          yMin = Math.min(yMin, point.spl);
-          yMax = Math.max(yMax, point.spl);
-        }
-      }
-    }
-  }
-  if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) {
-    yMin = -15;
-    yMax = 15;
-  }
-  // Add padding and round to whole dB.
-  const pad = 2;
-  yMin = Math.floor(yMin - pad);
-  yMax = Math.ceil(yMax + pad);
-
-  return { previews, yMin, yMax };
+  // Display only: a single outward-rounded scale includes optional RSP and individual seats.
+  return { previews, ...commonRelativeLevelDomain(previews) };
 }
