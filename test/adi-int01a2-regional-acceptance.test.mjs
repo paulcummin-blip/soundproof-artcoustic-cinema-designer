@@ -170,6 +170,19 @@ function field(Component, props) {
 }
 const CONTROLS = [['LengthField', LengthField, (v, unit) => ({ valueM: v, unit })], ['StepperInput', StepperInput, (v, unit) => ({ value: v, lengthUnit: unit })]];
 
+test('LCR height opt-in displays whole centimetres without writing a rounded measurement', () => {
+  const f = field(StepperInput, {value: 1.426, lengthUnit: 'cm', ordinaryLengthDisplay: true});
+  assert.equal(f.shown(), '143');
+  f.type(); f.type('143'); f.type('142.6');
+  assert.deepEqual(f.commits, [], 'reading and retyping leave exact metres alone');
+  f.type('144');
+  assert.deepEqual(f.commits, [1.44]);
+  assert.equal(field(StepperInput, {value: 1.426, lengthUnit: 'cm'}).shown(), '142.6',
+    'other precise length controls remain unchanged');
+  assert.equal(field(StepperInput, {value: 1.426, lengthUnit: 'mm', ordinaryLengthDisplay: true}).shown(), '1426');
+  assert.equal(field(StepperInput, {value: 1.426, lengthUnit: 'm', ordinaryLengthDisplay: true}).shown(), '1.43');
+});
+
 test('entry controls commit an edit once and leave everything else alone', () => {
   for (const [name, Control, props] of CONTROLS) {
     const f = field(Control, props(3.747, 'ft'));
