@@ -1,4 +1,5 @@
 import {cinemaReading,opening,overview,finalReading} from './cinemaEditorial.js';
+import { buildCompactWriterPrompt, COMPACT_WRITER_PROFILE } from '../adiWriter/costControlledWriterPrompt.js';
 /**
  * writerPromptBuilder.js (shared)
  * --------------------------------
@@ -577,13 +578,19 @@ export function buildWriterPrompt({ input, briefRevision = null, correction = nu
  * @param {Object} input.input — buildWriterInput output
  * @param {string} [input.model]
  */
-export function buildWriterProviderRequest({ input, model = null, briefRevision = null, correction = null, fileUrls = null } = {}) {
+export function buildWriterProviderRequest({ input, model = null, briefRevision = null, correction = null, fileUrls = null, transportProfile = null } = {}) {
   const images = Array.isArray(fileUrls)
     ? fileUrls.filter((url) => typeof url === 'string' && url.trim().length > 0)
     : [];
 
+  const compact = transportProfile === COMPACT_WRITER_PROFILE;
+  if (compact) assertWriterInputCarriesNoLiveState(input);
+  const prompt = compact
+    ? buildCompactWriterPrompt({ input, briefRevision, correction, adiLanguage: buildAdiLanguageBlock({ isDesignIntent: !!input.design_intent_scope, input }).block })
+    : buildWriterPrompt({ input, briefRevision, correction });
   return {
-    prompt: buildWriterPrompt({ input, briefRevision, correction }),
+    prompt,
+    ...(compact ? { transport_profile: COMPACT_WRITER_PROFILE } : {}),
     response_json_schema: writerOutputJsonSchema(
       (Array.isArray(input?.section_requirements) ? input.section_requirements : [])
         .map((entry) => entry?.section),
