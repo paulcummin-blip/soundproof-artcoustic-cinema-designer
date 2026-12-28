@@ -9,13 +9,14 @@ import {buildPlacementGuideCatalog} from '@/components/room/bass/seatingGuide/pl
 import {DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physics} from '@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot';
 const roomDims={widthM:5,lengthM:6,heightM:2.4};
 const {entries}=buildPlacementGuideCatalog({roomDims,isProjectHydrationReady:true,subwooferInstancesStatus:'valid',subwooferInstances:[]},physics);
-test('clear rectangles exclude narrow pockets, red nodes, walls and cabinets',()=>{
-  const field={width:5,length:6,nx:25,ny:30,values:new Float64Array(26*31).fill(3)};
+test('consistent rectangles exclude narrow pockets, deep losses, walls and cabinets',()=>{
+  const field={width:5,length:6,nx:25,ny:30,values:new Float64Array(26*31).fill(3),sampleCount:1,spectra:new Float32Array(26*31).fill(95)};
   const z=listeningArea(field);
   assert.ok(Math.abs(z.width-3.8)<1e-6 && Math.abs(z.depth-4.2)<1e-6);
   assert.equal(listeningArea(field,[{x:2.35,y:0,width:.3,height:6}]).area,0);
-  for(let i=12;i<field.values.length;i+=26)field.values[i]=4;
-  assert.equal(listeningArea(field).area,0);
+  const split={...field,values:field.values.slice()};
+  for(let i=12;i<split.values.length;i+=26)split.values[i]=9;
+  assert.equal(listeningArea(split).area,0);
 });
 test('ties, negligible gains and zero baselines yield honest results',()=>{
   const area=area=>({zone:{area}});
@@ -33,12 +34,13 @@ test('screen values agree with the Guide on the sampled plane for 1, 2 and 4 neu
   const sources=entries.find(e=>e.quantity===4).sources;
   const screen=makeScreen(roomDims,physics,sources,1.2,()=>{});
   for(const ids of [[0],[0,3],[0,1,2,3]]) {
-    const {values,nx,ny,width,length}=screen(ids);
+    const {values,nx,ny,width,length,spectra,sampleCount}=screen(ids);
     const evaluate=prepareGuide({roomDims,physicsOptions:physics,subsForSimulation:ids.map(i=>sources[i])});
     const points=Array.from(values,(_,i)=>({x:i%(nx+1)*width/nx,y:Math.floor(i/(nx+1))*length/ny,z:1.2}));
     const expected=[];
-    for(let i=0;i<points.length;i+=64)expected.push(...evaluate(points.slice(i,i+64)).map(v=>v.focus));
-    assert.deepEqual([...values],expected);
+    for(let i=0;i<points.length;i+=64)expected.push(...evaluate(points.slice(i,i+64),true));
+    assert.deepEqual([...values],expected.map(v=>v.focus));
+    assert.ok(expected.every((v,i)=>v.focusSamples.length===sampleCount&&v.focusSamples.every((s,f)=>Math.abs(s-spectra[i*sampleCount+f])<.0001)));
   }
 });
 test('wait for all standard maps, discard cancelled results and reuse only completed comparisons',()=>{
