@@ -276,8 +276,7 @@ export function useMouseDownHandler({
         if (seatDragStartRef) {
           const seats = Array.isArray(seatingPositions) ? seatingPositions : [];
           const row = seats.find(s => s.id === id)?.rowNumber ?? 1;
-          const moving = e.seatScope === 'single' ? seats.filter(s => s.id === id)
-            : e.seatScope === 'row' ? seats.filter(s => (s.rowNumber ?? 1) === row) : seats;
+          const moving = e.seatScope === 'row' ? seats.filter(s => (s.rowNumber ?? 1) === row) : seats;
           seatDragStartRef.current = {
             seatId: id,
             scope: e.seatScope,

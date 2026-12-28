@@ -1454,14 +1454,15 @@ const byId = useEntitiesById({
     if (!draftSeatsRef.current || !onSetSeatingPositions) return;
     const draftSeats = draftSeatsRef.current;
     const baseline = seatDragStartRef.current;
-    const scoped = baseline?.scope === 'single' || baseline?.scope === 'row';
+    const scoped = baseline?.scope === 'row';
     const moved = s => Number.isFinite(baseline?.baselineYById?.[s.id]) && s.y !== baseline.baselineYById[s.id];
     if (scoped && (!draftSeats.some(moved) || props.geometryReadOnly || sharedBassResults?.editingBlocked || appState?.isFrozen?.('seating'))) return;
     if (scoped) props.onGuideSeatCommit?.();
-    onSetSeatingPositions(draftSeats.map(s => scoped && !moved(s) ? s : { ...s, positionSource: 'user' }));
+    // Every row is held where it now stands, so a later rebuild cannot pull one after another.
+    onSetSeatingPositions(draftSeats.map(s => ({ ...s, positionSource: 'user' })));
 
-    // Sync the row position, never from one seat: a rebuild would move the others to follow it.
-    if (baseline?.scope !== 'single' && (appState?.setSeatingBlockOffset || appState?.setRowCentersM)) {
+    // Sync appState.seatingBlockOffset and rowCentersM with the moved layout.
+    if (appState?.setSeatingBlockOffset || appState?.setRowCentersM) {
       const row1Seats = draftSeats.filter(s => s.rowNumber === 1);
       const refSeats = row1Seats.length > 0 ? row1Seats : [draftSeats[0]];
       const newRow1Y = Math.round(
@@ -1737,7 +1738,6 @@ const byId = useEntitiesById({
   // ── Seat plan gesture ─────────────────────────────────────────────────────
   // Guide only: drag a row, or select a seat first to move it alone.
   const { selectedSeatId, dimensionSeatId, clearSeatSelection, seatGesture } = useSeatGesture({
-    guideActive: showRoomModesOverlay && exportMode === 'default' && !props.isPrinting,
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,

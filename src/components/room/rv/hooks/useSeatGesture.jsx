@@ -4,7 +4,7 @@ import { isDragPointer, isPrimaryDragStart, primaryButtonHeld } from "@/componen
 // Distance, never elapsed time, distinguishes a seat click from a block drag.
 export const SEAT_DRAG_THRESHOLD_PX = 4;
 
-export function useSeatGesture({ handleMouseDown, handleMouseMove, handleMouseUp, handleSeatClick, mode = "hud", guideActive = false }) {
+export function useSeatGesture({ handleMouseDown, handleMouseMove, handleMouseUp, handleSeatClick, mode = "hud" }) {
   const [selectedSeatId, setSelectedSeatId] = useState(null);
   const [dimensionSeatId, setDimensionSeatId] = useState(null);
   const pendingRef = useRef(null);
@@ -65,7 +65,7 @@ export function useSeatGesture({ handleMouseDown, handleMouseMove, handleMouseUp
       handlersRef.current.handleMouseDown?.({
         preventDefault() {}, stopPropagation() {},
         clientX: pending.startX, clientY: pending.startY,
-        seatScope: guideActive ? (selectedSeatId === pending.seatId ? 'single' : 'row') : undefined,
+        seatScope: 'row',
         pointerId: pending.pointerId, pointerType: pending.pointerType,
         button: 0, buttons: moveEvent.buttons, isPrimary: true,
         target: pending.target, currentTarget: pending.target,
@@ -98,7 +98,7 @@ export function useSeatGesture({ handleMouseDown, handleMouseMove, handleMouseUp
     window.addEventListener("lostpointercapture", onCancel);
     window.addEventListener("blur", onCancel);
     listenersRef.current = { onMove, onUp, onCancel };
-  }, [endGesture, handleSeatClick, mode, guideActive, selectedSeatId]);
+  }, [endGesture, handleSeatClick, mode]);
 
   const clearSeatSelection = useCallback(() => {
     setSelectedSeatId(null);
