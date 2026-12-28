@@ -114,8 +114,8 @@ test("the graph spans exactly the supplied response: nothing is extrapolated", (
   const line = paths(view).find((p) => p.props.stroke === STAGE1_CURVE_STYLE.primary.color).props.d;
   const xs = [...line.matchAll(/[ML]([\d.]+),/g)].map((m) => Number(m[1]));
   assert.equal(xs.length, FREQS.length, "one point per supplied frequency");
-  assert.equal(xs[0], 4, "starts at the first supplied frequency (left edge of the plot)");
-  assert.equal(xs.at(-1), 236, "ends at the last supplied frequency (right edge of the plot)");
+  assert.equal(xs[0], 31, "starts at the first supplied frequency (left edge of the plot)");
+  assert.equal(xs.at(-1), 234, "ends at the last supplied frequency (right edge of the plot)");
   view.unmount();
 });
 
@@ -127,7 +127,7 @@ test("with no seating response the RSP is the only evidence and is drawn", () =>
   view.unmount();
 });
 
-test("every card shares one dB axis sized to the plotted seating, not the RSP", () => {
+test("every card shares one outward-rounded 6 dB axis including the optional RSP and seat curves", () => {
   const calm = buildStage1PreviewFromQualification(FULL);
   const wildRsp = buildStage1PreviewFromQualification(option(
     [seat("a", "primary", [10, 11, 12, 11, 10, 9]), seat("b", "primary", [11, 12, 11, 10, 11, 10])],
@@ -135,10 +135,27 @@ test("every card shares one dB axis sized to the plotted seating, not the RSP", 
   ));
   const { previews, yMin, yMax } = normalisePreviewsForDisplay([calm, wildRsp]);
   assert.equal(previews.length, 2);
-  assert.ok(yMax - yMin < 40, `an RSP excursion must not stretch the shared axis (got ${yMin}..${yMax})`);
-  const plotted = previews.flatMap((p) => [p.primaryBand.min, p.primaryBand.max, p.secondaryBand?.min, p.secondaryBand?.max]
+  assert.deepEqual([yMin, yMax], [-42, 42], "optional RSP extremes are not clipped");
+  const plotted = previews.flatMap((p) => [p.rspCurve, p.primaryAverage, p.secondaryAverage, p.primaryBand.min, p.primaryBand.max, p.secondaryBand?.min, p.secondaryBand?.max, ...(p.seats || []).map(s => s.curve)]
     .flatMap((c) => (c || []).map((pt) => pt.spl)));
-  assert.ok(plotted.every((v) => v >= yMin && v <= yMax), "all plotted seating sits inside the axis");
+  assert.ok(plotted.every((v) => v >= yMin && v <= yMax), "all display layers sit inside the axis");
+  const expectedTicks = Array.from({ length: 15 }, (_, i) => -42 + i * 6);
+  for (const preview of previews) {
+    for (const interactiveLegend of [false, true]) {
+      const view = Renderer.create(React.createElement(Graph, { preview, yMin, yMax, height: 120, interactiveLegend }));
+      const ticks = () => view.root.findAll(n => n.type === "g" && n.props["data-stage1-db-tick"] !== undefined)
+        .map(n => n.props["data-stage1-db-tick"]);
+      assert.deepEqual(ticks(), expectedTicks);
+      assert.ok(JSON.stringify(view.toJSON()).includes("Relative level (dB)"));
+      assert.ok(JSON.stringify(view.toJSON()).includes("0 dB"));
+      if (interactiveLegend) {
+        act(() => legendButton(view, "Show RSP").props.onClick());
+        act(() => legendButton(view, "Show each seat").props.onClick());
+        assert.deepEqual(ticks(), expectedTicks, "optional layers never rescale");
+      }
+      view.unmount();
+    }
+  }
 });
 
 test("curves keep the evidence exactly: group averages are the dB mean of the real seat curves", () => {
