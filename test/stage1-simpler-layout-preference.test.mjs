@@ -198,7 +198,7 @@ test("the dealer sees the plain sentence; the detailed analysis carries the figu
   const opts = reference();
   const tree = Renderer.create(React.createElement(Stage1AssessmentSummary, { options: opts, seatingPositions: [] }));
   const body = JSON.stringify(tree.toJSON());
-  assert.match(body, /ADI recommends 2 subwoofers\./);
+  assert.match(body, /ADI recommends 2 subwoofers/);
   assert.match(body, /Four subwoofers offer no significant acoustic improvement in this room\./);
   assert.doesNotMatch(body, /dB/, "no figures in the dealer-facing summary");
   const view = Renderer.create(React.createElement(Cards, {

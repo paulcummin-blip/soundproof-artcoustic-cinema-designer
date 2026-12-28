@@ -128,7 +128,7 @@ export function seatingTradeOffAdvice(model) {
   const preferred = preferredComparisonQuantity(model);
   const pref = model.columns.map(c => c.rec?.simplerLayout).find(Boolean);
   const rejected = pref?.notEarned?.filter(n => n.reason === "primary_deterioration") || [];
-  if (preferred == null || rejected.length !== 1) return null;
+  if (preferred == null || rejected.length !== 1 || pref?.earned?.length) return null;
   const other = rejected[0].quantity;
   const a = model.columns.find(c => c.quantity === preferred);
   const b = model.columns.find(c => c.quantity === other && c.ready);
@@ -138,7 +138,7 @@ export function seatingTradeOffAdvice(model) {
   if (!better("primary") || !better("secondary")) return null;
   const rspA = value("rsp", a), rspB = value("rsp", b);
   const rspImproves = Number.isFinite(rspA) && Number.isFinite(rspB) && rspB < rspA;
-  return `This layout gives more consistent bass across both the main and secondary seats. ${cap(subs(other))} would ${rspImproves ? "give a better response at the reference position, but bass would be less consistent across the seating" : "make the bass less consistent across the seating"}.`;
+  return `This layout gives more consistent bass across both the main and secondary seats. ${cap(subs(other))} would ${rspImproves ? "improve the response at the reference position, but the bass would vary more from seat to seat" : "make the bass less consistent across the seating"}.`;
 }
 
 /**
