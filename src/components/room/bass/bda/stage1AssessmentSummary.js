@@ -138,7 +138,7 @@ export function seatingTradeOffAdvice(model) {
   if (!better("primary") || !better("secondary")) return null;
   const rspA = value("rsp", a), rspB = value("rsp", b);
   const rspImproves = Number.isFinite(rspA) && Number.isFinite(rspB) && rspB < rspA;
-  return `${cap(subs(preferred))} give more consistent bass across both the main and secondary seats. ${cap(subs(other))} would ${rspImproves ? "give a better response at the reference position, but bass would be less consistent across the seating" : "make the bass less consistent across the seating"}.`;
+  return `This layout gives more consistent bass across both the main and secondary seats. ${cap(subs(other))} would ${rspImproves ? "give a better response at the reference position, but bass would be less consistent across the seating" : "make the bass less consistent across the seating"}.`;
 }
 
 /**

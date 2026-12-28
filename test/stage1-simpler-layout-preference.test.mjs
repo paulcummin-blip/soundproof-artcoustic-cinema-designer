@@ -119,7 +119,7 @@ test("a Secondary improvement never justifies a material Primary deterioration",
   const pref = blocked[0].recommendation.simplerLayout;
   assert.equal(pref.preferredQuantity, 2);
   assert.deepEqual(pref.notEarned.map((n) => [n.quantity, n.reason]), [[4, "primary_deterioration"]]);
-  assert.match(text(blocked), /Four subwoofers improve the Secondary seating only at the expense of the Primary seating, so ADI does not prefer them\./);
+  assert.match(text(blocked), /Four subwoofers would improve bass at the secondary seats, but compromise bass performance at the main seats\./);
   assert.match(detail(blocked), /worsens the worst Primary seat by 1\.1 dB, which is not accepted/);
   // A Primary change inside the practical band does not block a real Secondary improvement.
   const allowed = resolveSimplerLayoutPreference(set(option(2, qual(2.0, 2.0, 5.9), "recommended"), option(4, qual(2.0, 2.9, 3.4), "recommended")));

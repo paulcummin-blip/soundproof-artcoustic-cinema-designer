@@ -102,7 +102,7 @@ export function preferenceLines(pref) {
   const practicalWeaker = pref.notEarned.filter((n) => n.reason === "practical_weaker");
   const plain = pref.notEarned.filter((n) => n.reason !== "primary_deterioration" && n.reason !== "practical_weaker");
   practicalWeaker.forEach((n) => {
-    lines.push(`${cap(subs(n.quantity))} improve ${IMPROVES[n.metricId] || "seating consistency"} but leave ${WEAKER_SIDE[n.practicalSide]}, so I would keep ${subs(pref.preferredQuantity)} for this room.`);
+    lines.push(`${cap(subs(n.quantity))} improve ${IMPROVES[n.metricId] || "seating consistency"} but leave ${WEAKER_SIDE[n.practicalSide]}, making ${subs(pref.preferredQuantity)} a better choice for this room.`);
   });
   if (plain.length) {
     const where = pref.earned.length ? ` over ${subs(pref.preferredQuantity)}` : " in this room";

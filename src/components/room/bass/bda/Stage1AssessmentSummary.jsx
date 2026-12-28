@@ -20,7 +20,7 @@ export default function Stage1AssessmentSummary({ options, seatingPositions }) {
   const quantity = preferredComparisonQuantity(model);
   const specific = seatingTradeOffAdvice(model);
   const lead = quantity != null && lines[0]?.match(/^ADI recommends (\d+ subwoofers?)([.,])/);
-  const title = lead ? `I recommend ${lead[1]}` : null;
+  const title = lead ? `ADI recommends ${lead[1]}` : null;
   const rest = lead && lead[2] === "," ? lines[0].slice(lead[0].length).trim().replace(/^which /, "They ") : "";
   const correctedRest = quantity === 1 ? rest.replace(/^They /, "It ") : rest;
   // Retain any primary-seat qualification caveat and the existing advisory.
@@ -30,8 +30,7 @@ export default function Stage1AssessmentSummary({ options, seatingPositions }) {
     <div className="space-y-1.5 pt-1" data-stage1-assessment="true">
       {lines.length > 0 && (title ? (
         <div className="rounded-lg border border-[#D8E3DA] bg-[#F2F6F2] px-5 py-4" data-adi-preferred-quantity={quantity}>
-          <div className="text-[11px] font-semibold tracking-wide text-[#3F6B52]">ADI recommendation</div>
-          <h4 className="mt-1 text-[18px] font-semibold leading-tight text-[#213428]">{title}</h4>
+          <h4 className="text-[18px] font-semibold leading-tight text-[#213428]">{title}</h4>
           {explanation && <p className="mt-2 text-[13px] leading-relaxed text-[#3E4349]">{explanation}</p>}
         </div>
       ) : (
