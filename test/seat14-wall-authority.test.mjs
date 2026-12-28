@@ -59,6 +59,16 @@ test('installed single and split 1+1 retain wall placement choices with canonica
   assert.equal(installedWallPlacementOptions(pair,'front',room).options.length,4);
   assert.equal(installedWallPlacementOptions(pair,'rear',room).options.length,4);
   assert.deepEqual(applyPlacementPreset(pair,'front',{placementMode:'quarter'},room)[1],rear);
+  for (const mode of ['corners','quarter','third','midpoint']) {
+    const changedRear=applyPlacementPreset(pair,'rear',{placementMode:mode},room);
+    assert.deepEqual(changedRear[0],front);
+    assert.equal(installedWallPlacementOptions(changedRear,'rear',room).selected,mode);
+    assert.equal(changedRear[1].id,rear.id);
+    assert.equal(changedRear[1].bottomHeightM,rear.bottomHeightM);
+    const changedFront=applyPlacementPreset(changedRear,'front',{placementMode:mode},room);
+    assert.deepEqual(changedFront[1],changedRear[1]);
+    assert.equal(installedWallPlacementOptions(changedFront,'front',room).selected,mode);
+  }
   assert.equal(installedWallPlacementOptions([front,{...front,id:'f2'}, {...front,id:'f3'}, {...front,id:'f4'}],'front',room).options.length,0);
 });
 
