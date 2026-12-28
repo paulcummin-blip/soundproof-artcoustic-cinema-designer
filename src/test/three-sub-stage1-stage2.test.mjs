@@ -347,7 +347,7 @@ describe("Stage 1 quantity 3", () => {
     assert.match(engine, /3: "three_sub_result"/);
     assert.equal(/3:\s*"four_sub_result"/.test(engine), false);
     assert.match(engine, /quantities = \[2, 4, 1, 3\]/);
-    assert.equal(STAGE1_FAMILY_POLICY_VERSION, "stage1-family-policy-v4-open-front");
+    assert.equal(STAGE1_FAMILY_POLICY_VERSION, "stage1-family-policy-v5-four-split");
   });
 });
 

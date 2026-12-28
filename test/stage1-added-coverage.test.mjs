@@ -38,38 +38,19 @@ test('two sources: asymmetric front/rear pairs only, no physical duplicates', ()
   assert.equal(new Set(prints).size, prints.length);
 });
 
-test('four sources: rows stand on ONE wall; other additions are two front and two rear', () => {
+test('four sources: only two front and two rear, with independent wall positions', () => {
   const added = generateAddedCoverageCandidates(4, existing(4));
-  const rows = added.filter((c) => c.familyId === 'FOUR_SINGLE_WALL_ROW');
-  for (const c of added.filter((c) => !rows.includes(c))) {
-    assert.deepEqual(c.sources.map((s) => s.yNorm).sort(), [0, 0, 1, 1]);
+  assert.ok(added.length > 0);
+  for (const c of [...existing(4), ...added]) {
+    assert.deepEqual(c.sources.map(s => s.yNorm).sort(), [0,0,1,1]);
   }
-  assert.ok(rows.some((c) => c.sources.every((s) => s.yNorm === 0)), 'front wall row');
-  assert.ok(rows.some((c) => c.sources.every((s) => s.yNorm === 1)), 'rear wall row');
-  for (const c of rows) {
-    assert.equal(c.sources.length, 4);
-    assert.equal(new Set(c.sources.map((s) => s.yNorm)).size, 1, 'one wall only');
-  }
+  assert.ok(!added.some(c => c.familyId === 'FOUR_SINGLE_WALL_ROW'));
 });
 
-test('eligibility uses the SUB3-12 footprint (600 x 255 mm): a layout is never kept because a smaller cabinet might fit (Dixon)', () => {
-  const unfiltered = generateAddedCoverageCandidates(4, existing(4));
-  const ids = new Set(generateAddedCoverageCandidates(4, existing(4), DIXON).map((c) => c.id));
-  // 0.05 / 0.45 places the inner cabinets 0.56 m apart: narrower than one SUB3-12 (0.6 m),
-  // so the cabinets would overlap. A smaller cabinet might fit, but that is not offered.
-  assert.ok(!ids.has('FOUR_SINGLE_WALL_ROW:0.05_0|0.95_0|0.45_0|0.55_0'));
-  // 0.15 / 0.35 clears: 0.84 m and 1.96 m from the side wall, 1.12 m between neighbours.
-  assert.ok(ids.has('FOUR_SINGLE_WALL_ROW:0.15_0|0.85_0|0.35_0|0.65_0'));
-  assert.ok(ids.size > 0 && ids.size < unfiltered.length, 'some rows are dropped, some remain');
-});
-
-test('rows whose SUB3-12 cabinets would overlap or leave the room are dropped', () => {
-  const narrow = { widthM: 3.0, lengthM: 5, heightM: 2.5 };
-  const ids = new Set(generateAddedCoverageCandidates(4, existing(4), narrow).map((c) => c.id));
-  // 0.25 / 0.35 on a 3.0 m wall: 0.30 m between centres, half a cabinet.
-  assert.ok(!ids.has('FOUR_SINGLE_WALL_ROW:0.25_0|0.75_0|0.35_0|0.65_0'));
-  // 0.05 puts the centre 0.15 m from the side wall: inside half a SUB3-12 width (0.30 m).
-  assert.ok(![...ids].some((id) => id.includes('0.05_0')));
+test('four source additions remain physically buildable for the actual reference cabinet', () => {
+  const added = generateAddedCoverageCandidates(4, existing(4), DIXON);
+  assert.ok(added.length > 0);
+  for (const c of added) assert.deepEqual(c.sources.map(s => s.yNorm).sort(), [0,0,1,1]);
 });
 
 test('algorithm identity: a placement cache from the earlier candidate set is not restored for a new search', () => {

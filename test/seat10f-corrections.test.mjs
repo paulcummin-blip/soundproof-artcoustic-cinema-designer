@@ -4,16 +4,18 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { screenRow, standardArrangements } from '@/components/room/bass/seatingGuide/standardArrangements';
+import { stage1Installation } from '@/components/room/bass/stage1/stage1Installation';
 import { stage1CandidateFeasibility } from '@/components/room/bass/stage1/stage1PhysicalFeasibility';
 import { prepareGuide } from '@/components/room/bass/seatingGuide/guideField';
 import { listenerPosition } from '@/components/room/bass/seatingGuide/guideInputs';
 import { useSeatDragHandler } from '@/components/room/rv/hooks/useSeatDragHandler';
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physicsOptions } from '@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot';
 
-test('four behind a narrow screen is buildable, inside the screen', () => {
+test('even a physically buildable single-wall row is not an approved four-sub recommendation', () => {
   const roomDims = {widthM: 5.5, lengthM: 7.2, heightM: 2.7};
   const row = screenRow((2.657 - 0.6) / 2 / 5.5);
   assert.equal(stage1CandidateFeasibility(row, roomDims).feasible, true);
+  assert.equal(stage1Installation(roomDims).accept(row), false);
   for (const s of row.sources) assert.ok(Math.abs(s.xNorm * 5.5 - 2.75) + 0.3 <= 2.657 / 2 + 1e-9);
   assert.equal(standardArrangements(4).length, 3);
 });

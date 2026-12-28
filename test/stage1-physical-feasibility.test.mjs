@@ -111,7 +111,10 @@ test("engine: no finalist, refinement or recommendation is an overlapping layout
     assert.equal(stage1CandidateFeasibility(toCandidate(result.recommendationFinalist), ROOM).feasible, true);
   }
   const all = [...result.finalists, ...(result.refinedCandidates || [])];
-  for (const f of all) assert.equal(stage1CandidateFeasibility(toCandidate(f), ROOM).feasible, true, f.id);
+  for (const f of all) {
+    assert.equal(stage1CandidateFeasibility(toCandidate(f), ROOM).feasible, true, f.id);
+    assert.deepEqual(f.sources.map(s => s.yNorm).sort(), [0,0,1,1], f.id);
+  }
   assert.notEqual(result.recommendationId, "FOUR_SINGLE_WALL_ROW:0.25_1|0.75_1|0.35_1|0.65_1");
 });
 
