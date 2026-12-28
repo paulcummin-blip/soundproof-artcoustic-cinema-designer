@@ -107,3 +107,27 @@ The scoped incident review found three occurrences of INC-261215-RI4CH8 during t
 **Recommendation · GO for HEALTH-18A.** Close collaboration reliability and resume commercial Client Proposal development. The background rate limit and standalone preview difference remain observations. Neither prevented the authenticated handover or the editor checks. Production publication is a separate decision.
 
 The closing checkpoint contains only this register update. The preceding private Main checkpoint above identifies the code tested. Base44 assigns the final checkpoint ID after the commit.
+
+## UX-001 — Continuous Design Freedom · 28 December 2026
+
+**Permanent commercial release gate.** ADI recommends; the designer decides.
+Sound Proof supports a reversible design conversation, not a linear wizard.
+The designer can revisit all applicable choices and demonstrate valid but less
+favourable alternatives. Selection, optimisation and saving must not remove or
+automatically collapse choices; manual disclosure, genuine dependencies and
+frozen/read-only/issued state remain respected.
+
+Authority: standing requirements §28; README; Base44 AI Controls → Custom
+Instructions §26 (saved and reopened, prior text retained). No builder AI invoked.
+
+| TEST | EXPECTED | ACTUAL | DELTA | SEVERITY | NEXT TEST |
+|---|---|---|---|---|---|
+| Room Designer panels | Independent and revisitable | Source review, actual hosted QA opened room, screen, seating, speakers and subwoofer sections together; focused component test passes | None observed | Pass (scoped) | Exercise further actual design edits |
+| Subwoofer comparison | 1/2/4 alternatives remain after installation | Existing hosted QA displayed all three cards, recommendation, manual selection and performance with a specified source; automated applied/reassessment disclosure tests pass | No auto-fold; removed obsolete auto-fold helpers and obsolete tests | Pass (scoped) | Confirm selection cycle in latest Preview |
+| Installed Bass Seating Guide | Quantity, location and placement accessible at all times | Confirmed hosted failure: one installed source suppressed quantity and location, displaying only current wall's presets. Corrected conditional rendering and atomic canonical arrangement change, retaining existing products/orientations/heights; four is 2+2 | Confirmed correction; latest hosted validation pending | High until hosted validation | Select 1/2/4, front/rear, independent placements; check drawing, current engineering and save |
+| Room Elements / Acoustic Centre / Speakers | Manual controls retained | Source review: manual disclosure maintained; attention may open but does not auto-close; availability tied to active configuration | No further defect identified | Source only | Verify in hosted project |
+| Proposal/document workflow | Meaningful choices revisitable; issued documents protected | Source review: one-version summary skips redundant version step only; document readiness and issued-document protection legitimate | No alteration to accepted document workflow | Source only | Hosted audit of multi-version draft |
+| Engineering and security | Existing constraints preserved | Focused tests: 38 passed, 0 failed; actual product geometry, canonical commit, independent heights, 2+2 rule and default range protected; no new calculation engine | No production or dealer records changed | Automated | Verify latest hosted engineering freshness and restrictions |
+
+Preview only. Publication withheld. This is an application-wide principle and
+a scoped initial audit, not a blanket hosted acceptance of every workflow.

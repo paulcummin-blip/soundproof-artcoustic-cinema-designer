@@ -1561,6 +1561,11 @@ reversible conversation with the client. ADI recommends; the designer decides.
   applicable, keep its route discoverable and explain the prerequisite where meaningful.
   UX-001 does not require unsafe or invalid alternatives (including four subs on one wall),
   unlocking issued documents, repeating finished calculations, or exposing internal controls.
+- Specifically, the Bass Seating Guide must retain 1, 2 and 4 subwoofer choices,
+  front/rear location and all applicable corner, quarter, third and centre positions
+  even when products have been specified. Four means two front plus two rear, with
+  independent corner, quarter and third choices. Installed edits use actual product
+  geometry and canonical instances; do not substitute reference assumptions.
 - Changing or revisiting a design must use the existing canonical commit path and
   invalidate/recompute only affected engineering. Never present stale engineering as
   verified. Preserve physical and seating geometry except for explicit user edits and
@@ -1572,6 +1577,6 @@ reversible conversation with the client. ADI recommends; the designer decides.
   A violation is a commercial regression, not an optional UX enhancement.
 
 **Enforced by** `test/stage1-selection-presentation.test.mjs`,
-`test/subwoofer-progressive-workflow.test.mjs` and
+`test/subwoofer-progressive-workflow.test.mjs`, `test/seat14-wall-authority.test.mjs` and
 `test/ux001-continuous-design-freedom.test.mjs`, with hosted interaction acceptance
 required for changed design workflows.
