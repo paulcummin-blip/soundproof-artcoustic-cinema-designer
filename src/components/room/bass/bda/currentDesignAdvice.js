@@ -1,4 +1,4 @@
-import { judge } from './stage1SimplerLayoutPreference';
+import { judge, MEANINGFUL_IMPROVEMENT_DB } from './stage1SimplerLayoutPreference';
 import { presentationStateOf } from './stage1PresentationState';
 import { preferredComparisonQuantity } from './stage1AssessmentSummary';
 import { buildComparisonModel } from './stage1ComparisonModel';
@@ -36,7 +36,7 @@ export function compareWithDesign(current,option) {
   else if (lower) text=after===1?'Secondary seating falls outside the design criteria.':'The reference position or primary seating falls outside the design criteria.';
   else text='No clear improvement over your layout.';
   if (lower && earned) text+=' Overall suitability is lower.';
-  if (loss>=2) text+=' Secondary seats vary by about '+amount(loss)+' more from the reference position.';
+  if (loss>=MEANINGFUL_IMPROVEMENT_DB) text+=' Secondary seats vary by about '+amount(loss)+' more from the reference position.';
   const blocked=primaryLoss || notEarned?.reason==='practical_weaker';
   return {text,better:!lower && !blocked && (gain || !!earned),after};
 }

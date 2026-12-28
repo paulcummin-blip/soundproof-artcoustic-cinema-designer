@@ -17,7 +17,14 @@ export function designGeometry(state, settings, physics) {
     sources=bassInputAdapter(active,{frontOrientation:state.frontSubsCfg?.orientation,rearOrientation:state.rearSubsCfg?.orientation});
     if (sources.length!==active.length || sources.some(s=>!hasDrawableSubwooferModel(s.model,s.orientation))) return {invalid:true};
   } else {
-    sources=active.map(i=>({x:i.position?.x,y:i.position?.y,z:Number(i.bottomHeightM)+planningHeightM/2}));
+    const {widthM,lengthM}=state.roomDims;
+    const install=stage1Installation(state.roomDims);
+    sources=active.map(i=>{
+      const {x,y}=i.position||{};
+      const p=i.positionSource==='recommendation' && (x===0||x===widthM||y===0||y===lengthM)
+        ? install.centre({xNorm:x/widthM,yNorm:y/lengthM}) : {x,y};
+      return {x:p.x,y:p.y,z:Number(i.bottomHeightM)+planningHeightM/2};
+    });
   }
   if (!sources?.length || sources.some(s=>![s.x,s.y,s.z].every(Number.isFinite))) return {invalid:true};
   const centres=sources.map(({x,y,z})=>({x,y,z})).sort((a,b)=>a.y-b.y||a.x-b.x||a.z-b.z);

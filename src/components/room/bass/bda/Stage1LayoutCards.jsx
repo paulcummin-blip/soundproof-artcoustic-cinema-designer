@@ -330,6 +330,10 @@ export default function Stage1LayoutCards({
     if (!option?.ready) return;
     if (option.isCurrent) {
       if (!option.planned || option !== current || !geometry?.centres) return;
+      if (option.fingerprint!==stage1Fingerprint || subwooferInstances.some(i=>i.enabled!==false)) {
+        setApplyError("The layout has changed. Review the updated comparison before applying.");
+        return;
+      }
       try {
         const next=prepareStandardGuideArrangement({sources:geometry.centres},subwooferInstances,roomDims);
         if (!next.valid) {setApplyError(next.reason);return;}
