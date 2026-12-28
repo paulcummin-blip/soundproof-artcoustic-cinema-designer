@@ -3,13 +3,13 @@ import { buildPhysicalArrangementFingerprint } from '@/components/room/bass/stag
 
 // The standard arrangements, seeded into the one Stage 1 search so the Guide and
 // the Room Mode Optimiser are offered the same layouts. Front y = 0, rear y = 1.
-const source = (xNorm, yNorm) => ({ xNorm, yNorm });
-const seed = (familyId, sources) => ({
+export const source = (xNorm, yNorm) => ({ xNorm, yNorm });
+export const seed = (familyId, sources) => ({
   id: `${familyId}:${sources.map(s => `${s.xNorm}_${s.yNorm}`).join('|')}`,
   familyId, sources, searchTier: 1, symmetryState: 'symmetric', seedDisplacement: 0,
 });
 // Corner, quarter-width and third-width, as a fraction of the room width.
-const PAIR_OFFSETS = [0, 0.25, 0.333];
+export const PAIR_OFFSETS = [0, 0.25, 0.333];
 
 function singles() {
   return [0, 1].flatMap(y => [0, 0.25, 0.333, 0.5, 0.667, 0.75, 1].map(x => {

@@ -2,7 +2,7 @@ import { prepareStage1Context, evaluateCandidate, computeStage1SourceTransfer, s
 import { runStage1SearchForQuantity } from '@/components/room/bass/stage1/stage1PlacementEngine';
 import { tuningFromElectronic } from '@/components/room/bass/stage1/stage1ElectronicCarryForward';
 import { verifiedFinalist } from '@/components/room/bass/stage1/stage1FinalistEvidence';
-import { layoutCandidates, layoutOf, matchesLayout } from '@/components/room/bass/seatingGuide/layoutSelection';
+import { chosenLayoutAccept, layoutCandidates, layoutOf, matchesLayout } from '@/components/room/bass/seatingGuide/layoutSelection';
 import { rankLayouts } from '@/components/room/bass/seatingGuide/rankLayouts';
 
 export { planningHeightM } from '@/components/room/bass/stage1/stage1Installation';
@@ -44,7 +44,8 @@ export async function preliminaryPlacement(input, {turn, transfers = new Map()} 
     status = result.recommendationStatus;
     elapsedMs = result.searchTimingMs;
   }
-  if (!chosen?.qualification || !installation.accept(chosen) || !verifiedFinalist(chosen, quantity, context.fingerprint, seatingPositions)) return null;
+  const accept = input.selection ? chosenLayoutAccept(search.roomDims) : installation.accept;
+  if (!chosen?.qualification || !accept(chosen) || !verifiedFinalist(chosen, quantity, context.fingerprint, seatingPositions)) return null;
   const tuning = tuningFromElectronic(chosen.electronic, quantity);
   if (chosen.electronic?.applied && !tuning) return null;
   const sources = chosen.sources.map((source, i) => ({id:`guide-${i+1}`, ...installation.centre(source),
