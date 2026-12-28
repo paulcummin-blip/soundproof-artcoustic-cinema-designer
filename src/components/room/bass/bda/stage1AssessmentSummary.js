@@ -109,6 +109,38 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
   return lines;
 }
 
+/** Presentation only: identify the same preferred quantity already used by leadLines.
+ * Do not label a best-available but unqualified arrangement as recommended.
+ */
+export function preferredComparisonQuantity(model) {
+  const columns = model?.columns || [];
+  const group = columns.filter(c => c.state === "qualifies");
+  const eligible = group.length ? group : columns.filter(c => c.state === "primary");
+  const pref = columns.map(c => c.rec?.simplerLayout).find(Boolean);
+  return eligible.some(c => c.quantity === pref?.preferredQuantity) ? pref.preferredQuantity
+    : eligible.length === 1 ? eligible[0].quantity : null;
+}
+
+/** A short design explanation where the table itself demonstrates a clear trade-off.
+ * This is copy only: the recommended quantity is never inferred from the figures.
+ */
+export function seatingTradeOffAdvice(model) {
+  const preferred = preferredComparisonQuantity(model);
+  const pref = model.columns.map(c => c.rec?.simplerLayout).find(Boolean);
+  const rejected = pref?.notEarned?.filter(n => n.reason === "primary_deterioration") || [];
+  if (preferred == null || rejected.length !== 1) return null;
+  const other = rejected[0].quantity;
+  const a = model.columns.find(c => c.quantity === preferred);
+  const b = model.columns.find(c => c.quantity === other && c.ready);
+  if (!a || !b) return null;
+  const value = (metric, col) => model.metrics.find(m => m.id === metric)?.cells.find(c => c.columnKey === col.key)?.wholeDb;
+  const better = metric => Number.isFinite(value(metric, a)) && Number.isFinite(value(metric, b)) && value(metric, a) < value(metric, b);
+  if (!better("primary") || !better("secondary")) return null;
+  const rspA = value("rsp", a), rspB = value("rsp", b);
+  const rspImproves = Number.isFinite(rspA) && Number.isFinite(rspB) && rspB < rspA;
+  return `${cap(subs(preferred))} give more consistent bass across both the main and secondary seats. ${cap(subs(other))} would ${rspImproves ? "give a better response at the reference position, but bass would be less consistent across the seating" : "make the bass less consistent across the seating"}.`;
+}
+
 /**
  * The concluding advice as one or two concise sentences. The full set of lines
  * stays available from buildAssessmentSummary; the per-arrangement detail is in

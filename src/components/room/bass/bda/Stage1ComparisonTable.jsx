@@ -7,6 +7,7 @@
 // Presentation only: values come from each option's own qualification evidence.
 
 import React from "react";
+import { preferredComparisonQuantity } from "./stage1AssessmentSummary";
 import { buildComparisonModel } from "./stage1ComparisonModel";
 import { UNABLE_TEXT } from "./stage1QualificationDisplay";
 import { PRESENTATION_LABEL } from "./stage1PresentationState";
@@ -26,11 +27,11 @@ const STATE_TEXT = {
   unable: { text: PRESENTATION_LABEL.unable, cls: MUTED },
 };
 
-function MetricCell({ cell, supporting }) {
+function MetricCell({ cell, supporting, preferred }) {
   const unavailable = cell.status === "unable" || cell.status === "none" || cell.status === "unrecorded";
   const tone = TONE_TEXT[cell.tone] || NEUTRAL;
   return (
-    <td className="px-4 py-4 align-top" title={cell.title || undefined}
+    <td className={`px-4 py-4 align-top ${preferred ? "bg-[#F2F6F2]" : ""}`} title={cell.title || undefined}
       data-comparison-state={cell.status} data-comparison-tone={cell.tone || undefined}
       data-comparison-strongest={cell.strongest ? "true" : undefined}>
       {unavailable ? (
@@ -51,6 +52,8 @@ function MetricCell({ cell, supporting }) {
 export default function Stage1ComparisonTable({ options, seatingPositions }) {
   const model = buildComparisonModel(options, seatingPositions);
   if (!model.columns.length) return null;
+  const preferred = preferredComparisonQuantity(model);
+  const preferredKey = preferred == null ? null : model.columns.find(c => c.quantity === preferred)?.key;
   return (
     <div className="overflow-x-auto" data-stage1-comparison="true">
       <table className="w-full border-collapse text-left">
@@ -60,8 +63,8 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
               <span className="sr-only">Acoustic metric</span>
             </th>
             {model.columns.map((c) => (
-              <th key={c.key} scope="col" className="px-4 pb-3 text-[12px] font-semibold text-[#1B1A1A]">
-                {LAYOUT_TITLES[c.quantity] || `${c.quantity} Subwoofers`}
+              <th key={c.key} scope="col" className={`px-4 py-3 text-[12px] font-semibold text-[#1B1A1A] ${c.key === preferredKey ? "bg-[#E6EFE7] text-[#213428]" : ""}`}>
+                {LAYOUT_TITLES[c.quantity] || `${c.quantity} Subwoofers`}{c.key === preferredKey && <span className="block mt-1 text-[10px] font-medium text-[#3F6B52]">ADI recommendation</span>}
               </th>
             ))}
           </tr>
@@ -73,7 +76,7 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
                 <div className={metric.emphasis === "supporting" ? "text-[12px] text-[#6B6459]" : "text-[13px] font-medium text-[#1B1A1A]"}>{metric.label}</div>
                 <div className="text-[10px] text-[#8A7B6A]">{metric.sub}</div>
               </th>
-              {metric.cells.map((cell) => <MetricCell key={cell.columnKey} cell={cell} supporting={metric.emphasis === "supporting"} />)}
+              {metric.cells.map((cell) => <MetricCell key={cell.columnKey} cell={cell} supporting={metric.emphasis === "supporting"} preferred={cell.columnKey === preferredKey} />)}
             </tr>
           ))}
           <tr data-comparison-row="qualification">
@@ -84,7 +87,7 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
             {model.columns.map((c) => {
               const s = STATE_TEXT[c.state];
               return (
-                <td key={c.key} className={`px-4 py-4 align-top text-[13px] font-medium ${s.cls}`} data-qualification-state={c.state}>
+                <td key={c.key} className={`px-4 py-4 align-top text-[13px] font-medium ${s.cls} ${c.key === preferredKey ? "bg-[#F2F6F2]" : ""}`} data-qualification-state={c.state}>
                   {s.text}
                 </td>
               );

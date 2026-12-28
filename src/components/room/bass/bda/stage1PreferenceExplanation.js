@@ -102,7 +102,7 @@ export function preferenceLines(pref) {
   const practicalWeaker = pref.notEarned.filter((n) => n.reason === "practical_weaker");
   const plain = pref.notEarned.filter((n) => n.reason !== "primary_deterioration" && n.reason !== "practical_weaker");
   practicalWeaker.forEach((n) => {
-    lines.push(`${cap(subs(n.quantity))} improve ${IMPROVES[n.metricId] || "seating consistency"} but leave ${WEAKER_SIDE[n.practicalSide]}, so ADI does not prefer ${n.quantity === 1 ? "it" : "them"} over ${subs(pref.preferredQuantity)}; ${n.quantity === 1 ? "it remains" : "they remain"} available to review.`);
+    lines.push(`${cap(subs(n.quantity))} improve ${IMPROVES[n.metricId] || "seating consistency"} but leave ${WEAKER_SIDE[n.practicalSide]}, so I would keep ${subs(pref.preferredQuantity)} for this room.`);
   });
   if (plain.length) {
     const where = pref.earned.length ? ` over ${subs(pref.preferredQuantity)}` : " in this room";
@@ -110,7 +110,7 @@ export function preferenceLines(pref) {
   }
   if (traded.length) {
     const secondaryOnly = traded.every((n) => n.metricId === "secondary");
-    lines.push(`${cap(subsList(traded.map((n) => n.quantity)))} improve ${secondaryOnly ? "the Secondary seating" : "some Primary seating measures"} only at the expense of ${secondaryOnly ? "the Primary seating" : "others"}, so ADI does not prefer them.`);
+    lines.push(`${cap(subsList(traded.map((n) => n.quantity)))} would ${secondaryOnly ? "improve bass at the secondary seats" : "bring some acoustic benefits"}, but compromise bass performance at the main seats.`);
   }
   return lines;
 }
