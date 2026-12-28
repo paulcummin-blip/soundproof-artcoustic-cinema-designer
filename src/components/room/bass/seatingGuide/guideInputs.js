@@ -38,7 +38,7 @@ export function guideInputs(state, authority, dimensions, seats, preliminarySour
   // ADI delays are absolute; ordinary sources take the live alignment once.
   const subsForSimulation = installed.map(({id, x, y, z, tuning, tuningSource}) => ({
     id, x, y, z, tuning: {
-      ...tuning, delayMs: Number(tuning.delayMs) + (tuningSource === 'v2-optimised'
+      ...tuning, polarity: tuning.polarity === -1 || Number(tuning.polarity) === 180 ? 180 : 0, delayMs: Number(tuning.delayMs) + (tuningSource === 'v2-optimised'
         ? 0 : authority.autoAlignDelays?.[id] ?? 0),
     },
   }));

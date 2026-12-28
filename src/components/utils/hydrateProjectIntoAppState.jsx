@@ -14,6 +14,7 @@ import {
   bassInputAdapter,
   validateInstances,
   canonicalSubwooferOrientations,
+  invalidateGeometryMismatchedReceipt,
 } from "@/components/utils/subwooferInstanceMigration";
 import { MIGRATION_STATE, INSTANCE_STATUS, mirrorInstancesToCfg } from "@/components/utils/subwooferInstanceCompatibility";
 import { migrateP12Mode } from "@/components/utils/p12ModeAuthority";
@@ -313,6 +314,7 @@ export function hydrateProjectIntoAppState(p, appState, setters = {}) {
   const re = parseMaybe(p?.room_elements, []);
   if (typeof setRoomElements === "function") setRoomElements(Array.isArray(re) ? re : []);
 
+  let hydratedSubwooferInstances = null;
   // 8) SUB CONFIG
   if (typeof setFrontSubsCfg === "function" && typeof setRearSubsCfg === "function") {
     const defaultInactive = { model: null, count: 0, positions: [], tuning: [] };
@@ -466,6 +468,7 @@ export function hydrateProjectIntoAppState(p, appState, setters = {}) {
     } else if (instancesPresent && validation.valid) {
       // Legacy display orientation must survive the transition to instance authority.
       const canonical = canonicalSubwooferOrientations(rawInstances, frontCfg, rearCfg, true);
+      hydratedSubwooferInstances = canonical;
       const mirrored = mirrorInstancesToCfg(canonical, frontCfg, rearCfg);
       setFrontSubsCfg(mirrored.front);
       setRearSubsCfg(mirrored.rear);
@@ -603,6 +606,7 @@ export function hydrateProjectIntoAppState(p, appState, setters = {}) {
     const mergedSplCfg = splCfg || defaultSplConfig;
     appState.setSplConfig({
       ...mergedSplCfg,
+      ...(mergedSplCfg.bassAdiReceipt ? { bassAdiReceipt: invalidateGeometryMismatchedReceipt(mergedSplCfg.bassAdiReceipt, hydratedSubwooferInstances) } : {}),
       selectedP14Level: normaliseP14Level(mergedSplCfg?.selectedP14Level),
       // Auto time-alignment: preserve an explicit boolean saved value (including
       // false), default to enabled (true) for legacy designs without the field

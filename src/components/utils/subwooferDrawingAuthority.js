@@ -21,9 +21,16 @@ export function hasDrawableSubwooferModel(model, orientation) {
   if (!value) return false;
   const meta = getSpeakerModelMeta(value, orientation) || {};
   return !meta.notFound
+    && meta.category === "SUBWOOFERS"
     && Number(meta.widthM) > 0
     && Number(meta.heightM) > 0
     && Number(meta.depthM) > 0;
+}
+
+/** A specified active design is only calculable with known physical cabinets. */
+export function hasUnknownInstalledSubwoofer(instances) {
+  return (Array.isArray(instances) ? instances : []).some(sub =>
+    sub?.enabled !== false && !hasDrawableSubwooferModel(sub?.modelKey ?? sub?.model, sub?.orientation));
 }
 
 /** Keep only the subwoofers whose cabinet can truthfully be drawn. */

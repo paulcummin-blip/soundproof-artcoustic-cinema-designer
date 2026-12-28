@@ -1,3 +1,5 @@
+import { SUBWOOFER_BASS_CAPABILITIES } from "../../../src/components/data/subwooferBassCapabilities.js";
+import { normaliseModelKey } from "../../../src/components/utils/modelKeyNormaliser.js";
 import { retainForSelection, selectVerifiedPublication } from '../../shared/ownedPublicationSelection.js';
 import { PUBLICATION_CONTRACT_VERSION, buildAtomicParameterIndex, auditPublicationContract } from '../../shared/engineeringPublicationContract.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
@@ -149,6 +151,15 @@ export default async function(req) {
       if (holder && holder.expiresAt > Date.now() && holder.actor !== sessionUser.id) {
         return Response.json({ error: 'IN_USE', message: 'Another participant is currently editing this design.' }, { status: 409 });
       }
+    }
+
+    // Reject an unresolved specified cabinet before any cache/publication write.
+    // The product capability bank is the same one consumed by the cabinet registry.
+    const installed = reportSnapshot?.report_project?.subwooferInstances;
+    if (Array.isArray(installed) && installed.some(sub => sub?.enabled !== false &&
+      !Object.hasOwn(SUBWOOFER_BASS_CAPABILITIES, normaliseModelKey(sub?.model || "")))) {
+      return Response.json({ error: "UNKNOWN_SUBWOOFER_PRODUCT_GEOMETRY",
+        message: "Select a known subwoofer product for every enabled cabinet before verifying engineering." }, { status: 422 });
     }
 
     // Read only until the strict producer contract passes. No defaults/backfill.

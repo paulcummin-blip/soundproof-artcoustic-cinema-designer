@@ -61,6 +61,18 @@ export function canonicalSubwooferOrientations(instances, frontCfg, rearCfg, leg
       ? inst : { ...inst, orientation, orientationAuthority: "instance" };
   });
 }
+// Compare the installed physical subset of the verified electronic receipt.
+ // Retaining installed values does not retain the old optimisation verification.
+export function invalidateGeometryMismatchedReceipt(receipt, instances) {
+  if (receipt?.status !== "verified" || !Array.isArray(instances)) return receipt;
+  const sourceKey = list => JSON.stringify((list || []).filter(s => s?.enabled !== false)
+    .map(s => [String(s.id), String(s.model || "").toLowerCase(), Number(s.position?.x),
+      Number(s.position?.y), Number(s.bottomHeightM), Number(s.rotationDeg || 0),
+      s.orientation ?? "vertical"]).sort((a,b)=>a[0].localeCompare(b[0])));
+  const previous = receipt.physicalContext?.instances;
+  return Array.isArray(previous) && sourceKey(previous) === sourceKey(instances)
+    ? receipt : { ...receipt, status: "stale", staleReason: "Installed subwoofer geometry changed since ADI verification" };
+}
 const SUB_WIDTH_FALLBACK_M = 0.50;
 const SUB_HEIGHT_FALLBACK_M = 0.50;
 const SUB_DEPTH_FALLBACK_M = 0.30;

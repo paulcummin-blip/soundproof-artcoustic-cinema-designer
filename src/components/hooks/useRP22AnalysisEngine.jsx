@@ -19,6 +19,7 @@ import { getSeatSplMetrics } from '@/components/utils/spl/centralSplEngine';
 import { computeFrontWideZonesStrict } from "@/components/utils/frontWideZones";
 import { rp23LevelForAngleDeg, rp23DisplayAngleDeg, resolveVisibleScreenWidthInches } from '@/components/utils/viewingAngleUtils';
 import { useSeatResponses } from "@/components/room/hooks/useSeatResponses";
+import { hasUnknownInstalledSubwoofer } from "@/components/utils/subwooferDrawingAuthority";
 import { INSTANCE_STATUS } from "@/components/utils/subwooferInstanceCompatibility";
 import {
   computeTransitionFrequencyHz,
@@ -428,7 +429,7 @@ export const useRP22AnalysisEngine = ({ placedSpeakers, seatingPositions, dimens
   const p13Mode = appState?.splConfig?.p13Mode === 'recommended' ? 'recommended' : 'minimum';
   const subwoofers = appState?.subwoofers ?? null;
   const instanceStatus = appState?.subwooferInstancesStatus ?? INSTANCE_STATUS.UNINITIALISED;
-  const bassAnalysisBlocked = instanceStatus === INSTANCE_STATUS.ERROR || instanceStatus === INSTANCE_STATUS.UNINITIALISED;
+  const bassAnalysisBlocked = instanceStatus === INSTANCE_STATUS.ERROR || instanceStatus === INSTANCE_STATUS.UNINITIALISED || hasUnknownInstalledSubwoofer(appState?.subwooferInstances);
   // Memoised so that activeSubs keeps a stable reference across renders that
   // don't actually change the committed subwoofer array (e.g. transient sub
   // drag ticks). Without this, the IIFE recreates activeSubs every render and

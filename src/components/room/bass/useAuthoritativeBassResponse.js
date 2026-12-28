@@ -17,6 +17,7 @@ import { ARTCOUSTIC_HOUSE_CURVE } from "@/components/utils/artcousticHouseCurve"
 import { computeCalibrationFingerprint, computeGeometryFingerprint, computeHouseCurveFingerprint, computeProductFingerprint } from "./bassAnalysisFingerprints";
 import { computeBaseDesignFingerprint } from "./p14TargetDefinitions";
 import { getCachedRoomPhysics, setCachedRoomPhysics } from "./roomPhysicsCache";
+import { hasUnknownInstalledSubwoofer } from "@/components/utils/subwooferDrawingAuthority";
 import { INSTANCE_STATUS } from "@/components/utils/subwooferInstanceCompatibility";
 import {
   DEFAULT_SUB_AMPLIFIER_POWER_PER_SUB_W,
@@ -310,7 +311,8 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
   }), [autoAlignEnabled, rspPosition, frontSubsLive, rearSubsLive, frontSubsCfg?.count, frontSubsCfg?.positions, rearSubsCfg?.count, rearSubsCfg?.positions]);
   // ERROR GATE: When instance status is ERROR or UNINITIALISED, produce zero sources.
   // This blocks all downstream analysis: no worker jobs, no fingerprints, no cache.
-  const analysisBlocked = instanceStatus === INSTANCE_STATUS.ERROR || instanceStatus === INSTANCE_STATUS.UNINITIALISED;
+  const unknownInstalledGeometry = hasUnknownInstalledSubwoofer(appState?.subwooferInstances);
+  const analysisBlocked = instanceStatus === INSTANCE_STATUS.ERROR || instanceStatus === INSTANCE_STATUS.UNINITIALISED || unknownInstalledGeometry;
   const amplifierPowerPerSubW = Number.isFinite(Number(splConfig?.subwooferAmplifierPowerW))
     ? Number(splConfig.subwooferAmplifierPowerW)
     : DEFAULT_SUB_AMPLIFIER_POWER_PER_SUB_W;
@@ -751,7 +753,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
   const payload = useMemo(() => ({ cancellationComplexTransfers: assessCombined ? combinedSystem?.rspComplexTransfers || null : null, responseBasis: assessCombined ? "combined-lcr-sub" : "sub-only", crossover: assessCombined ? crossover : null, rawCurve: rspRawCurve, activeSubs: sources, usableLfHz: designEqSystemLimits.usableLfHz, transitionHz: optimisationTransitionHz, correctionEndHz: 200, perSeatRawCurves, selectedP14TargetDb: requested.selectedP14TargetDb, p14TargetBasis: requested.p14TargetBasis, p14TargetLevel: requested.requestedLevel, p18TargetBasis: requested.p18TargetBasis, selectedP18RequiredExtensionHz: requested.selectedP18RequiredExtensionHz }), [combinedSystem, crossover, assessCombined, rspRawCurve, sources, designEqSystemLimits.usableLfHz, optimisationTransitionHz, perSeatRawCurves, requested.selectedP14TargetDb, requested.p14TargetBasis, requested.requestedLevel, requested.p18TargetBasis, requested.selectedP18RequiredExtensionHz]);
   const inputsValid = !!rspPosition && seatingPositions.length > 0 && rspRawCurve.length > 0 && sources.length > 0 && [roomDims?.widthM, roomDims?.lengthM, roomDims?.heightM].every((value) => Number(value) > 0);
   const blockedReason = analysisBlocked
-    ? (instanceStatus === INSTANCE_STATUS.ERROR ? "subwoofer_instance_error" : "subwoofer_instances_uninitialised")
+    ? (unknownInstalledGeometry ? "unknown_subwoofer_product_geometry" : instanceStatus === INSTANCE_STATUS.ERROR ? "subwoofer_instance_error" : "subwoofer_instances_uninitialised")
     : simulationState.request === simulationRequest && simulationState.status === "error"
       ? simulationState.error || "authoritative_simulation_error"
       : simulationReady && assessCombined && !combinedSystem?.available

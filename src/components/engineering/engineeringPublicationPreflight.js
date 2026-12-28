@@ -1,3 +1,4 @@
+import { hasUnknownInstalledSubwoofer } from "../utils/subwooferDrawingAuthority";
 import { PUBLICATION_CONTRACT_VERSION, buildAtomicParameterIndex, auditPublicationContract } from '../../../shared/engineeringPublicationContract.js';
 import { publicationSectionReport, RP22_PARAMETER_KEYS } from './publicationGateCore';
 import { assessEngineeringReportCompleteness, isExplicitNotApplicable } from '../../../shared/assessmentTerminal.js';
@@ -43,6 +44,7 @@ export function engineeringPublicationPreflight({
     ...(reportSnapshot?.capture_missing || []).map(reason => ({ key:reason, label:reason, ok:false })),
     ...contract.missing.map(reason => ({ key:reason, label:reason, ok:false })),
     { key: 'version', label: 'Project and selected version', ok: !!projectId && !!versionId },
+    { key: "subwoofer_geometry", label: "Select a known subwoofer product for every enabled cabinet", ok: !hasUnknownInstalledSubwoofer(designState?.subwooferInstances) },
     ...(minimumSystemMet === undefined ? [] : [{ key: 'minimum_system', label: 'Select the front speakers, surrounds and at least one subwoofer', ok: minimumSystemMet === true }]),
     { key: 'hydration', label: 'Version loaded and minimum system selected', ok: ready === true },
     { key: 'rp22_terminal', label: 'RP22 P1–P21 terminal (verified bass or explicit N/A)', ok: provisional.length === 0, detail: provisional.join(', ') },

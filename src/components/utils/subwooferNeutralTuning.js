@@ -10,6 +10,9 @@
 export function neutraliseInstanceTuning(instance) {
   if (!instance || typeof instance !== "object") return instance;
   const next = { ...instance, gainDb: 0, delayMs: 0, polarity: 1, phaseControlDeg: 0 };
+  delete next.tuningSource;
+  delete next.appliedV2Provenance;
+  delete next.calibrationSource;
   // Legacy aliases, only where already present.
   if ("phaseAdjust" in next) next.phaseAdjust = 0;
   if ("delay" in next) next.delay = 0;

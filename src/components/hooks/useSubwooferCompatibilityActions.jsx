@@ -35,7 +35,7 @@ import {
   INSTANCE_STATUS,
   MIGRATION_STATE,
 } from "@/components/utils/subwooferInstanceCompatibility";
-import { canonicalSubwooferOrientations } from "@/components/utils/subwooferInstanceMigration";
+import { canonicalSubwooferOrientations, invalidateGeometryMismatchedReceipt } from "@/components/utils/subwooferInstanceMigration";
 import { subwooferModelKey } from "@/components/utils/subwooferDisplayLabel";
 import { resolveGroupModelDisplay } from "@/components/utils/subwooferDrawingAuthority";
 import { applyGroupModelSelection } from "@/components/utils/subwooferModelSelection";
@@ -116,6 +116,9 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
   // 5. transition runtime_migrated -> none (never persisted here)
   const commitInstances = useCallback((nextInstances, cfgOverrides) => {
     nextInstances = canonicalSubwooferOrientations(nextInstances, frontSubsCfg, rearSubsCfg);
+    const oldReceipt = appState?.splConfig?.bassAdiReceipt;
+    const receipt = invalidateGeometryMismatchedReceipt(oldReceipt, nextInstances);
+    if (receipt !== oldReceipt) appState?.updateGlobalSpl?.({ bassAdiReceipt: receipt });
     if (typeof appState?.setSubwooferInstances === "function") {
       appState.setSubwooferInstances(nextInstances);
     }
