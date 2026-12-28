@@ -82,3 +82,24 @@ test('Four distinct cards, one shared scale, both groups, same-count alternative
  assert.equal(writes,0);assert.deepEqual(subwooferInstances,before);
  act(()=>view.unmount());
 });
+
+import {useGuideSettings} from '@/components/room/bass/seatingGuide/guideStore';
+test('Guide-only front pair requires confirmation, then applies its exact centres once',async()=>{
+ const {context,state,ctx,adi}=setup(10.1,9.3,2.78);
+ const options=[adi([[0,0]],'corner'),adi([[.25,1],[.75,1]],'rear'),adi([[.25,0],[.75,0],[.25,1],[.75,1]],'four')];
+ const intended=designGeometry(state,settings,physicsOptions).centres;
+ globalThis.Worker=class {postMessage(data){this.onmessage({data:evaluateCurrentDesign(data)});}terminate(){}};
+ let view,update;
+ const writes=[];
+ function Guide(){[,update]=useGuideSettings();return null;}
+ let guide;
+ act(()=>{guide=Renderer.create(React.createElement(Guide));});
+ act(()=>update(settings));
+ await act(async()=>{view=Renderer.create(React.createElement(Cards,{...context,options,subwooferInstances:[],designState:state,status:'complete',stage1Fingerprint:ctx.fingerprint+'|rec:1,2,4',stage1Previews:{comparisonContext:context},commitInstances:list=>writes.push(list)}));});
+ const card=view.root.findAll(n=>n.props['data-stage1-card-quantity'])[0];
+ const click=label=>act(()=>card.findAllByType('button').find(n=>n.children.join('')===label).props.onClick());
+ click('Keep this layout');assert.equal(writes.length,0);
+ click('Apply 2-sub layout');assert.equal(writes.length,1);
+ assert.deepEqual(designGeometry({...state,subwooferInstances:writes[0]},settings,physicsOptions).centres,intended);
+ act(()=>{view.unmount();guide.unmount();});
+});
