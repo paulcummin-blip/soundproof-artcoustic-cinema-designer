@@ -18,7 +18,9 @@ export default function useBassSeatingGuide(enabled,state,seats,range,movingSub)
   if(known.current.key!==key) known.current={key,seats:new Map()};
   if(!enabled)return null;
   const applied=state.subwooferInstances?.some(i=>i.enabled!==false)&&state.subwooferInstances.filter(i=>i.enabled!==false).every(i=>['discovery','standard-guide'].includes(i.positionSource));
-  const selector=preliminary?{quantity,onChange:q=>update(applied?{quantity:q}:{quantity:q,discoverySelected:false})}:null;
+  // A legacy committed reference arrangement must use the canonical selection
+  // controls in Seating Layout, not a view-only quantity shortcut.
+  const selector=preliminary&&!applied?{quantity,onChange:q=>update({quantity:q,discoverySelected:false})}:null;
   if(movingSub)return {selector,loading:true};
   const unavailable=!key||fieldFailed(key);
   const band=range==='focus'?'focus':'standard';

@@ -95,7 +95,9 @@ function pump() {
   }
   for (const slot of workers) {
     if (slot.task) continue;
-    const task = nextTask(!workers.some(other => other.task?.background));
+    // Prepare standard placements earlier, while reserving capacity for live seat checks.
+    const backgroundLimit = Math.max(1, Math.min(2, workers.length - 1));
+    const task = nextTask(workers.filter(other => other.task?.background).length < backgroundLimit);
     if (!task) return;
     slot.task = {...task, id: ++taskId};
     slot.worker.postMessage({id: taskId, setupKey: task.setupKey, points: task.points, includeFocusSamples: task.includeFocusSamples});

@@ -1,7 +1,6 @@
-import {prepareDiscoveryArrangement,prepareStandardGuideArrangement} from './bass/seatingGuide/discoveryApply';
+import {prepareStandardGuideArrangement} from './bass/seatingGuide/discoveryApply';
 import {useOptionalSharedBassResults} from './bass/bassResultsStore';
 import {useCheckpointedCommits} from './bass/bda/bdaCheckpointAuthority';
-import AnDIDiscovery from './bass/seatingGuide/AnDIDiscovery';
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
@@ -34,7 +33,6 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
   const preliminary = canPlanBass(appState);
   const active=(appState.subwooferInstances||[]).filter(i=>i.enabled!==false);
   const discoveryApplied=active.length>0&&active.every(i=>i.positionSource==='discovery');
-  const applied=discoveryApplied;
   const disabled=installedPlacementDisabled||shared?.editingBlocked||!compat.hasCanonicalInstances;
   const commit=(next,mode='manual')=>{
     if(!next.valid){setNotice(next.reason);return false;}
@@ -63,27 +61,13 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
     appState.setShowRoomModesOverlay(true);
     setNotice(null);
   };
-  const applyDiscovery=result=>{
-    if(disabled)return;
-    const next=prepareDiscoveryArrangement(result,appState.subwooferInstances,appState.roomDims);
-    if(!commit(next))return;
-    // Applying the right-hand map does not replace the independent standard
-    // quantity or its front/rear placement choices.
-    const q=standard?.quantity??quantity;
-    update({quantity:q,picks:standard?{...picks,[q]:standard.layout}:picks,discoverySelected:true});
-    appState.setShowRoomModesOverlay(true);
-  };
   const selectChoice=(q,pick)=>{
     if(disabled)return;
     const options=(entries||[]).filter(e=>e.quantity===q);
     const choice=options.find(e=>pick&&matchesLayout(e.layout,pick)) ||
       options.find(e=>matchesLayout(e.layout,q===4?{location:'both',front:'quarter',rear:'quarter'}:{location:'front',front:q===1?'centre':'quarter'})) || options[0];
     if(!choice)return;
-    if(applied) {
-      // While Discovery is active these controls change the left preview. Click
-      // that map to apply it. No unexpected changes to the active design.
-      update({quantity:q,picks:{...picks,[q]:choice.layout}});
-    } else if(preliminary&&!active.length) {
+    if(preliminary&&!active.length) {
       update({quantity:q,picks:{...picks,[q]:choice.layout},discoverySelected:false});
     } else selectStandard(choice);
   };
@@ -106,9 +90,9 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
       {layouts && <BassGuideLayoutControls {...layouts} disabled={disabled} onPick={pick=>selectChoice(layouts.quantity,pick)}/>}
       <Segmented label="Frequency range" value={range}
         options={[['focus', '30–60 Hz'], ['standard', '20–120 Hz']]} onChange={r => update({ range: r })} />
-      <div className="flex flex-wrap gap-3 text-[11px] text-foreground"><GuideBands /></div>
+      <div className="flex flex-wrap gap-3 text-[11px] text-foreground"><GuideBands /><span className="text-muted-foreground">Before optimisation and calibration</span></div>
       {notice && <p role="status" className="text-xs text-muted-foreground">{notice}</p>}
-      <AnDIDiscovery standard={standard} range={range} onSelectStandard={()=>selectStandard()} onApply={applyDiscovery} disabled={disabled} applied={applied} standardSelected={!applied&&current?.key===standard?.key}/>
+      {discoveryApplied && <p className="text-xs text-muted-foreground">Custom placement in use. Select a standard arrangement to change it.</p>}
     </div>}
   </div>;
 }
