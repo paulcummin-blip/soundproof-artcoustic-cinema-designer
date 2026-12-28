@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {listeningArea,compareAreas} from '@/components/room/bass/seatingGuide/discoveryArea';
 import {makeScreen,feasible} from '@/components/room/bass/seatingGuide/discoverySearch';
-import {prepareGuide} from '@/components/room/bass/seatingGuide/guideField';
+import {computeNormalizedRoomTransfer} from '@/components/room/bass/normalizedRoomTransferEngine';
+import {applyBassSmoothing} from '@/components/room/bass/bassGraphSmoothing';
+import {driveReference,guideDepth,CONSISTENCY_SAMPLE_STEP} from '@/components/room/bass/seatingGuide/guideAssessment';
 import {watchDiscovery,getDiscovery} from '@/components/room/bass/seatingGuide/discoveryService';
 import {wantFields} from '@/components/room/bass/seatingGuide/fieldService';
 import {buildPlacementGuideCatalog} from '@/components/room/bass/seatingGuide/placementGuideCatalog';
@@ -30,12 +32,22 @@ test('four on the same wall and overlapping reference cabinets are excluded',()=
   assert.equal(feasible([cabinet(0),cabinet(.35)]),false);
   assert.equal(feasible([cabinet(0),cabinet(1)]),true);
 });
-test('screen values agree with the Guide on the sampled plane for 1, 2 and 4 neutral sources',()=>{
+test('retired Discovery screen retains the frozen legacy drive-deficit assessment for 1, 2 and 4 neutral sources',()=>{
   const sources=entries.find(e=>e.quantity===4).sources;
   const screen=makeScreen(roomDims,physics,sources,1.2,()=>{});
   for(const ids of [[0],[0,3],[0,1,2,3]]) {
     const {values,nx,ny,width,length,spectra,sampleCount}=screen(ids);
-    const evaluate=prepareGuide({roomDims,physicsOptions:physics,subsForSimulation:ids.map(i=>sources[i])});
+    // Discovery is not mounted or scheduled since SEAT-16F. Leave its prior
+    // specialised screen unchanged; SEAT-16G has a separate active Guide parity test.
+    const subsForSimulation=ids.map(i=>sources[i]);
+    const evaluate=positions=>{
+      const result=computeNormalizedRoomTransfer({roomDims,physicsOptions:physics,subsForSimulation,seatingPositions:positions,listenerSelection:{mode:'all'},pointsPerOctave:96,useExactPreviewBatch:true});
+      const reference=driveReference(subsForSimulation,result.normalizationReference.sourceCurveDb);
+      return result.seatCurves.map(c=>{
+        const bins=applyBassSmoothing(c.responseData,'third').filter(p=>p.frequency>=30&&p.frequency<=60);
+        return {focus:guideDepth(reference-Math.min(...bins.map(p=>p.spl))),focusSamples:bins.filter((_,i)=>i%CONSISTENCY_SAMPLE_STEP===0).map(p=>p.spl)};
+      });
+    };
     const points=Array.from(values,(_,i)=>({x:i%(nx+1)*width/nx,y:Math.floor(i/(nx+1))*length/ny,z:1.2}));
     const expected=[];
     for(let i=0;i<points.length;i+=64)expected.push(...evaluate(points.slice(i,i+64),true));
