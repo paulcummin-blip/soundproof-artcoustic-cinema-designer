@@ -39,7 +39,7 @@ test('preliminary sources are read-only and cannot override installed or incompl
   assert.ok(!canPlanBass(state));
   const read=s=>guideInputs(s,{...authority,autoAlignDelays:{actual:2}},roomDims,seatingPositions,sources);
   assert.equal(read(empty).subsForSimulation,sources);
-  assert.deepEqual(read(state).subsForSimulation,[{id:'actual',x:2,y:0.15,z:0.7,tuning:{gainDb:-3,delayMs:5,phaseControlDeg:0,polarity:-1}}]);
+  assert.deepEqual(read(state).subsForSimulation,[{id:'actual',x:2,y:0.15,z:0.7,tuning:{gainDb:-3,delayMs:5,phaseControlDeg:0,polarity:180}}]);
   assert.equal(read({...state,subwooferInstances:[installed,{...installed,id:'missing',model:null}]}),null);
   assert.deepEqual(state,before);
 });

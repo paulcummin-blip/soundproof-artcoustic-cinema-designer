@@ -52,7 +52,9 @@ const validOrientation = value => value === "horizontal" || value === "vertical"
 export function canonicalSubwooferOrientations(instances, frontCfg, rearCfg, legacyLoad = false) {
   if (!Array.isArray(instances)) return instances;
   return instances.map(inst => {
-    if (!inst) return inst;
+    // Only SUB4-12 has a catalogue axis-dependent cabinet. Avoid rewriting
+    // the saved identity of square or unspecified cabinets.
+    if (!inst || String(inst.model || "").toLowerCase() !== "sub4-12") return inst;
     const cfg = inst.legacyGroup === "front" ? frontCfg : inst.legacyGroup === "rear" ? rearCfg : null;
     const orientation = (legacyLoad && inst.orientationAuthority !== "instance" && validOrientation(cfg?.orientation))
       ? cfg.orientation : validOrientation(inst.orientation) ? inst.orientation

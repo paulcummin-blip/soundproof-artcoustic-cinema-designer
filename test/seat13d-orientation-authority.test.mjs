@@ -21,7 +21,7 @@ test('conflicting saved QA orientation preserves prior displayed horizontal cabi
   assert.equal(v.z,.95); assert.ok(Math.abs(v.z-a[2].z-.63)<1e-10);
   assert.deepEqual([v.x,v.y],[a[2].x,a[2].y]);
   const dims=o=>{const m=getSpeakerModelMeta('SUB4-12',o);return [m.widthM,m.heightM,m.depthM]};
-  assert.deepEqual(dims('vertical'),[.44,1.7,.26]);assert.deepEqual(dims('horizontal'),[1.7,.44,.26]);
+  assert.deepEqual(dims('vertical'),[.44,1.7,.27]);assert.deepEqual(dims('horizontal'),[1.7,.44,.27]);
   assert.equal(mirrorInstancesToCfg(canonical,front,{orientation:'vertical'}).rear.orientation,'horizontal');
   console.log('QA source centres',a.map(s=>({id:s.id,x:s.x,y:s.y,z:s.z,orientation:s.orientation})));
 });

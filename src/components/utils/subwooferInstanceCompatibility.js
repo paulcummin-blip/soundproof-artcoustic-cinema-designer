@@ -14,7 +14,6 @@ import {
   generateStableId,
   getCabinetWidthM,
   getCabinetDepthM,
-  canonicalSubwooferOrientations,
 } from "./subwooferInstanceMigration";
 import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 import { defaultBottomHeightM } from "@/components/utils/subwooferMounting";
