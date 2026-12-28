@@ -1,3 +1,4 @@
+import { isApprovedStage1Arrangement } from './stage1FamilyRegistry';
 // stage1PlacementEngine.js
 // Stage 1 search orchestration: generate → evaluate → screen → fine search → rank.
 // Product-independent. Evaluation is dispatched to a bounded pool of workers via
@@ -71,7 +72,7 @@ function isSideWallOnlySource(source) {
 function isFrontRearArrangement(candidate) {
   const sources = Array.isArray(candidate?.sources) ? candidate.sources : [];
   if (sources.length === 0) return false;
-  return sources.every(isFrontRearSource);
+  return isApprovedStage1Arrangement(sources) && sources.every(isFrontRearSource);
 }
 function isSideWallArrangement(candidate) {
   const sources = Array.isArray(candidate?.sources) ? candidate.sources : [];

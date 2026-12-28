@@ -305,7 +305,9 @@ export function gatherCandidates({
   for (const crossQty of crossQuantityQuantities) {
     if (!Number.isFinite(Number(crossQty)) || crossQty <= 0 || crossQty === quantity) continue;
     const crossFinalists = extractStage2Finalists(stage2Result, crossQty, roomDims);
-    const bounded = crossFinalists.slice(0, MAX_CROSS_QUANTITY_CANDIDATES_PER_QUANTITY);
+    const bounded = crossFinalists.filter(f => Number(crossQty) !== 4 ||
+      classifyPlacementPracticality({ coordinates: f.coordinates, roomDims }).practical)
+      .slice(0, MAX_CROSS_QUANTITY_CANDIDATES_PER_QUANTITY);
     for (const finalist of bounded) {
       const designContext = buildCandidateDesignContext({
         finalistId: finalist.id,

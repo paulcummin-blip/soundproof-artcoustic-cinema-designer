@@ -1,3 +1,4 @@
+import { hasApprovedFourSubwooferSplit } from '../stage1/stage1FamilyRegistry';
 // practicalPlacementAuthority.js
 // ---------------------------------------------------------------------------
 // ONE authority for what counts as a PRACTICAL subwoofer placement, and for
@@ -75,6 +76,7 @@ export const IMPRACTICAL_REASONS = Object.freeze({
   WRONG_WALL: "Crosses to a different wall than its own.",
   OFF_WALL: "Leaves the subwoofer's own wall.",
   UNRESOLVED: "Position could not be resolved for this room.",
+  FOUR_SPLIT: "Four subwoofers require two front and two rear.",
 });
 
 const WALL_FRONT = "front";
@@ -149,6 +151,7 @@ export function classifyPlacementPracticality({
     }
     walls.push(wall);
   }
+  if (!hasApprovedFourSubwooferSplit(walls)) return { practical: false, reason: IMPRACTICAL_REASONS.FOUR_SPLIT, walls };
   return { practical: true, reason: null, walls };
 }
 
@@ -233,6 +236,7 @@ export function classifyMovementPracticality({
     }
     walls.push(wall);
   }
+  if (!hasApprovedFourSubwooferSplit(walls)) return { practical: false, reason: IMPRACTICAL_REASONS.FOUR_SPLIT, walls };
   return { practical: true, reason: null, walls };
 }
 

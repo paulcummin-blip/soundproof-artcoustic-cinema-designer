@@ -9,7 +9,7 @@ import { standardArrangements } from '../seatingGuide/standardArrangements';
 export function stage1CandidateLibrary(quantity, roomDims, {includeAddedCoverage = true} = {}) {
   const installation = stage1Installation(roomDims);
   const {candidates: existing, rejected, familyCoverage} = generateStage1Candidates(quantity);
-  existing.push(...standardArrangements(quantity, existing), ...installation.seeds(quantity));
+  existing.push(...standardArrangements(quantity, existing));
   const added = includeAddedCoverage ? generateAddedCoverageCandidates(quantity, existing, roomDims) : [];
   const buildable = candidate => installation.accept(candidate) &&
     stage1CandidateFeasibility(candidate, roomDims).feasible;

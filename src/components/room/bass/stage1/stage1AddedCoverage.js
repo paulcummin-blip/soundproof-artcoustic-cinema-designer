@@ -7,8 +7,7 @@
 //   1 source : rear-wall sweep (the existing search sweeps the front wall only)
 //   2 sources: asymmetric front-singleton + rear-singleton pairs, and every
 //              combination of the standard placements on each wall
-//   4 sources: four in one row along the front wall or the rear wall, and two front
-//              plus two rear with independent placements
+//   4 sources: two front plus two rear with independent placements
 //
 // Physical reference: Stage 1 acoustics are product-independent, but a recommendation
 // must be buildable. An added candidate is kept only if SUB3-12 cabinets (the Stage 1
@@ -37,8 +36,6 @@ const steps = (min, max, step) => {
 
 // Front/rear singleton positions for the asymmetric pair (coarse, 5 x 5).
 const ASYMMETRIC_PAIR_POSITIONS = Object.freeze([0.2, 0.35, 0.5, 0.65, 0.8]);
-// Mirrored-pair parameters for a four-source row (outer and inner pair).
-const ROW_PAIR_PARAMS = Object.freeze([0.05, 0.15, 0.25, 0.35, 0.45]);
 
 function rearWallSweep() {
   const { frontWallRange, coarseStep } = STAGE1_LOCAL_SEARCH;
@@ -73,22 +70,6 @@ function splitQuads() {
       [src(front, 0), src(1 - front, 0), src(rear, 1), src(1 - rear, 1)], "symmetric")));
 }
 
-function singleWallRows() {
-  const out = [];
-  for (const wall of [0, 1]) {
-    for (let i = 0; i < ROW_PAIR_PARAMS.length; i += 1) {
-      for (let j = i + 1; j < ROW_PAIR_PARAMS.length; j += 1) {
-        const a = ROW_PAIR_PARAMS[i];
-        const b = ROW_PAIR_PARAMS[j];
-        out.push(cand(FAMILY_IDS.FOUR_SINGLE_WALL_ROW, [
-          src(a, wall), src(1 - a, wall), src(b, wall), src(1 - b, wall),
-        ], "symmetric"));
-      }
-    }
-  }
-  return out;
-}
-
 /**
  * Added coverage for one quantity. Candidates that occupy a physical arrangement the
  * existing search already generates are dropped, so nothing is evaluated twice.
@@ -100,7 +81,7 @@ function singleWallRows() {
 export function generateAddedCoverageCandidates(quantity, existingCandidates = [], roomDims = null) {
   const raw = quantity === 1 ? rearWallSweep()
     : quantity === 2 ? [...asymmetricPairs(), ...splitPairs()]
-      : quantity === 4 ? [...singleWallRows(), ...splitQuads()]
+      : quantity === 4 ? splitQuads()
         : [];
   const have = new Set(existingCandidates.map(buildPhysicalArrangementFingerprint));
   const fresh = [];

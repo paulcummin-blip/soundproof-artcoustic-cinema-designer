@@ -1,3 +1,4 @@
+import { isApprovedStage1Arrangement } from './stage1FamilyRegistry';
 // stage1CandidateGenerator.js
 // Generates Stage 1 placement candidates per family and quantity.
 // Point-source model: positions are acoustic centres. No cabinet dimensions.
@@ -464,7 +465,7 @@ export function generateStage1Candidates(quantity) {
 
   // Budget cap
   const budget = STAGE1_CANDIDATE_BUDGETS[quantity]?.normal || 100;
-  const capped = accepted.slice(0, budget);
+  const capped = accepted.filter(candidate => isApprovedStage1Arrangement(candidate.sources)).slice(0, budget);
 
   // Family coverage
   const familyCoverage = {};

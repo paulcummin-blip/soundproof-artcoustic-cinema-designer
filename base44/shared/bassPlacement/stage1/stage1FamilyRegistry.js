@@ -11,6 +11,18 @@ import {
   THREE_SUB_ENABLED_FAMILIES,
 } from "./stage1ThreeSubFamilies.js";
 
+// The commercial four-subwoofer placement rule. Existing installed designs
+// remain measurable; this governs proposed arrangements only.
+export function hasApprovedFourSubwooferSplit(walls) {
+  return walls.length !== 4 || (walls.filter(w => w === "front").length === 2 &&
+    walls.filter(w => w === "rear").length === 2);
+}
+
+export function isApprovedStage1Arrangement(sources) {
+  return Array.isArray(sources) && hasApprovedFourSubwooferSplit(sources.map(s =>
+    s.yNorm === 0 ? "front" : s.yNorm === 1 ? "rear" : null));
+}
+
 // ── Family IDs ──────────────────────────────────────────────────────────
 export const FAMILY_IDS = Object.freeze({
   // One sub

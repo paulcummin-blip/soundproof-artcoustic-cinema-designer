@@ -23,7 +23,7 @@
 
 import { compareScreeningResults } from "../stage1/stage1Screening";
 import { finalistKey, verifiedFinalist } from "../stage1/stage1FinalistEvidence";
-import { getFamilyDisplayMetadata } from "../stage1/stage1FamilyRegistry";
+import { getFamilyDisplayMetadata, isApprovedStage1Arrangement } from "../stage1/stage1FamilyRegistry";
 import { buildRecommendationVerdict, markAcousticRanking } from "./stage1RecommendationVerdict";
 import { assessPracticalEvidence } from "./stage1PracticalEvidence";
 import { QUALIFICATION_CRITERIA_VERSION } from "../stage1/stage1AcousticQualification";
@@ -68,7 +68,7 @@ function isSideWallOnlySource(source) {
 function isFrontRearArrangement(finalist) {
   const sources = Array.isArray(finalist?.sources) ? finalist.sources : [];
   if (sources.length === 0) return false;
-  return sources.every(isFrontRearWallSource);
+  return isApprovedStage1Arrangement(sources) && sources.every(isFrontRearWallSource);
 }
 
 /**
@@ -219,7 +219,7 @@ export function buildStage1Recommendations(stage1State, context) {
     const chosen = recommendationTarget(result);
     const option = buildStage1Option(chosen, bucket.quantity, "practical", runFingerprint, context, result);
     if (option) {
-      const alternative = finalists.filter(isSideWallArrangement)
+      const alternative = finalists.filter(f => isApprovedStage1Arrangement(f.sources) && isSideWallArrangement(f))
         .filter(f => verifiedFinalist(f, bucket.quantity, runFingerprint, context.seatingPositions))
         .sort(compareScreeningResults)[0];
       option.sideWallAlternative = buildStage1Option(alternative, bucket.quantity, "alternative", runFingerprint, context);
