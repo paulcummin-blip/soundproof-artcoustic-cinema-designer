@@ -1590,7 +1590,8 @@ and final engineering remain unchanged. Only its advisory assessment changes
 for this trial, superseding the simple depth rule in SEAT-08D/16F: use the
 unchanged broadband transfer to identify sustained troughs against both nearby
 shoulders, capped at shared source drive; both must recover at least 3 dB
-above the sustained trough, with depth relative to the stronger capped
+above the sustained trough (allow a sustained 1/12-octave recovery when
+an adjacent cancellation depresses the shoulder average), with depth relative to the stronger capped
 shoulder to account for unequal flanks. Do not penalise peaks, narrow
 isolated notches or a uniform level reduction. Trial thresholds: caution at
 6 dB sustained over 1/3 octave; significant cancellation at 10 dB over 1/6

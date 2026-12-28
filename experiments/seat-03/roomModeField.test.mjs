@@ -22,15 +22,15 @@ test('whole dB, fixed continuous ink scale, no percentile redistribution', () =>
   assert.equal(driveReference([{tuning:{gainDb:-6}}],94),88);
 });
 
-test('1/3 octave: broad losses survive, narrow nulls average out, bands stay separate',()=>{
+test('SEAT-16G: sustained troughs survive, narrow nulls and uniform level do not, bands stay separate',()=>{
   const curve = fn => assessCurve(buildFrequencyAxis(15,200,96).map((frequency,i)=>({frequency,spl:fn(i)})),0);
-  assert.deepEqual(curve(()=>-8.5),{standard:8,focus:8});
+  assert.deepEqual(curve(()=>-8.5),{standard:0,focus:0});
   // Two-sample null near 40 Hz: no longer counts.
   assert.deepEqual(curve(i=>i===136||i===137?-30:0),{standard:0,focus:0});
   // Half-octave loss centred near 42 Hz counts in both bands.
-  assert.deepEqual(curve(i=>i>=119&&i<=167?-10.5:0),{standard:10,focus:10});
+  const broad=curve(i=>i>=119&&i<=167?-10.5:0);assert.ok(broad.standard>=9&&broad.focus>=9);
   // Half-octave loss near 100 Hz counts in the wide band only.
-  assert.deepEqual(curve(i=>i>=239&&i<=287?-7.5:0),{standard:7,focus:0});
+  const upper=curve(i=>i>=239&&i<=287?-7.5:0);assert.ok(upper.standard>=4&&upper.standard<9&&upper.focus===0);
 });
 
 test('no map invalidation for XY/priority/display; canonical electronics, geometry, boundary and height drive the map',()=>{

@@ -13,7 +13,7 @@ const dip=(lo,hi,depth,level=100)=>raw(f=>f>=lo&&f<=hi?level-depth:level);
 const trial=curve=>assessCancellation(curve,100,true);
 test('no red for uniform level differences, peaks, 2–3 dB or even a very deep narrow notch',()=>{
  for(const c of [raw(()=>100),raw(()=>85),raw(f=>f>=30&&f<=50?125:100),
-  raw(f=>f>=30&&f<=50?100:120),dip(30,50,3),dip(39,41,25)]){
+  raw(f=>f>=30&&f<=50?100:120),raw(f=>100-10*Math.log2(f/15)),dip(30,50,3),dip(39,41,25)]){
   assert.deepEqual(trial(c),{standard:0,focus:0,evidence:{}});
  }
 });
@@ -45,5 +45,18 @@ test('actual room transfer and advisory field agree for all three cinemas, both 
    assert.deepEqual(prepareGuide(setup)(seats),expected);
    assert.ok(expected.every(a=>a.focus<=a.standard));
   }
+ }
+});
+
+test('asymmetric and adjacent real-room troughs remain significant',()=>{
+ for(const [widthM,lengthM,heightM,layout,point,band] of [
+ [6.5,8,2.7,'third',{x:3.25,y:2,z:1.2},'focus'],
+ [5,6,2.4,'quarter',{x:2.875,y:2.325,z:1.2},'standard'],
+ [5.5,7.2,2.7,'quarter',{x:2.75,y:4.275,z:1.2},'standard']]){
+ const cat=buildPlacementGuideCatalog({roomDims:{widthM,lengthM,heightM},isProjectHydrationReady:true,subwooferInstancesStatus:'valid',subwooferInstances:[]},physicsOptions);
+ const e=cat.entries.find(e=>e.quantity===4&&e.layout.front===layout&&e.layout.rear===layout);
+ const result=computeNormalizedRoomTransfer({...JSON.parse(e.key),seatingPositions:[point],pointsPerOctave:96,useExactPreviewBatch:false});
+ const score=assessCancellation(result.seatCurves[0].responseData,driveReference(e.sources,result.normalizationReference.sourceCurveDb),true);
+ assert.ok(score[band]>=9,JSON.stringify(score));
  }
 });
