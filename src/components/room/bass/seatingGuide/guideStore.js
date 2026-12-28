@@ -4,14 +4,30 @@ import { useActiveProjectId } from '@/components/state/project-session';
 // The ONE authority for the Bass Seating Guide's view settings, read by the
 // Overlays menu, the plan and the Seating Layout panel. A per-project browser
 // preference only: never part of a saved design, report or engineering result.
-const STORAGE_KEY = 'b44_bass_guide_settings_v1';
+const LEGACY_STORAGE_KEY = 'b44_bass_guide_settings_v1';
+const STORAGE_KEY = 'b44_bass_guide_settings_v2';
 const DEFAULTS = Object.freeze({ enabled: false, quantity: 2, range: 'focus' });
 const listeners = new Set();
 let all = null;
 
+// v1 wrote the then-default 20–120 Hz into every saved preference. It cannot
+// distinguish that inherited default from a deliberate choice. Reset only the
+// legacy range once; v2 remembers any subsequent explicit selection.
+export function readGuideSettings(storage) {
+  try {
+    const saved = storage?.getItem(STORAGE_KEY);
+    if (saved != null) return JSON.parse(saved) || {};
+    const legacy = JSON.parse(storage?.getItem(LEGACY_STORAGE_KEY) || '{}') || {};
+    const migrated = Object.fromEntries(Object.entries(legacy).map(([project, settings]) =>
+      [project, { ...DEFAULTS, ...settings, range: DEFAULTS.range }]));
+    try { storage?.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch { /* storage blocked */ }
+    return migrated;
+  } catch { return {}; }
+}
+
 function load() {
   if (all) return all;
-  try { all = JSON.parse(globalThis.localStorage?.getItem(STORAGE_KEY)) || {}; } catch { all = {}; }
+  try { all = readGuideSettings(globalThis.localStorage); } catch { all = {}; }
   return all;
 }
 const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
