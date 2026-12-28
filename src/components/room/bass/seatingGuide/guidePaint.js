@@ -1,3 +1,4 @@
+import { GUIDE_SEVERE_SCORE } from './guideCancellation';
 import { guideInk } from './guideAssessment';
 
 // GRAPH-04. Blend display ink over a neighbourhood in room space, so the
@@ -60,11 +61,11 @@ export function paintGuide(field,ctx,w,h) {
   // dark centre. A single high sample would otherwise fade to pale pink.
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
     const n=j*(nx+1)+i;
-    if(values[n]<9)continue;
+    if(values[n]<GUIDE_SEVERE_SCORE)continue;
     let isolated=true;
     for(let v=Math.max(0,j-1);v<=Math.min(ny,j+1);v++)
       for(let u=Math.max(0,i-1);u<=Math.min(nx,i+1);u++)
-        if((u!==i||v!==j)&&values[v*(nx+1)+u]>=9)isolated=false;
+        if((u!==i||v!==j)&&values[v*(nx+1)+u]>=GUIDE_SEVERE_SCORE)isolated=false;
     if(!isolated)continue;
     const sx=(w-1)/nx,sy=(h-1)/ny,cx=i*sx,cy=j*sy;
     const a=ink[n*5+3];
