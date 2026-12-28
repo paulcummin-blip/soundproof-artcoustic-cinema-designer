@@ -251,6 +251,11 @@ export function buildOpenAiRequest({
     : (OPENAI_REASONING_EFFORTS.includes(reasoningEffort) ? reasoningEffort : 'high');
   return {
     model: String(model || ''),
+    // COST-01: Astra's implicit mode writes the whole changing one-shot prompt
+    // to cache. The observed seven-day usage had zero cache reads; explicitly
+    // selecting no breakpoints avoids the 25% write premium without altering
+    // the prompt, model, evidence, schema, or reasoning setting.
+    ...(model === 'gpt-6.3-astra' ? { prompt_cache_options: { mode: 'explicit' } } : {}),
     input: [{ role: 'user', content: String(prompt || '') }],
     text: { format },
     ...(effort ? { reasoning: { effort } } : {}),
