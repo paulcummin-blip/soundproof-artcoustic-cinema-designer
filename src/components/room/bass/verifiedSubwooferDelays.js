@@ -1,5 +1,6 @@
 // Effective source delays are captured in the completed bass contract.
 // No recalculation, no reuse of provisional/saved raw delays.
+import {canonicalProductId} from '@/components/models/speakers/registry';
 import {deriveSubWallOrientation} from '@/components/room/rv/utils/subWallOrientation';
 import { bassInputAdapter,getCabinetWidthM,getCabinetDepthM } from '@/components/utils/subwooferInstanceMigration';
 import { hasDrawableSubwooferModel } from '@/components/utils/subwooferDrawingAuthority';
@@ -19,7 +20,7 @@ export function verifiedSubwooferDelays({authority,fingerprint,instances,roomDim
     if(!hasDrawableSubwooferModel(s.model,s.orientation))return null;
     const matches=sourceLayout.positions.filter(p=>p.id===s.id);
     const p=matches[0];
-    if(matches.length!==1||!Number.isFinite(p.delayMs)||!['x','y','z'].every(k=>Number.isFinite(p[k])&&Math.abs(p[k]-s[k])<.001))return null;
+    if(matches.length!==1||!p.modelKey||canonicalProductId(p.modelKey)!==canonicalProductId(s.model)||!Number.isFinite(p.delayMs)||!['x','y','z'].every(k=>Number.isFinite(p[k])&&Math.abs(p[k]-s[k])<.001))return null;
     const wall=wallOf(s),sideWall=wall==='left'||wall==='right';
     const along=sideWall?'y':'x';
     const siblings=positions.filter(p=>p.wall===wall).map(p=>p.s).sort((a,b)=>a[along]-b[along]);

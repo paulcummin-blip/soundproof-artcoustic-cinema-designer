@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import React from 'react';
+import {bassInputAdapter} from '../src/components/utils/subwooferInstanceMigration.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { TechnicalDesignSettings } from '../src/components/report/technical/TechnicalInstalledCalibration.jsx';
@@ -60,4 +61,18 @@ test('Family fractional settings are rounded only at print time',()=>{
  for(const s of ['2.29 ms','+1.5 dB','10°','80 Hz, 12 dB/oct','0 ms']) assert.ok(html.includes(s),s);
  assert.doesNotMatch(html,/2\.28777|1\.500000|10\.000001|80\.00000|12\.00000/);
  assert.equal(JSON.stringify(copy),raw);
+});
+
+test('SEAT-16C report includes only individual effective delay evidence matching the frozen publication',()=>{
+  const data=structuredClone(project);
+  data.subwooferInstances=data.subwooferInstances.filter(i=>i.enabled).map((i,n)=>({...i,id:'qa-'+n,bottomHeightM:.1,orientation:'vertical'}));
+  const fp='verified-bass';
+  const inputs=bassInputAdapter(data.subwooferInstances);
+  const sourceLayout={count:2,positions:inputs.map((i,n)=>({id:i.id,x:i.x,y:i.y,z:i.z,modelKey:i.model,delayMs:n?2.25:1.25}))};
+  const bassAuthority={authoritative:true,currentFingerprint:fp,contract:{job:{resultFingerprint:fp},roomResponse:{sourceLayout}}};
+  const render=(fingerprint)=>renderToStaticMarkup(React.createElement(TechnicalDesignSettings,{projectId:'p',versionId:'v',evidenceOnly:true,bassAuthority,
+    publication:{provenance:{bass_fingerprint:fingerprint},report_snapshot:{report_project:data}}}));
+  const html=render(fp);
+  for(const text of ['Subwoofer delay alignment','1.25','42.9','2.25','77.2','independent delay for every subwoofer','verified-subwoofer-delays']) assert.ok(html.includes(text),text);
+  assert.doesNotMatch(render('stale'),/Subwoofer delay alignment/);
 });

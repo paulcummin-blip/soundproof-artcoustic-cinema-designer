@@ -35,7 +35,7 @@ test('apply exact reference layout without specifying products and retain guide 
 });
 test('verified delay rows agree with exact source geometry and current result only',()=>{
   let instances=prepareDiscoveryArrangement(result,[],room).instances.map(i=>({...i,model:'sub3-12'}));
-  const positions=bassInputAdapter(instances).map((s,i)=>({id:s.id,x:s.x,y:s.y,z:s.z,delayMs:i*1.25}));
+  const positions=bassInputAdapter(instances).map((s,i)=>({id:s.id,x:s.x,y:s.y,z:s.z,modelKey:s.model,delayMs:i*1.25}));
   const authority={authoritative:true,currentFingerprint:'fresh',contract:{job:{resultFingerprint:'fresh'},roomResponse:{sourceLayout:{count:4,positions}}}};
   const calc=(opts={})=>verifiedSubwooferDelays({authority,fingerprint:'fresh',roomDims:room,instances,...opts});
   assert.deepEqual(calc().map(r=>r.ms),[0,1.25,2.5,3.75]);

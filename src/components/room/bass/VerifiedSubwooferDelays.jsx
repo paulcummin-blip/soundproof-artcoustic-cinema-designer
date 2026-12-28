@@ -4,7 +4,7 @@ import {verifiedSubwooferDelays} from './verifiedSubwooferDelays';
 export default function VerifiedSubwooferDelays({authority,fingerprint,instances,roomDims,showPending=false,print=false}){
   const rows=verifiedSubwooferDelays({authority,fingerprint,instances,roomDims});
   if(!rows)return showPending?<p className="text-xs text-muted-foreground">Individual delays will be available when the current bass calculation includes verified alignment settings.</p>:null;
-  return <section className="rounded-lg border bg-white p-3 space-y-2" data-report-block="verified-subwoofer-delays"
+  return <section className={'rounded-lg border bg-white p-3 space-y-2'+(print?' report-page-block':'')} data-report-block="verified-subwoofer-delays"
     style={print?{breakInside:'avoid',pageBreakInside:'avoid',fontSize:'9pt',margin:'4mm 0',color:'#213428'}:undefined}>
     <h4 className="font-semibold">Subwoofer delay alignment</h4>
     <table className="w-full text-sm tabular-nums" style={print?{fontSize:'8pt',borderCollapse:'collapse'}:undefined}>

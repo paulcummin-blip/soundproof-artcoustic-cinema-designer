@@ -372,3 +372,15 @@ test("frozen round-trip: candidate identity and fingerprint parity", () => {
   assert.equal(hydratedContract.requestedP14Basis, contract.selectedP14TargetBasis, "P14 basis parity");
   assert.equal(hydratedContract.requestedP14Level, contract.selectedP14Level, "P14 level parity");
 });
+test("SEAT-16C preserves exact individual delay evidence through completed contract compaction and hydrate",()=>{
+  const contract=buildFullContract();
+  const sourceLayout={count:2,positions:[
+    {id:"front-1",x:1.5,y:.14,z:1.13,modelKey:"sub3-12",delayMs:2.2877},
+    {id:"rear-2",x:3.9,y:5.86,z:.43,modelKey:"sub3-12",delayMs:0.742}
+  ]};
+  contract.roomResponse={sourceLayout};
+  const compact=compactCompletedBassContract(contract);
+  const hydrated=resolvePersistedBassAuthority("envelope-regression",buildHydratedPersistedWrapper(buildRecord(JSON.parse(JSON.stringify(compact)))));
+  assert.equal(hydrated.authoritative,true);
+  assert.deepEqual(hydrated.contract.roomResponse.sourceLayout,sourceLayout);
+});

@@ -127,7 +127,7 @@ export default function AnDIDiscovery({onApply,disabled=false,applied=false}) {
       {s.phase!=='failed'&&<span className="flex items-center gap-2 text-xs">{done?'Search time':s.phase==='waiting'?'Preparing…':'Calculating…'}<Clock started={s.started} elapsed={s.elapsed}/></span>}
     </div>
     {done?<><div role="status" className="space-y-1">
-      {better?<><p className="font-semibold">AnDI recommends exploring this {qty(better.sources)} arrangement.</p>
+      {better?<><p className="font-semibold">AnDI recommends exploring this arrangement with {qty(better.sources)}.</p>
         <div className="grid grid-cols-2 gap-3 pt-2">
           <MapView result={s.standard} title="Best standard" band="focus" compact/>
           <MapView result={better} title="AnDI Discovery" band="focus" compact/>
