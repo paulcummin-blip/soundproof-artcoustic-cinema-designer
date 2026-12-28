@@ -1,7 +1,7 @@
 // components/room/LcrAcousticCentreGuidanceCard.jsx
 // Report-style guidance card for the LCR acoustic-centre height.
 // Pure presentational — receives the active height guidance object and renders
-// Recommended / Allowed range / Current / Status in a clean, scannable layout.
+// Recommended / Suggested range / Current / Status in a clean, scannable layout.
 
 import React from 'react';
 import { formatHeightM } from '@/components/utils/acoustics/acousticCentreBand';
@@ -64,7 +64,7 @@ export default function LcrAcousticCentreGuidanceCard({ guidance }) {
           <Row label="Current" value={currentAcousticCentreM !== null ? formatHeightM(currentAcousticCentreM) : '—'} />
         ) : (
           <>
-            <Row label="Allowed range" value={`${formatHeightM(minHeightM)} – ${formatHeightM(maxHeightM)}`} />
+            <Row label="Suggested range" value={`${formatHeightM(minHeightM)} – ${formatHeightM(maxHeightM)}`} />
             <Row label="Current" value={currentAcousticCentreM !== null ? formatHeightM(currentAcousticCentreM) : '—'} />
           </>
         )}
@@ -73,6 +73,7 @@ export default function LcrAcousticCentreGuidanceCard({ guidance }) {
           <span style={{ fontSize: 11, color: '#888' }}>Status</span>
           <span style={{ fontSize: 12, fontWeight: 700, color: meta.color }}>{meta.label}</span>
         </div>
+        {!mode && <div style={{ fontSize: 10, color: '#625143', lineHeight: 1.4 }}>RP22 §5.5.3 (middle third of image) and §2.1 (listener level). Design guidance, not a compliance limit.</div>}
       </div>
     </div>
   );
