@@ -61,3 +61,28 @@ test('installed single and split 1+1 retain wall placement choices with canonica
   assert.deepEqual(applyPlacementPreset(pair,'front',{placementMode:'quarter'},room)[1],rear);
   assert.equal(installedWallPlacementOptions([front,{...front,id:'f2'}, {...front,id:'f3'}, {...front,id:'f4'}],'front',room).options.length,0);
 });
+
+import { guideInstalledArrangement } from '../src/components/utils/subwooferInstanceCompatibility.js';
+test('UX-001 installed Guide presents atomic 1/2/4 and front/rear changes; retained identity, product and heights survive', () => {
+  const one = [create('f','front',room.widthM/3,.1375,.65)];
+  const four = guideInstalledArrangement(one,4,'both',room);
+  assert.ok(four);
+  const enabled = xs => xs.filter(i=>i.enabled!==false);
+  assert.equal(enabled(four).length,4);
+  assert.equal(enabled(four).filter(i=>i.legacyGroup==='front').length,2);
+  assert.equal(enabled(four).filter(i=>i.legacyGroup==='rear').length,2);
+  assert.equal(four.find(i=>i.id==='f').bottomHeightM,.65);
+  assert.deepEqual(enabled(four).filter(i=>i.legacyGroup==='rear').map(i=>i.bottomHeightM),[.1,.1]);
+  assert.ok(enabled(four).every(i=>i.model==='SUB3-12'));
+  assert.equal(guideInstalledArrangement(four,4,'front',room),null);
+  const rear = guideInstalledArrangement(four,1,'rear',room);
+  assert.equal(enabled(rear).length,1);
+  assert.equal(enabled(rear)[0].legacyGroup,'rear');
+  const back = guideInstalledArrangement(rear,1,'front',room);
+  assert.equal(enabled(back)[0].id,'f');
+  assert.equal(enabled(back)[0].bottomHeightM,.65);
+  const pair = guideInstalledArrangement(back,2,'both',room);
+  assert.equal(enabled(pair).length,2);
+  assert.equal(enabled(pair).filter(i=>i.legacyGroup==='front').length,1);
+  assert.equal(enabled(pair).filter(i=>i.legacyGroup==='rear').length,1);
+});

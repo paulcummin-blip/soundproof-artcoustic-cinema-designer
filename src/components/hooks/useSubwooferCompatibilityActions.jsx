@@ -25,6 +25,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import {
   applyCountChange,
+  guideInstalledArrangement,
   applyBottomHeightChange,
   applyPlacementPreset,
   mirrorInstancesToCfg,
@@ -188,6 +189,14 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
     commitArrangementChange(next);
   }, [hasCanonical, instances, rearSubsCfg, appState?.roomDims, commitArrangementChange]);
 
+  const setGuideArrangement = useCallback((quantity, location) => {
+    if (!hasCanonical) return false;
+    const next = guideInstalledArrangement(instances, quantity, location, appState?.roomDims, frontSubsCfg, rearSubsCfg);
+    if (!next) return false;
+    commitArrangementChange(next);
+    return true;
+  }, [hasCanonical, instances, appState?.roomDims, frontSubsCfg, rearSubsCfg, commitArrangementChange]);
+
   // --- Bottom height change: affects ENABLED instances only ---
   const setFrontBottomHeight = useCallback((value) => {
     if (!hasCanonical) return;
@@ -318,6 +327,7 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
     setRearSubModel,
     setFrontSubCount,
     setRearSubCount,
+    setGuideArrangement,
     setFrontBottomHeight,
     setRearBottomHeight,
     applyFrontPlacementPreset,

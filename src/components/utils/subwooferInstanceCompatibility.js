@@ -271,6 +271,57 @@ export function applyPlacementPreset(instances, group, cfg, roomDims) {
   });
 }
 
+// UX-001: the installed Guide uses the same canonical count and placement
+// authorities as the manual Subwoofer Selection controls, in one atomic edit.
+export function guideInstalledArrangement(instances, quantity, location, roomDims, frontCfg = {}, rearCfg = {}) {
+  const active = instances.filter(i => i?.enabled !== false);
+  if (![1, 2, 4].includes(quantity) || !['front', 'rear', 'both'].includes(location) ||
+      (quantity === 4 && location !== 'both') || (quantity === 1 && location === 'both')) return null;
+  if (!active.length || active.some(i => {
+    const meta = getSpeakerModelMeta(i.model, i.orientation);
+    return meta?.notFound || meta?.category !== 'SUBWOOFERS';
+  })) return null;
+  const counts = location === 'both' ? {front: quantity / 2, rear: quantity / 2}
+    : {front: location === 'front' ? quantity : 0, rear: location === 'rear' ? quantity : 0};
+  let next = instances;
+  for (const wall of ['front', 'rear']) {
+    const group = instances.filter(i => i.legacyGroup === wall);
+    const current = group.filter(i => i.enabled !== false);
+    const retained = current[0] || group.find(i => i.enabled === false && i.model);
+    const exemplar = retained || active[0];
+    const meta = getSpeakerModelMeta(exemplar.model, exemplar.orientation);
+    if (counts[wall] && (meta?.notFound || meta?.category !== 'SUBWOOFERS')) return null;
+    const cfg = { ...(wall === 'front' ? frontCfg : rearCfg),
+      model: exemplar.model, orientation: exemplar.orientation,
+      bottomHeightM: defaultBottomHeightM(wall === 'front') };
+    const preset = installedWallPlacementOptions(instances, wall, roomDims).selected;
+    next = applyCountChange(next, wall, counts[wall], cfg, roomDims);
+    // Retained cabinets retain their own product, orientation and height; the
+    // count helper's group defaults are for newly introduced cabinets only.
+    next = next.map(i => {
+      const original = group.find(g => g.id === i.id);
+      return original && original.enabled === false && i.enabled !== false
+        ? { ...i, model: original.model, orientation: original.orientation,
+            orientationAuthority: original.orientationAuthority, bottomHeightM: original.bottomHeightM } : i;
+    });
+    if (counts[wall] > 0 && current.length !== counts[wall]) {
+      const mode = preset && (counts[wall] === 1 || preset !== 'midpoint') ? preset : 'quarter';
+      next = applyPlacementPreset(next, wall, { placementMode: mode }, roomDims);
+    }
+  }
+  // The existing installed physical-placement authority checks the resulting
+  // cabinet footprints, not reference cabinet dimensions. Reject any invalid
+  // arrangement as a whole rather than committing a partial change.
+  for (const wall of ['front', 'rear']) {
+    if (!counts[wall]) continue;
+    const valid = installedWallPlacementOptions(next, wall, roomDims);
+    // A same-count wall can be custom. Its existing position was not edited.
+    const priorCount = active.filter(i => i.legacyGroup === wall).length;
+    if (priorCount !== counts[wall] && !valid.selected) return null;
+  }
+  return next;
+}
+
 // Installed choices use the exact same preset position logic as the commit,
 // never the preliminary reference cabinet. Omit physically overlapping choices.
 export function installedWallPlacementOptions(instances, group, roomDims) {
