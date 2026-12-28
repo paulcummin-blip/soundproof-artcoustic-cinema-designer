@@ -1,19 +1,12 @@
-// Stage1SchematicSeats.jsx
-// Seats in the Stage 1 layout schematic, drawn in the existing Sound Proof
-// seating convention: an oval at the seat's actual room coordinates, a bold
-// outline for Primary seats and a standard outline for Secondary seats (same
-// colour and widths as the System Designer plan). The oval is drawn larger than
-// the physical seat so a mark stays legible at card size; its centre is exact.
-// Only a seat meeting the existing consistency criterion receives a tick.
-
+// Seat centres and individual assessments stay exact at both plan sizes.
 import React from "react";
 import { resolveSeatPriority, PRIMARY } from "@/components/utils/seatPriorityAuthority";
-import { SEAT_STATE, seatAssessmentTitle } from "./stage1SeatAssessment";
-import { SeatMark } from "./Stage1SeatMarks";
+import { seatAssessmentTitle } from "./stage1SeatAssessment";
 
-const SEAT_RX_M = 0.2;
-const SEAT_RY_M = 0.25;
-const MARK_SCALE_M = 0.12;
+
+const SEAT_RX_M = 0.17;
+const SEAT_RY_M = 0.215;
+
 
 export default function Stage1SchematicSeats({ seats, assessment }) {
   return (seats || [])
@@ -26,14 +19,9 @@ export default function Stage1SchematicSeats({ seats, assessment }) {
           <title>{seatAssessmentTitle(`Seat ${i + 1}`, result)}</title>
           <ellipse
             cx={seat.x} cy={seat.y} rx={SEAT_RX_M} ry={SEAT_RY_M}
-            fill="#FFFFFF" fillOpacity={0.55} stroke="#4A230F"
-            strokeWidth={isPrimary ? 3 : 1} vectorEffect="non-scaling-stroke"
+            fill="#FFFFFF" fillOpacity={0.55} stroke={isPrimary ? "#1B1A1A" : "#89847E"}
+            strokeWidth={isPrimary ? 1.5 : 0.9} vectorEffect="non-scaling-stroke"
           />
-          {result?.state === SEAT_STATE.MEETS && (
-            <g transform={`translate(${seat.x} ${seat.y}) scale(${MARK_SCALE_M})`}>
-              <SeatMark kind="meets" />
-            </g>
-          )}
         </g>
       );
     });

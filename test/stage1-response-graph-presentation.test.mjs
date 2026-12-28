@@ -225,7 +225,7 @@ import SchematicSeats from "@/components/room/bass/bda/Stage1SchematicSeats";
 import { SEAT_STATE } from "@/components/room/bass/bda/stage1SeatAssessment";
 import { SeatMark } from "@/components/room/bass/bda/Stage1SeatMarks";
 
-test("both Primary and Secondary seats below target remain unmarked", () => {
+test("GRAPH-04 seat priority remains visible without pass or fail symbols", () => {
   const seats = [
     { id: "p-good", x: 1, y: 3, priority: "primary" },
     { id: "p-below", x: 2, y: 3, priority: "primary" },
@@ -240,8 +240,8 @@ test("both Primary and Secondary seats below target remain unmarked", () => {
   const view = Renderer.create(React.createElement(SchematicSeats, { seats, assessment }));
   const groups = view.root.findAll(n => n.type === "g" && n.props["data-seat-assessment"]);
   assert.equal(groups.length, 4);
-  assert.deepEqual(groups.map(g => g.findByType("ellipse").props.strokeWidth), [3, 3, 1, 1]);
-  assert.deepEqual(groups.map(g => g.findAllByType("polyline").length), [1, 0, 1, 0]);
+  assert.deepEqual(groups.map(g => g.findByType("ellipse").props.strokeWidth), [1.5, 1.5, 0.9, 0.9]);
+  assert.deepEqual(groups.map(g => g.findAllByType("polyline").length), [0, 0, 0, 0]);
   assert.equal(view.root.findAllByType("circle").length, 0);
   assert.equal(view.root.findAllByType("line").length, 0);
   view.unmount();

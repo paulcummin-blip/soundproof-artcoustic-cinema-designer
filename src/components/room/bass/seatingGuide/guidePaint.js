@@ -56,5 +56,26 @@ export function paintGuide(field,ctx,w,h) {
       for(let c=0;c<3;c++)data[p+c]=data[p+3]?line[i+c]/a:255;
     }
   }
+  // Preserve an isolated significant cancellation as a small, rounded
+  // dark centre. A single high sample would otherwise fade to pale pink.
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+    const n=j*(nx+1)+i;
+    if(values[n]<9)continue;
+    let isolated=true;
+    for(let v=Math.max(0,j-1);v<=Math.min(ny,j+1);v++)
+      for(let u=Math.max(0,i-1);u<=Math.min(nx,i+1);u++)
+        if((u!==i||v!==j)&&values[v*(nx+1)+u]>=9)isolated=false;
+    if(!isolated)continue;
+    const sx=(w-1)/nx,sy=(h-1)/ny,cx=i*sx,cy=j*sy;
+    const a=ink[n*5+3];
+    for(let y=Math.max(0,Math.ceil(cy-sy));y<=Math.min(h-1,cy+sy);y++)
+      for(let x=Math.max(0,Math.ceil(cx-sx));x<=Math.min(w-1,cx+sx);x++){
+        const d=((x-cx)/(sx||1))**2+((y-cy)/(sy||1))**2;
+        if(d>=1)continue;
+        const t=(1-d)**3,p=(y*w+x)*4;
+        for(let c=0;c<3;c++)data[p+c]+=t*(ink[n*5+c]/a-data[p+c]);
+        data[p+3]+=t*(a-data[p+3]);
+      }
+  }
   ctx.putImageData(image,0,0);
 }

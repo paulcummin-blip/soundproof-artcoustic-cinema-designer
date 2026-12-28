@@ -111,8 +111,8 @@ function arrangementMatchesStage1Option(instances, option, roomDims) {
 function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition, className = "h-44 w-full" }) {
   const width = Number(roomDims?.widthM) || 1;
   const length = Number(roomDims?.lengthM) || 1;
-  const radius = Math.max(0.04, Math.min(width, length) * 0.04);
-  const pad = radius * 1.5;
+  const radius = Math.min(0.125, Math.min(width, length) * 0.03);
+  const pad = Math.min(width,length)*0.06;
   const seatAssessment = useMemo(() => buildSeatAssessment(option), [option]);
   return (
     <svg preserveAspectRatio="xMidYMid meet" viewBox={`${-pad} ${-pad} ${width + 2 * pad} ${length + 2 * pad}`} className={`${className} rounded border border-[#EFEDE8] bg-[#FAF9F7]`}
@@ -128,8 +128,8 @@ function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition, 
         <g>
           <title>Reference seating position (RSP)</title>
           <RspReferenceMarker cx={rspPosition.x} cy={rspPosition.y}
-            ringR={radius * 0.95} dotR={radius * 0.95 * 3 / 8} tickR={radius * 0.95 * 11 / 8}
-            strokeWidth={radius * 0.95 * 2.5 / 8} tickStrokeWidth={radius * 0.95 / 8} />
+            ringR={radius*0.70} dotR={radius*0.38} tickR={radius*0.95}
+            strokeWidth={radius*0.13} tickStrokeWidth={radius*0.08} />
         </g>
       )}
       {(option?.coordinates || []).map((coord, index) => {
