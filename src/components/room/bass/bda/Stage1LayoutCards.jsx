@@ -41,6 +41,8 @@ import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
 import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
+import { preferredComparisonQuantity } from "./stage1AssessmentSummary";
+import { buildComparisonModel } from "./stage1ComparisonModel";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
@@ -151,6 +153,7 @@ function Stage1Card({
   responseYMin,
   responseYMax,
   isSelected,
+  isRecommended,
   onSelect,
   isApplied,
   onConfirmApply,
@@ -167,10 +170,13 @@ function Stage1Card({
     );
   }
   return (
-    <div className={`flex h-full flex-col rounded-lg border bg-white p-5 transition-colors ${
+    <div data-stage1-card-quantity={option.quantity} data-adi-recommended={isRecommended ? "true" : undefined}
+      className={`flex h-full flex-col rounded-lg border p-5 transition-colors ${
+      isRecommended ? "bg-[#F2F6F2]" : "bg-white"
+    } ${
       isSelected || isApplied
         ? "border-[#213428] shadow-[0_0_0_1px_#213428]"
-        : "border-[#E2DED7] hover:border-[#BFB9AE]"
+        : isRecommended ? "border-[#A8BFAE] hover:border-[#789780]" : "border-[#E2DED7] hover:border-[#BFB9AE]"
     }`}>
       <div className="flex min-h-[44px] items-start justify-between gap-2">
         <div className="min-w-0">
@@ -181,7 +187,12 @@ function Stage1Card({
             <div className="text-[11px] text-[#8A7B6A] truncate">{option.familyLabel}</div>
           )}
         </div>
-        {isApplied && <span className="text-[11px] font-medium text-[#3F6B52]">Applied</span>}
+        {(isRecommended || isApplied) && (
+          <div className="shrink-0 text-right">
+            {isRecommended && <span className="block text-[11px] font-semibold text-[#3F6B52]">ADI recommendation</span>}
+            {isApplied && <span className="block text-[11px] font-medium text-[#3F6B52]">Applied</span>}
+          </div>
+        )}
       </div>
       <Stage1RecommendationStatus recommendation={option.recommendation} />
       <div className="mt-4">
@@ -400,6 +411,12 @@ export default function Stage1LayoutCards({
     () => (Array.isArray(options) ? options : []),
     [options],
   );
+  const preferredQuantity = useMemo(
+    () => !discovering && !waiting && status !== "unavailable"
+      ? preferredComparisonQuantity(buildComparisonModel(orderedOptions, seatingPositions))
+      : null,
+    [orderedOptions, seatingPositions, discovering, waiting, status],
+  );
   // Stated only when at least one arrangement actually qualified as Recommended;
   // when none qualifies the existing best-available guidance speaks instead.
   const hasRecommendedLocations = !discovering && !waiting && status !== "unavailable"
@@ -529,6 +546,7 @@ export default function Stage1LayoutCards({
               responsePreview={option ? previewMap.get(option.evidenceKey) || null : null}
               responseYMin={stage1Previews?.yMin}
               responseYMax={stage1Previews?.yMax}
+              isRecommended={option?.ready === true && option.quantity === preferredQuantity}
               isSelected={selectedKey === key}
               onSelect={key => {
                 setSelectedKey(key);
