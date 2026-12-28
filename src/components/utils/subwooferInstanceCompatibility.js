@@ -14,6 +14,7 @@ import {
   generateStableId,
   getCabinetWidthM,
   getCabinetDepthM,
+  getCabinetHeightM,
 } from "./subwooferInstanceMigration";
 import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
@@ -309,6 +310,14 @@ export function guideInstalledArrangement(instances, quantity, location, roomDim
       next = applyPlacementPreset(next, wall, { placementMode: mode }, roomDims);
     }
   }
+  // No specified product is allowed to fall back to reference dimensions.
+  const enabled = next.filter(i => i?.enabled !== false);
+  if (enabled.length !== quantity || enabled.some(i => {
+    const meta = getSpeakerModelMeta(i.model, i.orientation);
+    const h = getCabinetHeightM(i.model, i.orientation);
+    return meta?.notFound || meta?.category !== 'SUBWOOFERS' || !Number.isFinite(h) ||
+      (Number.isFinite(Number(roomDims?.heightM)) && Number(i.bottomHeightM) + h > Number(roomDims.heightM));
+  })) return null;
   // The existing installed physical-placement authority checks the resulting
   // cabinet footprints, not reference cabinet dimensions. Reject any invalid
   // arrangement as a whole rather than committing a partial change.

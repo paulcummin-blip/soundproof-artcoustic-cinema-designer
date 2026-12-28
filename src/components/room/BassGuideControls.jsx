@@ -33,7 +33,9 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
     if (installedPlacementDisabled) return;
     setNotice(compat.setGuideArrangement(q, location) ? null : 'This arrangement does not fit the selected cabinets. Try a different placement or product.');
   };
-  const planOptions = useMemo(() => preliminary ? availableLayouts(appState.roomDims, quantity) : [], [preliminary, appState.roomDims, quantity]);
+  const { widthM, lengthM, heightM } = appState.roomDims || {};
+  const planOptions = useMemo(() => preliminary && [widthM, lengthM, heightM].every(n => Number.isFinite(n) && n > 0)
+    ? availableLayouts({ widthM, lengthM, heightM }, quantity) : [], [preliminary, widthM, lengthM, heightM, quantity]);
   const planControls = layouts?.quantity === quantity && appState.showRoomModesOverlay ? layouts
     : { quantity, options: planOptions, current: picks?.[quantity] || { location: quantity === 4 ? 'both' : 'front', front: null, rear: null } };
   const [expanded, toggle] = useGuideExpanded();
