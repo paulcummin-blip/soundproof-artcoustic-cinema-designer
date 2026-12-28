@@ -1,11 +1,11 @@
 // SEAT-16G: preliminary installer risk, NOT an RP22 score or an EQ prediction.
 // Work on the unchanged raw transfer. A warning needs a sustained trough, not
 // a single frequency, a peak, or simply lower output across the whole band.
-const RULES = [
-  {octaves:1/6, depthDb:10, severe:true},
-  {octaves:1/3, depthDb:6, severe:false},
-  {octaves:1/2, depthDb:8, severe:true},
-];
+// Include longer windows so the reference shoulders sit outside wide dips
+// rather than inside them. A rule still needs its full support in the chosen band.
+const WIDTHS = [1/6,1/4,1/3,5/12,1/2,2/3,3/4,1,4/3,5/3,2,2.5];
+const BANDS = {standard:[Math.log2(20),Math.log2(120)],focus:[Math.log2(30),Math.log2(60)]};
+const support = (lo,hi,band) => Math.max(0,Math.min(hi,band[1])-Math.max(lo,band[0]));
 export const GUIDE_SEVERE_SCORE = 9;
 const cache = new Map();
 const EPS = 1e-9;
@@ -20,16 +20,19 @@ function windowsFor(curve) {
     return lo;
   };
   const windows = [];
-  for (const rule of RULES) {
-    for (let i=lower(Math.log2(20));i<n&&curve[i].frequency<=120+EPS;i++) {
-      const j=lower(f[i]+rule.octaves);
-      if(j>=n||curve[j].frequency>120+EPS)break;
+  for (const width of WIDTHS) {
+    for (let i=0;i<n;i++) {
+      const j=lower(f[i]+width);
+      if(j>=n)break;
+      const standard=support(f[i],f[j],BANDS.standard);
+      if(standard+EPS<1/6)continue;
+      const focus=support(f[i],f[j],BANDS.focus);
       // 1/3-octave shoulders, separated from the test window by 1/12 octave.
       // Use available flank samples near the edge of the engine's full axis.
       const a=lower(f[i]-1/12-1/3), b=lower(f[i]-1/12);
       const c=lower(f[j]+1/12), d=lower(f[j]+1/12+1/3);
       if(b-a<4||d-c<4)continue;
-      windows.push({i,j,a,b,c,d,...rule,focus:curve[i].frequency>=30-EPS&&curve[j].frequency<=60+EPS});
+      windows.push({i,j,a,b,c,d,standard,focus});
     }
   }
   if(cache.size>=8)cache.delete(cache.keys().next().value);
@@ -53,25 +56,28 @@ export function assessCancellation(curve, reference, includeEvidence=false) {
     prefix[k+1]=prefix[k]+Math.min(reference,spl);
   }
   for(const w of windowsFor(curve)){
-    const {i,j,a,b,c,d,depthDb,severe,focus}=w;
+    const {i,j,a,b,c,d,standard,focus}=w;
     const shoulder=Math.min(reference,(prefix[b]-prefix[a])/(b-a),(prefix[d]-prefix[c])/(d-c));
-    const limit=shoulder-depthDb;
+    const limit=shoulder-6;
     // The highest response in the entire window sets its sustained depth.
     if(curve[i].spl>limit+EPS||curve[j].spl>limit+EPS||curve[(i+j)>>1].spl>limit+EPS)continue;
     let highest=-Infinity;
     for(let k=i;k<=j;k++){highest=Math.max(highest,curve[k].spl);if(highest>limit+EPS)break;}
     const depth=shoulder-highest;
-    if(depth+EPS<depthDb)continue;
-    // Scores are colour severity, NOT dB. Caution 4–8; significant 9+.
-    const score=severe?Math.min(30,GUIDE_SEVERE_SCORE+Math.max(0,depth-depthDb))
-      :Math.min(8,4+2*Math.max(0,depth-depthDb));
-    const record=band=>{
+    if(depth+EPS<6)continue;
+    const record=(band,octaves)=>{
+      const severeRule=octaves+EPS>=1/2&&depth+EPS>=8?8:octaves+EPS>=1/6&&depth+EPS>=10?10:null;
+      const caution=octaves+EPS>=1/3&&depth+EPS>=6;
+      if(severeRule===null&&!caution)return;
+      // Scores are colour severity, NOT dB. Caution 4–8; significant 9+.
+      const score=severeRule!==null?Math.min(30,GUIDE_SEVERE_SCORE+Math.max(0,depth-severeRule))
+        :Math.min(8,4+2*Math.max(0,depth-6));
       if(score<=out[band])return;
       out[band]=score;
-      if(includeEvidence)evidence[band]={lowHz:curve[i].frequency,highHz:curve[j].frequency,depthDb:depth,shoulderDb:shoulder,minimumOctaves:w.octaves};
+      if(includeEvidence)evidence[band]={lowHz:curve[i].frequency,highHz:curve[j].frequency,depthDb:depth,shoulderDb:shoulder,octavesInBand:octaves};
     };
-    record('standard');
-    if(focus)record('focus');
+    record('standard',standard);
+    record('focus',focus);
   }
   return includeEvidence?{...out,evidence}:out;
 }
