@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { formatLengthValue, isDisplayedReading, isImperialUnit, lengthDraftPattern, parseLengthInput } from '@/components/utils/measurementUnits';
+import { formatDisplayValue, formatLengthValue, isDisplayedReading, isImperialUnit, lengthDraftPattern, parseLengthInput } from '@/components/utils/measurementUnits';
 
 /**
  * StepperInput — engineering-style numeric input with ▲▼ stepper arrows.
@@ -25,6 +25,7 @@ import { formatLengthValue, isDisplayedReading, isImperialUnit, lengthDraftPatte
  */
 export default function StepperInput({
   lengthUnit = null,
+  ordinaryLengthDisplay = false,
   value,
   onChange,
   step = 0.01,
@@ -49,10 +50,13 @@ export default function StepperInput({
     ? Number((Math.round(v / 0.001) * 0.001).toFixed(6))
     : Math.round(v / step) * step); // avoid float drift
 
+  const formatReading = (v) => ordinaryLengthDisplay
+    ? formatDisplayValue(v, lengthUnit)
+    : formatLengthValue(v, lengthUnit);
   const displayValue = draft !== null
     ? draft
     : (Number.isFinite(value)
-      ? (lengthUnit ? formatLengthValue(value, lengthUnit) : value.toFixed(decimals))
+      ? (lengthUnit ? formatReading(value) : value.toFixed(decimals))
       : '');
 
   const handleChange = (e) => {
@@ -77,7 +81,9 @@ export default function StepperInput({
       // Repeating the displayed reading is not a dimensional edit: focusing a
       // field, retyping the shown imperial reading or tabbing through it must
       // never rewrite the authoritative metric dimension.
-      if (parsed !== null && !(Number.isFinite(value) && isDisplayedReading(parsed, value, lengthUnit))) {
+      const sameOrdinaryReading = ordinaryLengthDisplay && Number.isFinite(value)
+        && parsed === parseLengthInput(formatReading(value), lengthUnit, { allowNonPositive: true });
+      if (parsed !== null && !sameOrdinaryReading && !(Number.isFinite(value) && isDisplayedReading(parsed, value, lengthUnit))) {
         onChange(clamp(round(parsed)));
       }
       setDraft(null);
