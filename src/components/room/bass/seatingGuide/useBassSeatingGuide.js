@@ -17,7 +17,7 @@ export default function useBassSeatingGuide(enabled,state,seats,range,movingSub)
   const known=useRef({key:null,seats:new Map()});
   if(known.current.key!==key) known.current={key,seats:new Map()};
   if(!enabled)return null;
-  const applied=state.subwooferInstances?.some(i=>i.enabled!==false)&&state.subwooferInstances.filter(i=>i.enabled!==false).every(i=>i.positionSource==='discovery');
+  const applied=state.subwooferInstances?.some(i=>i.enabled!==false)&&state.subwooferInstances.filter(i=>i.enabled!==false).every(i=>['discovery','standard-guide'].includes(i.positionSource));
   const selector=preliminary?{quantity,onChange:q=>update(applied?{quantity:q}:{quantity:q,discoverySelected:false})}:null;
   if(movingSub)return {selector,loading:true};
   const unavailable=!key||fieldFailed(key);

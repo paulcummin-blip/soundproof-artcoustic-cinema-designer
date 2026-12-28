@@ -20,7 +20,7 @@ import { GuideBands } from '@/components/room/rv/render/BassGuideLegend';
 // Heading and panel match Seat Priority, directly above.
 export default function BassGuideControls({ installedPlacementDisabled = false }) {
   const appState = useAppState();
-  const [{ quantity, range, picks, discoverySelected }, update] = useGuideSettings();
+  const [{ quantity, range, picks }, update] = useGuideSettings();
   const {current,standard,layouts,entries}=usePlacementGuideModel(appState);
   const compat = useSubwooferCompatibilityActions(appState, appState.frontSubsCfg, appState.rearSubsCfg);
   const shared=useOptionalSharedBassResults();
@@ -34,7 +34,7 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
   const preliminary = canPlanBass(appState);
   const active=(appState.subwooferInstances||[]).filter(i=>i.enabled!==false);
   const discoveryApplied=active.length>0&&active.every(i=>i.positionSource==='discovery');
-  const applied=discoveryApplied&&(!preliminary||discoverySelected!==false);
+  const applied=discoveryApplied;
   const disabled=installedPlacementDisabled||shared?.editingBlocked||!compat.hasCanonicalInstances;
   const commit=(next,mode='manual')=>{
     if(!next.valid){setNotice(next.reason);return false;}
@@ -57,7 +57,7 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
       const fresh=buildPlacementGuideCatalog(appState,shared?.authoritative?.normalizedPhysicsOptions);
       const candidate=fresh?.entries.find(e=>e.key===choice.key&&matchesLayout(e.layout,layout)&&e.instances);
       if(!candidate){setNotice('This placement is no longer available for the selected cabinets.');return;}
-      if(candidate.key!==current?.key&&!commit({valid:true,instances:candidate.instances}))return;
+      if((candidate.key!==current?.key||discoveryApplied)&&!commit({valid:true,instances:candidate.instances}))return;
     }
     update({quantity:q,picks:{...picks,[q]:layout},discoverySelected:false});
     appState.setShowRoomModesOverlay(true);

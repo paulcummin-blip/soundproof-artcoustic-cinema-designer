@@ -101,7 +101,7 @@ export function buildPlacementGuideCatalog(state, physicsOptions) {
       entries.push(...byLayout.values());
     }
     const active=state.subwooferInstances.filter(i=>i.enabled!==false);
-    const applied=active.length&&active.every(i=>i.positionSource==='discovery')
+    const applied=active.length&&active.every(i=>['discovery','standard-guide'].includes(i.positionSource))
       ? entry(active.length,defaultPick(active.length),active.map(i=>({x:i.position.x,y:i.position.y,z:Number(i.bottomHeightM)+planningHeightM/2}))) : null;
     return {preliminary:true,entries,applied};
   }
@@ -121,7 +121,7 @@ export function resolvePlacementGuide(catalog, quantity, picks, discoverySelecte
   const actualStandard = !catalog.preliminary && !catalog.hasDiscovery && options.find(e=>e.key===catalog.current.key);
   const standard = actualStandard || options.find(e=>pick&&matchesLayout(e.layout,pick)) ||
     options.find(e=>matchesLayout(e.layout,defaultPick(selectedQuantity))) || options[0];
-  const current = catalog.preliminary ? (catalog.applied&&discoverySelected!==false?catalog.applied:standard) : catalog.current;
+  const current = catalog.preliminary ? (catalog.applied||standard) : catalog.current;
   const layouts = {quantity:selectedQuantity,options:options.map(e=>e.layout),current:standard?.layout || defaultPick(selectedQuantity)};
   // Active field first, then likely immediate quantity changes and adjacent
   // wall choices, then the rest. No variant is discarded or ranked acoustically.

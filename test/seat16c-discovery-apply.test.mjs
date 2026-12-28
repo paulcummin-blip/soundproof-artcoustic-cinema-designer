@@ -26,7 +26,7 @@ test('apply exact reference layout without specifying products and retain guide 
   assert.deepEqual(applied.instances.map(i=>i.bottomHeightM),[.8,.1,.1,.1]);
   const catalog=buildPlacementGuideCatalog({roomDims:room,isProjectHydrationReady:true,subwooferInstancesStatus:'valid',subwooferInstances:applied.instances},physics);
   assert.deepEqual(resolvePlacementGuide(catalog,4,{},true).current.sources.map(({x,y,z})=>({x,y,z})), result.sources.map(({x,y,z})=>({x,y,z})));
-  assert.notEqual(resolvePlacementGuide(catalog,4,{},false).current.key,catalog.applied.key);
+  assert.equal(resolvePlacementGuide(catalog,4,{},false).current.key,catalog.applied.key); // only the explicit left-card commit can replace the applied geometry
   let selected=applyGroupModelSelection(applied.instances,'front','sub3-12',room,'vertical');
   selected=applyGroupModelSelection(selected,'rear','sub3-12',room,'vertical');
   assert.ok(selected.every(i=>i.model==='sub3-12'));
