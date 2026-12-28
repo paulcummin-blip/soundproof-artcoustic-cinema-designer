@@ -49,6 +49,7 @@ function getDefaultXs(widthM, qty, placementMode, halfX) {
   }
   if (qty === 1) return [widthM * 0.5];
   if (placementMode === "quarter") return [widthM * 0.25, widthM * 0.75];
+  if (placementMode === "third") return [widthM / 3, widthM * 2 / 3];
   if (placementMode === "corners") return [minX, maxX];
   if (placementMode === "midpoint") return [widthM * 0.5];
   if (placementMode === "sixth") return [widthM / 6, (widthM * 5) / 6];
@@ -249,10 +250,10 @@ export function applyPlacementPreset(instances, group, cfg, roomDims) {
   );
   const qty = enabledGroupInstances.length;
 
-  let xIdx = 0;
+  const leftToRight = [...enabledGroupInstances].sort((a, b) => a.position.x - b.position.x);
   return instances.map((inst) => {
     if (inst?.legacyGroup !== group || inst.enabled === false) return inst;
-    const position = presetPosition(inst, cfg, group, widthM, lengthM, qty, xIdx++);
+    const position = presetPosition(inst, cfg, group, widthM, lengthM, qty, leftToRight.indexOf(inst));
     return {
       ...inst,
       position: { ...inst.position, ...position },

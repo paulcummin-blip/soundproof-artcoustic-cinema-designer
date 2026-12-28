@@ -210,6 +210,8 @@ export function buildQuantityApplyInstances({
       const matched = assignment.instance;
       next.push({
         ...matched,
+        legacyGroup: group,
+        ...("group" in matched ? { group } : {}),
         position: { x: Number(coord.x), y: Number(coord.y) },
         enabled: true,
         rotationDeg: rotationForGroup(group),

@@ -35,7 +35,7 @@ import {
   INSTANCE_STATUS,
   MIGRATION_STATE,
 } from "@/components/utils/subwooferInstanceCompatibility";
-import { canonicalSubwooferOrientations, invalidateGeometryMismatchedReceipt } from "@/components/utils/subwooferInstanceMigration";
+import { canonicalSubwooferOrientations, reconcileSubwooferWallGroups, invalidateGeometryMismatchedReceipt } from "@/components/utils/subwooferInstanceMigration";
 import { subwooferModelKey } from "@/components/utils/subwooferDisplayLabel";
 import { resolveGroupModelDisplay } from "@/components/utils/subwooferDrawingAuthority";
 import { applyGroupModelSelection } from "@/components/utils/subwooferModelSelection";
@@ -115,7 +115,8 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
   // 4. write both CFG mirrors
   // 5. transition runtime_migrated -> none (never persisted here)
   const commitInstances = useCallback((nextInstances, cfgOverrides) => {
-    nextInstances = canonicalSubwooferOrientations(nextInstances, frontSubsCfg, rearSubsCfg);
+    nextInstances = reconcileSubwooferWallGroups(
+      canonicalSubwooferOrientations(nextInstances, frontSubsCfg, rearSubsCfg), appState?.roomDims);
     const oldReceipt = appState?.splConfig?.bassAdiReceipt;
     const receipt = invalidateGeometryMismatchedReceipt(oldReceipt, nextInstances);
     if (receipt !== oldReceipt) appState?.updateGlobalSpl?.({ bassAdiReceipt: receipt });

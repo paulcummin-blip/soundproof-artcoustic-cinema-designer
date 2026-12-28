@@ -75,6 +75,29 @@ export function invalidateGeometryMismatchedReceipt(receipt, instances) {
   return Array.isArray(previous) && sourceKey(previous) === sourceKey(instances)
     ? receipt : { ...receipt, status: "stale", staleReason: "Installed subwoofer geometry changed since ADI verification" };
 }
+// Repair only unambiguous opposite-wall metadata, never cabinet geometry.
+export function reconcileSubwooferWallGroups(instances, roomDims) {
+  const length = Number(roomDims?.lengthM);
+  if (!Array.isArray(instances) || !(length > 0)) return instances;
+  let changed = false;
+  const result = instances.map(inst => {
+    if (!inst || !["front", "rear"].includes(inst.legacyGroup)) return inst;
+    const meta = getSpeakerModelMeta(inst.model, inst.orientation);
+    const depth = Number(meta?.depthM), y = Number(inst.position?.y);
+    const rotation = ((Number(inst.rotationDeg) || 0) % 180 + 180) % 180;
+    if (meta?.notFound || meta?.category !== "SUBWOOFERS" || !(depth > 0) ||
+        !Number.isFinite(y) || y < 0 || y > length ||
+        Math.min(rotation, 180 - rotation) > 1) return inst;
+    const edge = depth / 2 + WALL_BUFFER_M + 0.02;
+    const wall = y <= edge && length - y > edge ? "front"
+      : length - y <= edge && y > edge ? "rear" : null;
+    if (!wall || wall === inst.legacyGroup) return inst;
+    changed = true;
+    return { ...inst, legacyGroup: wall, ...("group" in inst ? { group: wall } : {}) };
+  });
+  return changed ? result : instances;
+}
+
 const SUB_WIDTH_FALLBACK_M = 0.50;
 const SUB_HEIGHT_FALLBACK_M = 0.50;
 const SUB_DEPTH_FALLBACK_M = 0.30;

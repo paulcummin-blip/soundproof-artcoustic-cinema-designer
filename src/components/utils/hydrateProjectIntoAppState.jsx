@@ -14,6 +14,7 @@ import {
   bassInputAdapter,
   validateInstances,
   canonicalSubwooferOrientations,
+  reconcileSubwooferWallGroups,
   invalidateGeometryMismatchedReceipt,
 } from "@/components/utils/subwooferInstanceMigration";
 import { MIGRATION_STATE, INSTANCE_STATUS, mirrorInstancesToCfg } from "@/components/utils/subwooferInstanceCompatibility";
@@ -467,7 +468,8 @@ export function hydrateProjectIntoAppState(p, appState, setters = {}) {
       }
     } else if (instancesPresent && validation.valid) {
       // Legacy display orientation must survive the transition to instance authority.
-      const canonical = canonicalSubwooferOrientations(rawInstances, frontCfg, rearCfg, true);
+      const canonical = reconcileSubwooferWallGroups(
+        canonicalSubwooferOrientations(rawInstances, frontCfg, rearCfg, true), roomDimsForNorm);
       hydratedSubwooferInstances = canonical;
       const mirrored = mirrorInstancesToCfg(canonical, frontCfg, rearCfg);
       setFrontSubsCfg(mirrored.front);
