@@ -124,10 +124,19 @@ Instructions §26 (saved and reopened, prior text retained). No builder AI invok
 |---|---|---|---|---|---|
 | Room Designer panels | Independent and revisitable | Source review, actual hosted QA opened room, screen, seating, speakers and subwoofer sections together; focused component test passes | None observed | Pass (scoped) | Exercise further actual design edits |
 | Subwoofer comparison | 1/2/4 alternatives remain after installation | Existing hosted QA displayed all three cards, recommendation, manual selection and performance with a specified source; automated applied/reassessment disclosure tests pass | No auto-fold; removed obsolete auto-fold helpers and obsolete tests | Pass (scoped) | Confirm selection cycle in latest Preview |
-| Installed Bass Seating Guide | Quantity, location and placement accessible at all times | Confirmed hosted failure: one installed source suppressed quantity and location, displaying only current wall's presets. Corrected conditional rendering and atomic canonical arrangement change, retaining existing products/orientations/heights; four is 2+2 | Confirmed correction; latest hosted validation pending | High until hosted validation | Select 1/2/4, front/rear, independent placements; check drawing, current engineering and save |
+| Installed Bass Seating Guide | Quantity, location and placement accessible at all times | Confirmed hosted failure: one installed source suppressed quantity and location, displaying only current wall's presets. Corrected conditional rendering and atomic canonical arrangement change, retaining existing products/orientations/heights; four is 2+2 | Confirmed correction: hosted SEAT-14 Placement QA showed all three quantities after products were specified; selecting 1 from 2 retained all quantity choices; selecting Rear showed rear corner/quarter/third/centre; selecting 4 produced four SUB3-12, saved and displayed separate front/rear corner/quarter/third controls. | Hosted pass for visibility and quantity/location transition; engineering completion unverified | Confirm independent placement switching, settled engineering and cold reopen |
 | Room Elements / Acoustic Centre / Speakers | Manual controls retained | Source review: manual disclosure maintained; attention may open but does not auto-close; availability tied to active configuration | No further defect identified | Source only | Verify in hosted project |
 | Proposal/document workflow | Meaningful choices revisitable; issued documents protected | Source review: one-version summary skips redundant version step only; document readiness and issued-document protection legitimate | No alteration to accepted document workflow | Source only | Hosted audit of multi-version draft |
 | Engineering and security | Existing constraints preserved | Focused tests: 38 passed, 0 failed; actual product geometry, canonical commit, independent heights, 2+2 rule and default range protected; no new calculation engine | No production or dealer records changed | Automated | Verify latest hosted engineering freshness and restrictions |
+
+Hosted evidence additional detail: the latest Preview recovered after the initial
+loading delay. The visible 1 → Rear → 4 transition was observed on the isolated
+Cable Smart Leigh / SEAT-14 Placement QA version. The browser showed CURRENT Saved
+with four SUB3-12 and the Guide updating. Subsequent browser interactions became
+unstable (accessibility indices changed on rerender, Preview frame changed);
+independent front/rear switching and final engineering freshness were not
+confirmed live. The focused automated tests cover independent placements and
+canonical product/height retention. No publication or genuine dealer version edits.
 
 Preview only. Publication withheld. This is an application-wide principle and
 a scoped initial audit, not a blanket hosted acceptance of every workflow.
