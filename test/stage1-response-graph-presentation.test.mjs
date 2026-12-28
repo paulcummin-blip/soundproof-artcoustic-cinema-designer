@@ -220,3 +220,32 @@ test("no preview shows the honest unavailable state and the retry control", () =
   assert.equal(retried, 1);
   view.unmount();
 });
+
+import SchematicSeats from "@/components/room/bass/bda/Stage1SchematicSeats";
+import { SEAT_STATE } from "@/components/room/bass/bda/stage1SeatAssessment";
+import { SeatMark } from "@/components/room/bass/bda/Stage1SeatMarks";
+
+test("both Primary and Secondary seats below target remain unmarked", () => {
+  const seats = [
+    { id: "p-good", x: 1, y: 3, priority: "primary" },
+    { id: "p-below", x: 2, y: 3, priority: "primary" },
+    { id: "s-good", x: 1, y: 4, priority: "secondary" },
+    { id: "s-below", x: 2, y: 4, priority: "secondary" },
+  ];
+  const assessment = new Map(seats.map(s => [s.id, {
+    state: s.id.endsWith("good") ? SEAT_STATE.MEETS : SEAT_STATE.BELOW,
+    deviationDb: s.id.endsWith("good") ? 2 : 8,
+    priority: s.priority,
+  }]));
+  const view = Renderer.create(React.createElement(SchematicSeats, { seats, assessment }));
+  const groups = view.root.findAll(n => n.type === "g" && n.props["data-seat-assessment"]);
+  assert.equal(groups.length, 4);
+  assert.deepEqual(groups.map(g => g.findByType("ellipse").props.strokeWidth), [3, 3, 1, 1]);
+  assert.deepEqual(groups.map(g => g.findAllByType("polyline").length), [1, 0, 1, 0]);
+  assert.equal(view.root.findAllByType("circle").length, 0);
+  assert.equal(view.root.findAllByType("line").length, 0);
+  view.unmount();
+  const below = Renderer.create(React.createElement(SeatMark, { kind: "below" }));
+  assert.equal(below.toJSON(), null, "the old exclamation cannot render for either priority");
+  below.unmount();
+});
