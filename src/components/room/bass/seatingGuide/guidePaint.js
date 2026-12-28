@@ -5,7 +5,7 @@ import { guideInk } from './guideAssessment';
 // spacing even for intermediate passes. No listener or acoustic input changes.
 function kernels(count, intervals, metres) {
   const finalIntervals=metres>0 ? 4*Math.min(14,Math.ceil(metres/0.8)) : intervals;
-  const sigma=Math.max(0.54,0.99*intervals/finalIntervals);
+  const sigma=Math.max(0.54,0.86*intervals/finalIntervals);
   const radius=Math.ceil(3.5*sigma);
   return Array.from({length:count},(_,i)=>{
     const centre=i*intervals/Math.max(1,count-1);
