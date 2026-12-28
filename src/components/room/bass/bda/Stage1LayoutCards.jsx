@@ -330,7 +330,7 @@ export default function Stage1LayoutCards({
     if (!option?.ready) return;
     if (option.isCurrent) {
       if (!option.planned || option !== current || !geometry?.centres) return;
-      if (option.fingerprint!==stage1Fingerprint || subwooferInstances.some(i=>i.enabled!==false)) {
+      if (!stage1Fingerprint || option.fingerprint?.split("|")[0]!==stage1Fingerprint.split("|")[0] || subwooferInstances.some(i=>i.enabled!==false)) {
         setApplyError("The layout has changed. Review the updated comparison before applying.");
         return;
       }
