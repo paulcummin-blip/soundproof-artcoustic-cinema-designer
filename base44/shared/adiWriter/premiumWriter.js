@@ -19,12 +19,14 @@
  */
 import { callOpenAiProvider } from './openAiProvider.js';
 import { DESIGNER_AUTHORSHIP_RULE } from '../adiLanguage/designerAuthorship.js';
+import { COMPACT_WRITER_PROFILE } from './costControlledWriterPrompt.js';
 
 export const PREMIUM_WRITER = Object.freeze({
   authority: 'premium-commercial-writer-1',
   provider: 'openai',
   model: 'gpt-6.3-astra',
   reasoning: 'high',
+  transport_profile: COMPACT_WRITER_PROFILE,
 });
 
 /** Structured output requires every nested object to be closed. */
@@ -66,9 +68,10 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
   const calls = [];
   const write = async (request) => {
     const schema = request.response_json_schema || null;
+    const prompt = (authorship ? `${request.prompt}\n\n${DESIGNER_AUTHORSHIP_RULE}` : request.prompt) + (schema ? '' : COPY_NOTE);
     const result = await callOpenAiProvider({
       apiKey, fetchImpl, model: PREMIUM_WRITER.model, reasoningEffort: PREMIUM_WRITER.reasoning,
-      prompt: (authorship ? `${request.prompt}\n\n${DESIGNER_AUTHORSHIP_RULE}` : request.prompt) + (schema ? '' : COPY_NOTE),
+      prompt,
       imageUrls: request.file_urls, store: false,
       // A caller with less time than the adapter's own limit states how much it has.
       ...(Number.isFinite(request.timeout_ms) ? { timeoutMs: request.timeout_ms } : {}),
@@ -85,6 +88,8 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
       // COST-01: numbers only, never prompt or customer text. Missing fields
       // remain unknown rather than being misreported as zero usage.
       request_prompt_chars: String(request.prompt ?? '').length,
+      sent_prompt_chars: String(prompt ?? '').length,
+      transport_profile: request.transport_profile ?? null,
       usage: usage ? {
         input_tokens: usage.input_tokens ?? null,
         output_tokens: usage.output_tokens ?? null,
