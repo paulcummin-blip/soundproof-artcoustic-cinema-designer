@@ -255,6 +255,14 @@ export function applyPlacementPreset(instances, group, cfg, roomDims) {
   return instances.map((inst) => {
     if (inst?.legacyGroup !== group || inst.enabled === false) return inst;
     const position = presetPosition(inst, cfg, group, widthM, lengthM, qty, leftToRight.indexOf(inst));
+    if (qty === 1 && ["corners", "quarter", "third", "midpoint"].includes(cfg?.placementMode)) {
+      // A single cabinet uses the same wall fractions as a pair, on its
+      // existing side of the room. Centre remains an explicit choice.
+      const { halfX } = cabinetFootprint(inst.model, inst.orientation ?? cfg?.orientation, inst.rotationDeg);
+      const fraction = { corners: 0, quarter: .25, third: 1/3, midpoint: .5 }[cfg.placementMode];
+      const x = widthM * (inst.position.x > widthM / 2 ? 1 - fraction : fraction);
+      position.x = clampCentre(x, widthM, halfX);
+    }
     return {
       ...inst,
       position: { ...inst.position, ...position },
@@ -269,8 +277,8 @@ export function installedWallPlacementOptions(instances, group, roomDims) {
   const width = Number(roomDims?.widthM), length = Number(roomDims?.lengthM);
   const enabled = (instances || []).filter(i => i?.enabled !== false);
   const wall = enabled.filter(i => i?.legacyGroup === group);
-  if (!(width > 0 && length > 0) || wall.length !== 2) return { options: [], selected: null };
-  if (enabled.length !== 2 && !(enabled.length === 4 &&
+  if (!(width > 0 && length > 0) || ![1, 2].includes(wall.length)) return { options: [], selected: null };
+  if (![1, 2].includes(enabled.length) && !(enabled.length === 4 &&
       enabled.filter(i => i.legacyGroup === "front").length === 2 &&
       enabled.filter(i => i.legacyGroup === "rear").length === 2)) return { options: [], selected: null };
   const knownWall = wall.every(i => {
@@ -283,14 +291,19 @@ export function installedWallPlacementOptions(instances, group, roomDims) {
   });
   if (!knownWall) return { options: [], selected: null };
   let selected = null;
-  const options = [["corners","Corners"],["quarter","¼ width"],["third","⅓ width"]].filter(([mode]) => {
+  const presets = [["corners",wall.length === 1 ? "Corner" : "Corners"],["quarter","¼ width"],["third","⅓ width"]];
+  if (wall.length === 1) presets.push(["midpoint","Centre"]);
+  const options = presets.filter(([mode]) => {
     const next = applyPlacementPreset(instances, group, { placementMode: mode }, roomDims)
       .filter(i => i.legacyGroup === group && i.enabled !== false)
       .sort((a,b) => a.position.x - b.position.x);
-    const [a,b] = next;
-    const ha = cabinetFootprint(a.model,a.orientation,a.rotationDeg).halfX;
-    const hb = cabinetFootprint(b.model,b.orientation,b.rotationDeg).halfX;
-    if (a.position.x < ha || b.position.x > width - hb || b.position.x - a.position.x < ha + hb) return false;
+    const footprints = next.map(i => cabinetFootprint(i.model,i.orientation,i.rotationDeg));
+    if (next.some((i,n) => {
+      const {halfX,halfY} = footprints[n];
+      return i.position.x < halfX || i.position.x > width - halfX ||
+        i.position.y < halfY || i.position.y > length - halfY;
+    })) return false;
+    if (next.length === 2 && next[1].position.x - next[0].position.x < footprints[0].halfX + footprints[1].halfX) return false;
     if (next.every(i => {
       const prev = wall.find(p => p.id === i.id);
       return Math.abs(prev.position.x-i.position.x)<.005 && Math.abs(prev.position.y-i.position.y)<.02;
