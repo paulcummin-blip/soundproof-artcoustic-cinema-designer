@@ -22,8 +22,14 @@ export function canUseExactRoomPreviewBatch(physics, sources) {
       source?.tuning?.[key] == null || Number.isFinite(source.tuning[key])));
 }
 
-export function buildExactRoomPreviewTransfers({
-  roomDims, listeners, sources, physics, preparedModes, pointsPerOctave, sourceCurve,
+export function buildExactRoomPreviewTransfers({ listeners, ...setup }) {
+  return prepareExactRoomPreviewTransferEvaluator(setup)(listeners);
+}
+
+// The Guide evaluates many receiver batches against one immutable setup.
+// Prepare the existing exact room/source terms once and reuse them.
+export function prepareExactRoomPreviewTransferEvaluator({
+  roomDims, sources, physics, preparedModes, pointsPerOctave, sourceCurve, contiguous = false,
 }) {
   const prepared = prepareSourceRoomField({
     roomDims,
@@ -42,6 +48,8 @@ export function buildExactRoomPreviewTransfers({
     source.tuning?.polarity ?? 0,
     source.tuning?.phaseControlDeg ?? source.tuning?.phaseAdjust ?? 0,
   ]);
+  let summedField;
+  return listeners => {
   const summed = listeners.every(listener => !listener.__isRsp) &&
     sources.every(source => tuningKey(source) === tuningKey(sources[0]));
   let field = prepared;
@@ -52,12 +60,13 @@ export function buildExactRoomPreviewTransfers({
         coupling[mode] += prepared.sourceModeCoupling[source * prepared.nModes + mode];
       }
     }
-    field = { ...prepared, nSources: 1, sourceModeCoupling: coupling };
+    summedField ||= { ...prepared, nSources: 1, sourceModeCoupling: coupling };
+    field = summedField;
   }
   const batch = evaluateReceiversFromPreparedField(field, listeners.map(listener => ({
     id: listener.__listenerKey, x: listener.x, y: listener.y,
     z: Number.isFinite(Number(listener.z)) ? Number(listener.z) : 1.2,
-  })));
+  })), { contiguous });
   const byListener = new Map();
   for (const transfer of batch.perSourcePerListenerTransfers) {
     if (!byListener.has(transfer.listenerId)) byListener.set(transfer.listenerId, new Map());
@@ -67,4 +76,5 @@ export function buildExactRoomPreviewTransfers({
     });
   }
   return { byListener, summed };
+  };
 }

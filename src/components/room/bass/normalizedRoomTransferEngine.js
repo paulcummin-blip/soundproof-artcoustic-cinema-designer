@@ -182,6 +182,8 @@ export function computeNormalizedRoomTransfer({
   preparedModes,
   listenerSelection = null,
   useExactPreviewBatch = false,
+  // Optional receiver evaluator prepared by the advisory Guide for this exact setup.
+  exactPreviewEvaluator = null,
   // Optional (listenerKey, sourceIndex) => { freqsHz, complexPressure } | null for
   // source transfers already calculated by computeSourceTransfers.
   sourceTransferLookup = null,
@@ -310,9 +312,9 @@ export function computeNormalizedRoomTransfer({
   // Opt-in is supplied only by the advisory preview worker. Authoritative,
   // Stage 1, and settled refinement callers retain their existing path.
   const batchTransfers = useExactPreviewBatch && canUseExactRoomPreviewBatch(physicsOptions, subsForSimulation)
-    ? buildExactRoomPreviewTransfers({ roomDims, listeners, sources: subsForSimulation,
+    ? (exactPreviewEvaluator ? exactPreviewEvaluator(listeners) : buildExactRoomPreviewTransfers({ roomDims, listeners, sources: subsForSimulation,
         physics: physicsOptions, preparedModes: precomputedModes, pointsPerOctave,
-        sourceCurve: FLAT_SOURCE_CURVE })
+        sourceCurve: FLAT_SOURCE_CURVE }))
     : null;
 
   const seatResponses = {};

@@ -338,7 +338,7 @@ export function prepareSourceRoomField({
  * @param {Array} listeners — [{ id, x, y, z }]
  * @returns {{ freqsHz, perSourcePerListenerTransfers, timing }}
  */
-export function evaluateReceiversFromPreparedField(preparedField, listeners) {
+export function evaluateReceiversFromPreparedField(preparedField, listeners, { contiguous = false } = {}) {
   const {
     modeFreq, sourceModeCoupling, modeWeight,
     sourceFreqAmplitude, sourceTuningCos, sourceTuningSin,
@@ -363,11 +363,23 @@ export function evaluateReceiversFromPreparedField(preparedField, listeners) {
       const smBase = si * nModes;
       const lmBase = li * nModes;
 
-      for (let fi = 0; fi < nFreqs; fi++) {
-        let rawSumRe = 0;
-        let rawSumIm = 0;
-
+      // Guide grid: stream the same mode-by-frequency terms in contiguous memory.
+      // Every frequency still accumulates modes in exactly the original order.
+      if (contiguous) {
         for (let mi = 0; mi < nModes; mi++) {
+          const coupling = sourceModeCoupling[smBase + mi] * listenerModeCoupling[lmBase + mi] * modeWeight[mi];
+          const base = mi * nFreqs;
+          for (let fi = 0; fi < nFreqs; fi++) {
+            reOut[fi] += coupling * modeFreq.re[base + fi];
+            imOut[fi] += coupling * modeFreq.im[base + fi];
+          }
+        }
+      }
+      for (let fi = 0; fi < nFreqs; fi++) {
+        let rawSumRe = contiguous ? reOut[fi] : 0;
+        let rawSumIm = contiguous ? imOut[fi] : 0;
+
+        for (let mi = 0; !contiguous && mi < nModes; mi++) {
           const sCoupling = sourceModeCoupling[smBase + mi];
           const lCoupling = listenerModeCoupling[lmBase + mi];
           const mw = modeWeight[mi];

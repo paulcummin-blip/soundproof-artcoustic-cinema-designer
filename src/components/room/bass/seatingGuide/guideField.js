@@ -1,6 +1,7 @@
 import { computeNormalizedRoomTransfer } from '@/components/room/bass/normalizedRoomTransferEngine';
 import { prepareModeBank } from '@/bass/core/rewBassEngine';
-import { canUseExactRoomPreviewBatch } from '@/components/room/bass/exactRoomPreviewBatch';
+import { REW_SOURCE_CURVES } from '@/components/room/bass/rewSourceCurves';
+import { canUseExactRoomPreviewBatch, prepareExactRoomPreviewTransferEvaluator } from '@/components/room/bass/exactRoomPreviewBatch';
 import { assessCurve, driveReference } from '@/components/room/bass/seatingGuide/guideAssessment';
 
 // One immutable source setup per worker. Keep the original mode bank and full
@@ -10,11 +11,14 @@ export function prepareGuide({ roomDims, physicsOptions, subsForSimulation }) {
   const preparedModes = prepareModeBank(roomDims, {
     ...physicsOptions, freqMinHz: 15, freqMaxHz: 200, smoothing: 'none', pointsPerOctave,
   });
+  const exactPreviewEvaluator = canUseExactRoomPreviewBatch(physicsOptions, subsForSimulation)
+    ? prepareExactRoomPreviewTransferEvaluator({ roomDims, sources: subsForSimulation, physics: physicsOptions,
+      preparedModes, pointsPerOctave, sourceCurve: REW_SOURCE_CURVES.flat_rew_reference, contiguous: true }) : null;
   return positions => {
     if (!positions.length) return [];
     const result = computeNormalizedRoomTransfer({
       roomDims, physicsOptions, subsForSimulation, preparedModes, pointsPerOctave,
-      seatingPositions: positions, listenerSelection: {mode:'all'}, useExactPreviewBatch: true,
+      seatingPositions: positions, listenerSelection: {mode:'all'}, useExactPreviewBatch: true, exactPreviewEvaluator,
     });
     if (result.status !== 'complete' || result.seatCurves.length !== positions.length) throw Error('Incomplete transfer');
     const reference = driveReference(subsForSimulation, result.normalizationReference.sourceCurveDb);
