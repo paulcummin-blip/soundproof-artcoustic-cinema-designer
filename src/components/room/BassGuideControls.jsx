@@ -34,8 +34,7 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
     if(installedPlacementDisabled||shared?.editingBlocked||!compat.hasCanonicalInstances)return;
     const next=prepareDiscoveryArrangement(result,appState.subwooferInstances,appState.roomDims);
     if(!next.valid){setNotice(next.reason);return;}
-    const committed=checkpointedCommitInstances(next.instances,{front:{placementMode:'manual',isManual:true},rear:{placementMode:'manual',isManual:true}});
-    if(committed===false){setNotice('The previous design could not be secured. Please try again.');return;}
+    try {checkpointedCommitInstances(next.instances,{front:{placementMode:'manual',isManual:true},rear:{placementMode:'manual',isManual:true}});} catch (error) {setNotice(error.message);return;}
     update({quantity:result.sources.length,discoverySelected:true});
     appState.setShowRoomModesOverlay(true);
     setNotice(null);

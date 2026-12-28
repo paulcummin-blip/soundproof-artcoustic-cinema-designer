@@ -230,6 +230,8 @@ function buildSourceLayoutSummary(subsForSimulation) {
       x: Number.isFinite(s?.x) ? s.x : null,
       y: Number.isFinite(s?.y) ? s.y : null,
       z: Number.isFinite(s?.z) ? s.z : null,
+      delayMs: Number.isFinite(s?.tuning?.delayMs) ? s.tuning.delayMs : null,
+      modelKey: s?.modelKey ?? s?.model ?? null,
     })),
   };
 }

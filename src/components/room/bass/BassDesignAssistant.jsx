@@ -23,6 +23,7 @@
 //   - ChooseDesignTarget + SubwooferPanel → Stage 2 (products and objectives)
 //   - BassPerformanceStrip, P20SeatStrip, BassResponse → Stage 3 (RP22 + graph)
 
+import VerifiedSubwooferDelays from './VerifiedSubwooferDelays';
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from "react";
 import { useSharedBassResults } from "@/components/room/bass/bassResultsStore";
 import { useSubwooferCompatibilityActions } from "@/components/hooks/useSubwooferCompatibilityActions";
@@ -439,6 +440,9 @@ export default function BassDesignAssistant({
                     {/* P20 individual seat-consistency results — directly below the
                         strip: the headline and its seat grades are one presentation. */}
                     <P20SeatStrip />
+                    <VerifiedSubwooferDelays
+                      authority={hasResults&&!isCalculating&&!isPlacementPreview?shared?.completedBassAuthority:null}
+                      fingerprint={shared?.cacheKey} instances={subwooferInstances} roomDims={roomDims} showPending />
                   </>
                 ) : (
                   <ModelsRequiredNotice />

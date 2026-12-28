@@ -17,6 +17,7 @@
  * Disabled subwoofers are excluded (they are not part of the active calibration).
  */
 
+import VerifiedSubwooferDelays from '@/components/room/bass/VerifiedSubwooferDelays';
 import React, { useMemo } from "react";
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
 import { subwooferDisplayLabel } from "@/components/utils/subwooferDisplayLabel";
@@ -160,13 +161,17 @@ function savedLocation(instance, dims) {
   return resolveLocationLabel(instance, dims) + " · " + Math.round(1000*x) + " / " + Math.round(1000*y);
 }
 
-export function TechnicalDesignSettings({ publication, projectId, versionId, evidenceOnly = false }) {
+export function TechnicalDesignSettings({ publication, projectId, versionId, evidenceOnly = false, bassAuthority = null }) {
   const project = publication?.report_snapshot?.report_project;
   if (!projectId || !versionId || project?.project_id !== projectId || project.version_id !== versionId ||
       !Array.isArray(project.subwooferInstances) || !project.subwooferInstances.some(s=>s && s.enabled !== false)) return null;
   // The issued report verifies cabinet count without adding a DSP sheet.
-  if (evidenceOnly) return <span hidden aria-hidden="true" data-report-block="cabinet-count"
-    data-active-cabinets={project.subwooferInstances.filter(s => s && s.enabled !== false).length} />;
+  if (evidenceOnly) return <>
+    <span hidden aria-hidden="true" data-report-block="cabinet-count"
+      data-active-cabinets={project.subwooferInstances.filter(s => s && s.enabled !== false).length} />
+    <VerifiedSubwooferDelays authority={bassAuthority} fingerprint={publication?.provenance?.bass_fingerprint}
+      instances={project.subwooferInstances} roomDims={{widthM:project.room_width,lengthM:project.room_length}} print />
+  </>;
   return (
     <section className="report-page-block" data-report-block="saved-dsp"
       style={{ breakInside:"avoid", pageBreakInside:"avoid", marginTop:"4mm", background:"#fff" }}>

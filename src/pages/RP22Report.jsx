@@ -1383,7 +1383,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                         dolbyLayout={dolbyLayout}
                         getSpeakerVisibility={app?.getSpeakerVisibility || null}
                     />
-                    <TechnicalDesignSettings publication={reportAuthority.publication} evidenceOnly projectId={explicitProjectId} versionId={reportVersionId} />
+                    <TechnicalDesignSettings publication={reportAuthority.publication} evidenceOnly bassAuthority={completedBassAuthority} projectId={explicitProjectId} versionId={reportVersionId} />
 
                     {/* ── Bass response graphs — the final technical evidence pages,
                         placed after the RP22 parameter flow so they never interrupt
@@ -1514,7 +1514,7 @@ function RP22ReportInner({ embed = false, embeddedReport = null, p19Graph = null
                             dolbyLayout={dolbyLayout}
                             getSpeakerVisibility={app?.getSpeakerVisibility || null}
                         />
-                        <TechnicalDesignSettings publication={reportAuthority.publication} evidenceOnly projectId={explicitProjectId} versionId={reportVersionId} />
+                        <TechnicalDesignSettings publication={reportAuthority.publication} evidenceOnly bassAuthority={completedBassAuthority} projectId={explicitProjectId} versionId={reportVersionId} />
 
                         {/* ── Bass response graph pages — the final technical evidence
                             pages, immediately before the closing About Sound Proof
