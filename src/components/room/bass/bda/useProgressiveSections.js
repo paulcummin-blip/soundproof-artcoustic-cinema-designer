@@ -3,12 +3,11 @@
 // state: opening or closing a section never touches the design, the evidence
 // or any calculation.
 //
-//  - Layout folds to its compact summary once installed.
+//  - Layout stays open until the designer explicitly collapses it.
 //  - Manual Subwoofer Selection stays open by default, including after products
 //    are selected or ADI completes. Bass Performance still needs a layout.
 //  - A designer's own toggle always wins for the rest of the session, so a
 //    section is never folded away under them.
-//  - Applying a layout folds the layout section and opens Subwoofer Selection.
 
 import { useCallback, useMemo, useState } from "react";
 import { SECTION, SECTION_STATE } from "./progressiveWorkflow";
@@ -17,7 +16,7 @@ export default function useProgressiveSections(states) {
   const [override, setOverride] = useState({});
 
   const derived = useMemo(() => ({
-    [SECTION.LAYOUT]: states?.[SECTION.LAYOUT] !== SECTION_STATE.COMPLETE,
+    [SECTION.LAYOUT]: true,
     [SECTION.SELECTION]: true,
     // Bass Performance opens as soon as a layout exists: the live room response
     // depends on geometry alone, so it is available before the products are
@@ -40,15 +39,9 @@ export default function useProgressiveSections(states) {
     }));
   }, [derived]);
 
-  const focusSelection = useCallback(() => set({
-    [SECTION.LAYOUT]: false,
-    [SECTION.SELECTION]: true,
-  }), [set]);
-
   return {
     open,
     toggle,
     set,
-    focusSelection,
   };
 }

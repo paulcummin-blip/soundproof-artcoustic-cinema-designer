@@ -239,14 +239,6 @@ export default function BassDesignAssistant({
   const applySettleRef = useRef(null);
   const [applyRecalcPulse, setApplyRecalcPulse] = useState(0);
 
-  // The Subwoofer Selection section's own anchor, and the signal that the
-  // designer has moved on from the layout comparison (which may then fold into
-  // its compact summary).
-  const subSelectionRef = useRef(null);
-  // Working in Subwoofer Selection means the designer has moved on from the
-  // layout comparison, which may then fold into its compact summary.
-  const [movedOnToken, setMovedOnToken] = useState(0);
-  const handleMovedOn = useCallback(() => setMovedOnToken((t) => t + 1), []);
   const handleEvaluatedApplied = useCallback(() => {
     applySettleRef.current = createApplyRecalcSettleState(shared?.fingerprint || null);
     setApplyRecalcPulse((p) => p + 1);
@@ -284,11 +276,9 @@ export default function BassDesignAssistant({
     applied: isOptimisationApplied(planView),
     running: isCalculating,
   });
-  // Applying a layout folds the layout section and opens Subwoofer Selection.
-  const handleLayoutApplied = useCallback(() => {
-    handleEvaluatedApplied();
-    sections.focusSelection();
-  }, [handleEvaluatedApplied, sections.focusSelection]);
+  // Applying a layout requests engineering recalculation only; the designer
+  // controls which sections are open.
+  const handleLayoutApplied = handleEvaluatedApplied;
   const performanceOpen = sections.open[SECTION.PERFORMANCE];
 
   return (
@@ -329,8 +319,8 @@ export default function BassDesignAssistant({
       )}
 
       {/* ── 1. Subwoofer Layout ──
-          The comparison stays expanded until a valid layout is selected, then
-          folds into its compact summary. The always-mounted background runner
+          The comparison stays available and expands/collapses manually.
+          The always-mounted background runner
           runs Stage 1 for the current room, seating and RSP alone, so this
           section has no product selection: products are chosen in Section 2.
           Apply uses the
@@ -364,7 +354,6 @@ export default function BassDesignAssistant({
           stage1Previews={evaluatedRecommendations.stage1Previews}
           onLayoutPreview={shared?.authoritative?.warmRoomWorker}
           onApplied={handleLayoutApplied}
-          moveOnToken={movedOnToken}
         />
         </fieldset>
       </ProgressiveSection>
@@ -388,7 +377,7 @@ export default function BassDesignAssistant({
         open={sections.open[SECTION.SELECTION]}
         onToggle={() => sections.toggle(SECTION.SELECTION)}
       >
-        <div ref={subSelectionRef} onPointerDownCapture={handleMovedOn} onFocusCapture={handleMovedOn} className="space-y-3">
+        <div className="space-y-3">
           <ChooseDesignTarget disabled={disabled} />
           <SubwooferPanel
             appState={appState}

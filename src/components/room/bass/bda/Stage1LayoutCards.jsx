@@ -289,10 +289,7 @@ export default function Stage1LayoutCards({
   stage1CandidateCount,
   stage1Progress,
   stage1Previews,
-  moveOnToken = 0,
 }) {
-  const rootRef = useRef(null);
-  const justApplied = useRef(false);
   const [kept, setKept] = useState(null);
   const [selectedKey, setSelectedKey] = useState(null);
   const [applyError, setApplyError] = useState(null);
@@ -400,7 +397,6 @@ export default function Stage1LayoutCards({
       instances: installed,
     };
     setSelectedKey(null);
-    presentation.fold();
     if (typeof onApplied === "function") onApplied();
   };
 
@@ -437,10 +433,7 @@ export default function Stage1LayoutCards({
     const count = resolved.snapshot.candidateCount ?? kept?.candidateCount ?? null;
     return { ...resolved, snapshot: { ...resolved.snapshot, candidateCount: count } };
   }, [live, kept, signature, discovering]);
-  const settled = !discovering && !waiting && (orderedOptions.some(Boolean) || status === "unavailable");
-  const presentation = useStage1SelectionPresentation({
-    rootRef, summaryState: summary?.state, choosing: selectedKey != null, moveOnToken, settled, justApplied,
-  });
+  const presentation = useStage1SelectionPresentation();
   const showFull = !summary || presentation.expanded;
   const diagramOf = (snapshot) => (
     <LayoutMiniSchematic option={snapshot.option} roomDims={roomDims} seatingPositions={seatingPositions}
@@ -449,10 +442,6 @@ export default function Stage1LayoutCards({
 
   return (
     <div
-      ref={rootRef}
-      onPointerDownCapture={presentation.markActive}
-      onKeyDownCapture={presentation.markActive}
-      onFocusCapture={presentation.markActive}
       data-bda-stage="choose-layout-stage1"
       data-stage1-status={status}
       data-stage1-comparison-open={showFull ? "true" : "false"}

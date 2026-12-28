@@ -66,3 +66,40 @@ test('scrolled beyond only once the whole section is above the viewport', () => 
   assert.equal(sectionScrolledBeyond(400, 0), false);
   assert.equal(sectionScrolledBeyond(NaN, 0), false);
 });
+import React from 'react';
+import Renderer from 'react-test-renderer';
+import useStage1SelectionPresentation from '@/components/room/bass/bda/useStage1SelectionPresentation';
+import useProgressiveSections from '@/components/room/bass/bda/useProgressiveSections';
+import { SECTION, resolveSectionStates } from '@/components/room/bass/bda/progressiveWorkflow';
+
+test('layout comparison and its enclosing section remain open when a layout is applied or reassessed', () => {
+  let state;
+  function Harness({ instances, moveOnToken, summaryState }) {
+    state = {
+      comparison: useStage1SelectionPresentation({ moveOnToken, summaryState, settled: true }),
+      sections: useProgressiveSections(resolveSectionStates({ instances })),
+    };
+    return null;
+  }
+  const render = (instances, moveOnToken, summaryState) => React.createElement(Harness, { instances, moveOnToken, summaryState });
+  let view;
+  Renderer.act(() => { view = Renderer.create(render([], 0, null)); });
+  assert.equal(state.comparison.expanded, true);
+  assert.equal(state.sections.open[SECTION.LAYOUT], true);
+  Renderer.act(() => view.update(render([sub(1, 0)], 1, SELECTION_STATE.VALID)));
+  assert.equal(state.comparison.expanded, true);
+  assert.equal(state.sections.open[SECTION.LAYOUT], true);
+  Renderer.act(() => view.update(render([sub(1, 0), sub(2, 0)], 2, SELECTION_STATE.REASSESSING)));
+  assert.equal(state.comparison.expanded, true);
+  assert.equal(state.sections.open[SECTION.LAYOUT], true);
+  Renderer.act(() => { state.comparison.toggle(false); state.sections.toggle(SECTION.LAYOUT); });
+  assert.equal(state.comparison.expanded, false);
+  assert.equal(state.sections.open[SECTION.LAYOUT], false);
+  Renderer.act(() => view.update(render([sub(1, 0)], 3, SELECTION_STATE.VALID)));
+  assert.equal(state.comparison.expanded, false);
+  assert.equal(state.sections.open[SECTION.LAYOUT], false);
+  Renderer.act(() => { state.comparison.toggle(true); state.sections.toggle(SECTION.LAYOUT); });
+  assert.equal(state.comparison.expanded, true);
+  assert.equal(state.sections.open[SECTION.LAYOUT], true);
+  view.unmount();
+});
