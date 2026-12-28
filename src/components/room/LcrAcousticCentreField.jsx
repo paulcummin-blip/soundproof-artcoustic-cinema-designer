@@ -12,7 +12,7 @@
  * seconds after the movement stops. Nothing is boxed or outlined.
  *
  * A drag publishes its live position, so the field shows the height the designer
- * can see, continuously, to two decimals. Display only: the stored value stays
+ * can see, continuously, in the project's ordinary display precision. The stored value stays
  * the project's own and is written once, on release, by the existing commit.
  */
 import React from "react";
@@ -44,6 +44,7 @@ export default function LcrAcousticCentreField({
     <StepperInput
       // The live height while the speaker moves, the stored value otherwise.
       value={liveZ ?? (Number(valueM) || 0)}
+      ordinaryLengthDisplay
       step={step}
       min={minM}
       max={maxM}
