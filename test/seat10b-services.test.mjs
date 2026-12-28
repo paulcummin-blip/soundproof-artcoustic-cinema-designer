@@ -22,8 +22,8 @@ test('the selected quantity is searched before the background quantities', async
 
 test('pooled field matches the single-worker field exactly; seats are exact', async () => {
   class FakeWorker {
-    postMessage({id, setupKey, points}) {
-      setTimeout(() => this.onmessage({data: {id, values: prepareGuide(JSON.parse(setupKey))(points)}}), 0);
+    postMessage({id, setupKey, points, includeFocusSamples}) {
+      setTimeout(() => this.onmessage({data: {id, values: prepareGuide(JSON.parse(setupKey))(points, includeFocusSamples)}}), 0);
     }
     terminate() {}
   }

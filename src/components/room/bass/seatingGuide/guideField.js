@@ -14,7 +14,7 @@ export function prepareGuide({ roomDims, physicsOptions, subsForSimulation }) {
   const exactPreviewEvaluator = canUseExactRoomPreviewBatch(physicsOptions, subsForSimulation)
     ? prepareExactRoomPreviewTransferEvaluator({ roomDims, sources: subsForSimulation, physics: physicsOptions,
       preparedModes, pointsPerOctave, sourceCurve: REW_SOURCE_CURVES.flat_rew_reference, contiguous: true }) : null;
-  return positions => {
+  return (positions, includeFocusSamples = false) => {
     if (!positions.length) return [];
     const result = computeNormalizedRoomTransfer({
       roomDims, physicsOptions, subsForSimulation, preparedModes, pointsPerOctave,
@@ -26,7 +26,7 @@ export function prepareGuide({ roomDims, physicsOptions, subsForSimulation }) {
       if (index !== seatIndex || responseData.length !== result.frequencies.length || !Number.isFinite(reference)) {
         throw Error('Incomplete guide point');
       }
-      return assessCurve(responseData, reference);
+      return assessCurve(responseData, reference, includeFocusSamples);
     });
   };
 }
@@ -57,6 +57,7 @@ export function guidePlan({roomDims: {widthM: width, lengthM: length}, z, physic
   const nx = intervals(width), ny = intervals(length);
   const standard = new Float64Array((nx + 1) * (ny + 1));
   const focus = new Float64Array(standard.length);
+  let spectra = null, sampleCount = 0;
   const varied = new Set(subsForSimulation?.map(s => JSON.stringify(s.tuning))).size > 1;
   const firstStep = varied || nx * ny > 900 ? 4 : 2;
   const passes = [];
@@ -78,9 +79,14 @@ export function guidePlan({roomDims: {widthM: width, lengthM: length}, z, physic
     batchSize: varied ? 24 : 64,
     apply(chunk, values) {
       values.forEach((value, i) => {
+        if (value.focusSamples?.length && !spectra) {
+          sampleCount = value.focusSamples.length;
+          spectra = new Float32Array(standard.length * sampleCount).fill(NaN);
+        }
         for (const index of chunk[i].indices) {
           standard[index] = value.standard;
           focus[index] = value.focus;
+          if (spectra && value.focusSamples?.length === sampleCount) spectra.set(value.focusSamples, index * sampleCount);
         }
       });
     },
@@ -88,7 +94,7 @@ export function guidePlan({roomDims: {widthM: width, lengthM: length}, z, physic
       const visible = (_, i) => !(i % (nx + 1) % step || Math.floor(i / (nx + 1)) % step);
       const plane = values => ({width, length, nx: nx / step, ny: ny / step,
         values: step === 1 ? values : values.filter(visible)});
-      return {standard: plane(standard), focus: plane(focus), complete: step === 1};
+      return {standard: plane(standard), focus: {...plane(focus), ...(step === 1 && spectra ? {spectra, sampleCount} : {})}, complete: step === 1};
     },
   };
 }
@@ -98,7 +104,7 @@ export function* guideGrid(setup, evaluate) {
   for (const {step, points} of plan.passes) {
     for (let start = 0; start < points.length; start += plan.batchSize) {
       const chunk = points.slice(start, start + plan.batchSize);
-      plan.apply(chunk, evaluate(chunk));
+      plan.apply(chunk, evaluate(chunk, true));
       if (start + chunk.length < points.length) yield null;
     }
     yield plan.field(step);

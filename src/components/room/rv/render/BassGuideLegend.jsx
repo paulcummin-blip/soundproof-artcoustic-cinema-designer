@@ -3,7 +3,7 @@ import { LoaderCircle } from 'lucide-react';
 import { guideColour } from '@/components/room/bass/seatingGuide/guideAssessment';
 
 const ramp = (...depths) => `linear-gradient(90deg,${depths.map(db => `rgb(${guideColour(db)})`).join(',')})`;
-const bands = [[ramp(0, 1, 2, 3), '0–3 dB'], [ramp(4, 5), '4–5 dB'], [ramp(6, 30), '6+ dB']];
+const bands = [[ramp(0, 1, 2, 3), '0–3 dB'], [ramp(4, 5), '4–5 dB'], [ramp(6, 8), '6–8 dB'], [ramp(9, 30), '9+ dB']];
 
 export function GuideBands() {
   return bands.map(([background, label]) => <span key={label} className="flex items-center gap-1 whitespace-nowrap">

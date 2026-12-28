@@ -60,7 +60,7 @@ function fieldTask(setupKey) {
   const chunk = points.slice(job.next, job.next + job.plan.batchSize);
   job.next += chunk.length;
   job.inflight += 1;
-  return {setupKey, points: chunk.map(({x, y, z}) => ({x, y, z})), done: values => {
+  return {setupKey, includeFocusSamples: true, points: chunk.map(({x, y, z}) => ({x, y, z})), done: values => {
     if (jobs.get(setupKey) !== job) return;
     job.plan.apply(chunk, values);
     job.inflight -= 1;
@@ -98,7 +98,7 @@ function pump() {
     const task = nextTask(!workers.some(other => other.task?.background));
     if (!task) return;
     slot.task = {...task, id: ++taskId};
-    slot.worker.postMessage({id: taskId, setupKey: task.setupKey, points: task.points});
+    slot.worker.postMessage({id: taskId, setupKey: task.setupKey, points: task.points, includeFocusSamples: task.includeFocusSamples});
   }
 }
 

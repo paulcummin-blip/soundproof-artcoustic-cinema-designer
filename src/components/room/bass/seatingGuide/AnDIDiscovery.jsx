@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {Clock3,Check} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription,DialogTrigger} from '@/components/ui/dialog';
 import {GuideBands} from '../../rv/render/BassGuideLegend';
@@ -72,7 +72,7 @@ function MapView({result,band,title,compact=false}) {
       const r=source.rect||stage1CabinetPlacement(source,{widthM:width,lengthM:length});
       if(r)ctx.fillRect(r.x,r.y,r.width,r.height);
     }
-    if(!compact&&band==='focus'&&zone?.area>0) {
+    if(band==='focus'&&zone?.area>0) {
       
       ctx.strokeStyle='#296547';ctx.lineWidth=3/scale;ctx.setLineDash([8/scale,5/scale]);
       ctx.strokeRect(zone.x,zone.y,zone.width,zone.depth);
@@ -83,7 +83,7 @@ function MapView({result,band,title,compact=false}) {
     <div className="text-[11px] text-center uppercase tracking-wider text-muted-foreground">Screen</div>
     <canvas ref={ref} className={'mx-auto max-w-full border bg-white object-contain '+(compact?'max-h-[160px]':'max-h-[37vh]')} aria-label={title+' — '+describe(result)}/>
     {band==='focus'&&zone&&<strong className="text-[#275942]">{zone.area>0?
-      metres(zone.area)+' m²'+(compact?'':' · '+metres(zone.width)+' × '+metres(zone.depth)+' m'):'No continuous seating area'}</strong>}
+      metres(zone.area)+' m²'+(compact?'':' · '+metres(zone.width)+' × '+metres(zone.depth)+' m'):'No consistent area identified'}</strong>}
     
   </figure>;
 }
@@ -103,7 +103,7 @@ function Comparison({result}) {
         {alternative&&<MapView result={alternative} title="AnDI Discovery" band={band}/>}
       </div>
       <div className="flex flex-wrap gap-3 text-xs"><GuideBands/></div>
-      <p className="text-xs">{band==='focus'?'Green outlines show the largest continuous 0–3 dB area at least 2.4 m wide and 0.6 m deep.':'The wider range is shown for comparison. The recommendation is based on 30–60 Hz.'}</p>
+      <p className="text-xs">{band==='focus'?'Green outlines show the largest continuous area with consistent predicted bass. This is a seating guide, not a finished performance assessment.':'The wider range is shown for comparison. The recommendation is based on 30–60 Hz.'}</p>
       <p className="text-xs text-muted-foreground">Check clearance, access and sightlines before specifying.</p>
     </DialogContent>
   </Dialog>;
@@ -128,6 +128,7 @@ function useStandardResult(entry) {
   const read=()=>fieldVersion(key);
   useSyncExternalStore(subscribeFields,read,read);
   const field=key&&getField(key);
+  return useMemo(()=>{
   if(!entry||!field)return null;
   const {width,length}=field.focus;
   const sources=entry.sources.map(s=>{
@@ -137,6 +138,7 @@ function useStandardResult(entry) {
     return {...s,rect:{x:s.x-halfX,y:s.y-halfY,width:2*halfX,height:2*halfY}};
   });
   return {sources,field,zone:field.complete?listeningArea(field.focus,sources.map(s=>s.rect).filter(Boolean)):null};
+  },[entry,field]);
 }
 
 function MapChoice({title,result,selected,onClick,disabled,band,pendingText='Preparing map…',quantity}) {
@@ -165,15 +167,15 @@ export default function AnDIDiscovery({standard:entry,range='focus',onSelectStan
       <h4 className="flex items-center gap-1 font-semibold">{done&&<Check size={16}/>}AnDI Discovery</h4>
       {s.phase!=='failed'&&s.phase!=='idle'&&<span className="flex items-center gap-2 text-xs">{done?'Search time':s.phase==='waiting'?'Preparing…':'Calculating…'}<Clock started={s.started} elapsed={s.elapsed}/></span>}
     </div>
-    {better&&<p className="font-semibold">AnDI found an alternative arrangement with {qty(better.sources)}.</p>}
+    {better&&<p className="font-semibold">AnDI found a larger, consistent listening area with {qty(better.sources)}.</p>}
     <div className="grid grid-cols-2 gap-2">
       <MapChoice title="Symmetrical options" result={standard} quantity={entry?.quantity} band={band}
         selected={standardSelected} onClick={onSelectStandard} disabled={disabled||!entry}/>
       <MapChoice title="AnDI Discovery" result={better} band={band} selected={applied&&!!better}
         onClick={()=>onApply(better)} disabled={disabled||!better}
-        pendingText={done?'No better arrangement found':s.phase==='failed'?'Discovery unavailable':'Calculating…'}/>
+        pendingText={done?'Standard placements are a good starting point':s.phase==='failed'?'Discovery unavailable':'Calculating…'}/>
     </div>
-    {better&&<p className="text-xs">{percent!=null&&percent>0?percent+'% larger continuous listening area · ':''}30–60 Hz assessment · Before time alignment{entry?.instances?' · Discovery uses reference cabinets':''}</p>}
+    {better&&<p className="text-xs">{percent!=null&&percent>0?percent+'% larger consistent listening area · ':''}30–60 Hz assessment · Before time alignment{entry?.instances?' · Discovery uses reference cabinets':''}</p>}
     {better&&<p className="text-xs">Explore this placement if it suits the room. Verify bass performance after product selection and time alignment.</p>}
     {!done&&s.phase!=='idle'&&<p role="status" className="text-xs text-muted-foreground">{progress(s)}</p>}
     {done&&standard?.field?.complete&&<Comparison result={{standard,alternative:better}}/>}

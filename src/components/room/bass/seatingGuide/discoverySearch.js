@@ -1,12 +1,12 @@
 import { prepareGuide, guideGrid } from './guideField';
-import { listeningArea, rankAreas, compareAreas } from './discoveryArea';
+import { listeningArea, rankAreas, compareAreas, placementPreference } from './discoveryArea';
 import { stage1CabinetPlacement } from '../stage1/stage1PhysicalFeasibility';
 import { planningHeightM, stage1Installation } from '../stage1/stage1Installation';
 import { prepareModeBank } from '@/bass/core/rewBassEngine';
 import { canUseExactRoomPreviewBatch, prepareExactRoomPreviewTransferEvaluator } from '../exactRoomPreviewBatch';
 import { REW_SOURCE_CURVES } from '../rewSourceCurves';
 import { prepareBassSmoothingGrid } from '../bassGraphSmoothing';
-import { guideDepth } from './guideAssessment';
+import { guideDepth, CONSISTENCY_SAMPLE_STEP } from './guideAssessment';
 
 const tuning = {gainDb:0, delayMs:0, polarity:0, phaseControlDeg:0};
 const geometry = list => list.map(({x,y,z},i)=>({id:'planning-'+i,x,y,z,tuning}));
@@ -74,6 +74,8 @@ export function makeScreen(roomDims, physics, candidates, z, report) {
   const prefix=new Float64Array(bins+1);
   return ids=>{
     const values=new Float64Array(points.length), list=ids.map(i=>banks[i]);
+    const sampleCount=Math.ceil(windows.length/CONSISTENCY_SAMPLE_STEP);
+    const spectra=new Float32Array(points.length*sampleCount);
     const reference=94+10*Math.log10(ids.length);
     for(let p=0;p<points.length;p++) {
       const offset=p*bins;
@@ -83,28 +85,32 @@ export function makeScreen(roomDims, physics, candidates, z, report) {
         prefix[j+1]=prefix[j]+re*re+im*im;
       }
       let min=Infinity;
-      for(const [a,b] of windows) min=Math.min(min,(prefix[b]-prefix[a])/(b-a));
+      for(let f=0;f<windows.length;f++) {
+        const [a,b]=windows[f], power=(prefix[b]-prefix[a])/(b-a);
+        min=Math.min(min,power);
+        if(f%CONSISTENCY_SAMPLE_STEP===0)spectra[p*sampleCount+f/CONSISTENCY_SAMPLE_STEP]=10*Math.log10(Math.max(power,1e-20));
+      }
       values[p]=guideDepth(reference-10*Math.log10(Math.max(min,1e-20)));
     }
-    return {width,length,nx,ny,values};
+    return {width,length,nx,ny,values,spectra,sampleCount};
   };
 }
 
 export function discover({standards,roomDims,physicsOptions,z},report=()=>{}) {
   const setup=list=>({roomDims,z,physicsOptions,subsForSimulation:geometry(list)});
   function full(list,field) {
-    if(!field?.complete) {
+    if(!field?.complete || !field.focus?.spectra) {
       const input=setup(list);
       for(const pass of guideGrid(input,prepareGuide(input))) if(pass?.complete) field=pass;
     }
     if(!field?.complete) throw Error('Incomplete map');
-    const zone=listeningArea(field.focus,list.map(s=>s.rect).filter(Boolean));
-    return {zone,sources:list,field};
+    const zone=listeningArea(field.focus,list.map(s=>s.rect||stage1CabinetPlacement(s,roomDims)).filter(Boolean));
+    return {zone,sources:list,field,preference:placementPreference(list,roomDims)};
   }
   const standardKeys=new Set(standards.map(s=>identity(s.sources)));
   const standard=standards.map((s,i)=>{
     if(!s.field?.complete) report({phase:'baseline',index:i+1,total:standards.length});
-    return {...full(s.sources,s.field),layout:s.layout};
+    return {...full(s.sources,s.field),layout:s.layout,preference:0};
   }).sort(rankAreas)[0];
   if(!standard) throw Error('No comparison available');
   const candidates=positions(roomDims);
@@ -120,7 +126,7 @@ export function discover({standards,roomDims,physicsOptions,z},report=()=>{}) {
     if(!feasible(sources))return;
     const zone=listeningArea(screen(ids),sources.map(s=>s.rect));
     const normal=standardKeys.has(identity(sources));
-    pool.push({ids,sources,zone,normal});
+    pool.push({ids,sources,zone,normal,preference:normal?0:placementPreference(sources,roomDims)});
     if(!normal && ++count%50===0)report({phase:'screen',count});
   }
   for(let i=0;i<candidates.length;i++){
@@ -139,13 +145,19 @@ export function discover({standards,roomDims,physicsOptions,z},report=()=>{}) {
   const finalists=new Set();
   for(const q of [1,2,4]){
     const group=pool.filter(e=>!e.normal&&e.ids.length===q);
-    for(const candidate of [...group.sort(rankAreas).slice(0,4),...group.sort((a,b)=>b.zone.clear-a.zone.clear).slice(0,2)])finalists.add(candidate);
+    for(const candidate of group.sort(rankAreas).slice(0,4))finalists.add(candidate);
+    // A useful conventional alternative must not be crowded out by unusual
+    // candidates which will later face a higher qualification threshold.
+    for(const p of [1,2,3]){
+      const candidate=group.filter(e=>e.preference===p).sort(rankAreas)[0];
+      if(candidate?.zone.area>0)finalists.add(candidate);
+    }
   }
   let best=null,checked=0;
   for(const f of finalists) {
     report({phase:'check',count,checked,total:finalists.size});
     const result=full(f.sources);
-    if(!best || rankAreas(result,best)<0) best=result;
+    if(compareAreas(standard,result).alternative && (!best || rankAreas(result,best)<0)) best=result;
     checked++;
   }
   return {...compareAreas(standard,best),count,checked};
