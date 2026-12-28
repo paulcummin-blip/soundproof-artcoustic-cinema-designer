@@ -38,8 +38,12 @@ test('two sources: asymmetric front/rear pairs only, no physical duplicates', ()
   assert.equal(new Set(prints).size, prints.length);
 });
 
-test('four sources: all four on ONE wall, front and rear, not independent front/rear pairs', () => {
-  const rows = generateAddedCoverageCandidates(4, existing(4));
+test('four sources: rows stand on ONE wall; other additions are two front and two rear', () => {
+  const added = generateAddedCoverageCandidates(4, existing(4));
+  const rows = added.filter((c) => c.familyId === 'FOUR_SINGLE_WALL_ROW');
+  for (const c of added.filter((c) => !rows.includes(c))) {
+    assert.deepEqual(c.sources.map((s) => s.yNorm).sort(), [0, 0, 1, 1]);
+  }
   assert.ok(rows.some((c) => c.sources.every((s) => s.yNorm === 0)), 'front wall row');
   assert.ok(rows.some((c) => c.sources.every((s) => s.yNorm === 1)), 'rear wall row');
   for (const c of rows) {

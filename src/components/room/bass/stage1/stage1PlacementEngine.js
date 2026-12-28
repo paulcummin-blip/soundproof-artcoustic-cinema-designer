@@ -21,9 +21,8 @@ import {
   STAGE1_REFINEMENT_SIDE_WALL_SUB_CAP,
   STAGE1_REFINEMENT_ADDED_SLOTS,
 } from "./stage1Constants";
-import { generateStage1Candidates, generateFineCandidates } from "./stage1CandidateGenerator";
-import { generateAddedCoverageCandidates } from "./stage1AddedCoverage";
-import { stage1CandidateFeasibility } from "./stage1PhysicalFeasibility";
+import { generateFineCandidates } from "./stage1CandidateGenerator";
+import { stage1CandidateLibrary } from "./stage1CandidateLibrary";
 import { verifiedFinalist, finalistKey } from "./stage1FinalistEvidence";
 import { computeStage1Fingerprint } from "./stage1Fingerprint";
 import { compareScreeningResults } from "./stage1Screening";
@@ -37,8 +36,6 @@ import { dedupeByPhysicalArrangement, buildPhysicalArrangementFingerprint } from
 import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
 import { compactRefinedCandidates } from "./stage1RefinedRetention";
 import { createSourceTransferStore } from "./stage1SourceTransferStore";
-import { standardArrangements } from "../seatingGuide/standardArrangements";
-import { stage1Installation } from "./stage1Installation";
 import {
   STAGE1_ADAPTIVE_SEARCH_VERSION,
   assessAdaptiveNeed,
@@ -273,17 +270,12 @@ export async function runStage1SearchForQuantity({
     : evaluationRunFn;
 
   // ── Coarse search ───────────────────────────────────────────────────
-  const { candidates: existingCandidates, rejected, familyCoverage } = generateStage1Candidates(quantity);
-  // The same standard arrangements for the Room Mode Optimiser and the Guide.
-  existingCandidates.push(...standardArrangements(quantity, existingCandidates));
-  // Any extra layout the screen constraint needs.
-  const installation = stage1Installation(roomDims);
-  existingCandidates.push(...installation.seeds(quantity));
-  // Added coverage is screened in the same coarse phase, ranked by the same
-  // comparator, and competes on the same evidence as every existing candidate.
-  const addedCandidates = includeAddedCoverage
-    ? generateAddedCoverageCandidates(quantity, existingCandidates, roomDims)
-    : [];
+  // The same candidate library and installation decision as the Guide. Added
+  // coverage is screened in the same coarse phase, ranked by the same comparator,
+  // and competes on the same evidence as every existing candidate.
+  const { existing: existingCandidates, added: addedCandidates, buildable: isBuildable,
+    rejected, familyCoverage, installation } =
+    stage1CandidateLibrary(quantity, roomDims, { includeAddedCoverage });
   for (const added of addedCandidates) {
     familyCoverage[added.familyId] = (familyCoverage[added.familyId] || 0) + 1;
   }
@@ -292,20 +284,11 @@ export async function runStage1SearchForQuantity({
   // is never offered because a smaller cabinet might theoretically fit.
   let physicallyInfeasibleCount = 0;
   const buildable = (list) => list.filter((candidate) => {
-    if (installation.accept(candidate) && stage1CandidateFeasibility(candidate, roomDims).feasible) return true;
+    if (isBuildable(candidate)) return true;
     physicallyInfeasibleCount += 1;
     return false;
   });
   const coarseCandidates = buildable([...existingCandidates, ...addedCandidates]);
-  // On a narrow screen the usual coarse pairs can all be too wide. Reuse the
-  // same family's fine points inside the available span before giving up.
-  if ((quantity === 2 || quantity === 4) &&
-    !coarseCandidates.some((c) => c.sources.filter((s) => s.yNorm === 0).length === 2)) {
-    const family = quantity === 2 ? FAMILY_IDS.FRONT_THIRD_PAIR : FAMILY_IDS.FOUR_THIRD_PAIRS;
-    const fitting = buildable(generateFineCandidates(family, installation.pairSeed));
-    existingCandidates.push(...fitting);
-    coarseCandidates.push(...fitting);
-  }
 
   // Guard: if already cancelled before the coarse phase launches, do not
   // enter the bounded runner (it would never launch a job and never settle).

@@ -2,14 +2,23 @@ import React from 'react';
 import Segmented from '@/components/room/BassGuideSegmented';
 import { LOCATIONS, PLACEMENTS, nextPick } from '@/components/room/bass/seatingGuide/layoutSelection';
 
-// SEAT-11A: only combinations the existing candidates support are offered.
-export default function BassGuideLayoutControls({ options, current, onPick }) {
-  const locations = LOCATIONS.filter(([id]) => id === current.location || options.some(o => o.location === id));
-  const placements = PLACEMENTS.filter(([id]) => options.some(o =>
-    o.placement === id && (!current.location || o.location === current.location)));
+const WALLS = [['front', 'Front placement'], ['rear', 'Rear placement']];
+
+// SEAT-11C: each wall in use has its own placement. Four subs are always split,
+// so they offer no wall selector.
+export default function BassGuideLayoutControls({ quantity, options, current, onPick }) {
   const choose = field => value => onPick(nextPick(options, current, field, value));
   return <>
-    {locations.length > 0 && <Segmented label="Location" value={current.location} options={locations} onChange={choose('location')} />}
-    {placements.length > 0 && <Segmented label="Placement" value={current.placement} options={placements} onChange={choose('placement')} />}
+    {quantity !== 4 && options.length > 0 && <Segmented label="Location" value={current.location}
+      options={LOCATIONS.filter(([id]) => options.some(o => o.location === id))} onChange={choose('location')} />}
+    {WALLS.map(([wall, label]) => {
+      if (current.location !== wall && current.location !== 'both') return null;
+      const placements = PLACEMENTS.filter(([id]) =>
+        options.some(o => o.location === current.location && o[wall] === id));
+      return placements.length > 0 && <div key={wall} className="space-y-1">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <Segmented label={label} value={current[wall]} options={placements} onChange={choose(wall)} />
+      </div>;
+    })}
   </>;
 }

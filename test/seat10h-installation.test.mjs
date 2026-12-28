@@ -17,7 +17,7 @@ test('cabinets mount at 800 mm front, 100 mm rear and side, standing inside the 
   assert.deepEqual(centre({xNorm: 0, yNorm: 0.5}), {x: 0.1375, y: 3.5, z: 0.4});
   assert.ok(accept(on([0.3, 0], [0.7, 1])) && accept(on([0, 0.5], [1, 0.5])));
   assert.ok(accept(on([0, 1], [1, 1])), 'rear corners are not screen limited');
-  assert.ok(!accept(on([0, 0], [1, 0])), 'front cabinets stay behind the screen');
+  assert.ok(accept(on([0, 0], [1, 0])), 'front corners are not screen limited');
   assert.ok(!accept(on([0.3, 0.3])), 'free standing');
 });
 

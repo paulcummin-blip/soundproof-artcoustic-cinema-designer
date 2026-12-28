@@ -32,7 +32,7 @@
 export const STAGE1_PLACEMENT_ALGORITHM_VERSION = "stage1-placement-v12-installed-geometry";
 // v3: the three-source family set was added, so a cached Stage 1 result written
 // under v2 has no three_sub_result and is not a current family policy.
-export const STAGE1_FAMILY_POLICY_VERSION = "stage1-family-policy-v3-three-source";
+export const STAGE1_FAMILY_POLICY_VERSION = "stage1-family-policy-v4-open-front";
 export const STAGE1_CACHE_VERSION = 3;
 
 // Frequency domain for positional consistency screening (RP22 §7.1).

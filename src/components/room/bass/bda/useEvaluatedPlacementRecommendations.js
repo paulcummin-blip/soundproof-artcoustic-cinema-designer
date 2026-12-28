@@ -157,7 +157,7 @@ export function useEvaluatedPlacementRecommendations({
 }) {
   const projectId = useActiveProjectId();
   const versionId = appState?.activeVersionId || null;
-  // Front cabinets stay behind the screen, exactly as in the Bass Seating Guide.
+  // The screen width adds behind-screen candidates, exactly as in the Bass Seating Guide.
   const screenWidthM = resolveEffectiveViewableDimsM(appState?.screen).widthM;
   const bottomHeights = installedBottomHeights(subwooferInstances);
   const roomDims = useMemo(() => projectRoomDims && { ...projectRoomDims, screenWidthM, bottomHeights },

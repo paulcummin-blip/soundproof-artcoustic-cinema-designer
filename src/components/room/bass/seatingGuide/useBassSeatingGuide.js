@@ -39,11 +39,14 @@ export default function useBassSeatingGuide(enabled, state, seats, range, moving
   const saved = picks?.[quantity];
   const pick = saved && options.some(option => matchesLayout(option, saved)) ? saved : null;
   const job = !pick || (recommended && matchesLayout(recommended.layout, pick))
-    ? quantity : `${quantity}|${pick.location || ''}|${pick.placement || ''}`;
+    ? quantity : `${quantity}|${pick.location || ''}|${pick.front || ''}|${pick.rear || ''}`;
   const plan = base ? getPlan(base, job) : undefined;
+  // Four are always two front and two rear; a recommendation of another shape highlights nothing.
+  const shownLayout = quantity === 4 && plan?.layout?.location !== 'both' ? null : plan?.layout;
   const layouts = enabled && base ? JSON.stringify({quantity, options, current: {
-    location: pick?.location || plan?.layout?.location || null,
-    placement: pick?.placement || plan?.layout?.placement || null}}) : null;
+    location: quantity === 4 ? 'both' : pick?.location || shownLayout?.location || null,
+    front: pick?.front || shownLayout?.front || null,
+    rear: pick?.rear || shownLayout?.rear || null}}) : null;
   useEffect(() => { publishGuideLayouts(layouts); }, [layouts]);
   useEffect(() => () => publishGuideLayouts(null), []);
   const setupKey = sources => {

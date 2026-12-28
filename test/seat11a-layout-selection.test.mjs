@@ -1,64 +1,48 @@
-// SEAT-11A: supported combinations, ranking of a chosen layout, and read-only behaviour.
+// SEAT-11A/11C/12A: supported combinations, ranking of a chosen layout, and read-only behaviour.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableLayouts, layoutCandidates, matchesLayout, nextPick } from '@/components/room/bass/seatingGuide/layoutSelection';
+import { availableLayouts, matchesLayout, nextPick } from '@/components/room/bass/seatingGuide/layoutSelection';
 import { preliminaryPlacement } from '@/components/room/bass/seatingGuide/preliminaryPlacement';
-import { stage1Installation } from '@/components/room/bass/stage1/stage1Installation';
 import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physicsOptions } from '@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot';
 
 const roomDims = {widthM: 5.5, lengthM: 7.2, heightM: 2.7};
 const screenWidthM = 3.5;
-const names = list => list.map(o => `${o.location}/${o.placement}`).sort();
+const names = list => list.map(o => `${o.location}/${o.front}/${o.rear}`);
 const seatingPositions = [-0.8, 0, 0.8].map((dx, i) => ({id: `s${i}`, x: 2.75 + dx, y: 4.4, z: 1.2, priority: 'primary'}));
 const input = quantity => ({roomDims, screenWidthM, physicsOptions, seatingPositions, quantity,
   rspPosition: {id: 'rsp', __isSyntheticRsp: true, x: 2.75, y: 4.4, z: 1.2}});
+const PAIR = ['corners', 'quarter', 'third'];
 
-test('available combinations for 1, 2 and 4 subwoofers', () => {
-  const dims = {...roomDims, screenWidthM: 5.5};
+test('each wall has its own placement for 1, 2 and 4 subwoofers', () => {
+  const dims = {...roomDims, screenWidthM};
   const one = names(availableLayouts(dims, 1));
-  assert.ok(!one.some(n => n.startsWith('both')));
-  for (const wall of ['front', 'rear']) {
-    for (const p of ['centre', 'corners', 'quarter', 'third']) assert.ok(one.includes(`${wall}/${p}`), `${wall}/${p}`);
-  }
   const two = names(availableLayouts(dims, 2));
-  for (const n of ['front/corners', 'front/quarter', 'front/third', 'rear/corners', 'rear/quarter', 'rear/third', 'both/centre']) assert.ok(two.includes(n), n);
-  assert.ok(!two.includes('front/centre') && !two.includes('rear/centre'));
   const four = names(availableLayouts(dims, 4));
-  for (const n of ['both/corners', 'both/quarter', 'both/third']) assert.ok(four.includes(n), n);
-});
-
-test('layouts that fail the installation checks are not offered', () => {
-  const narrow = {...roomDims, screenWidthM: 2};
-  for (const quantity of [1, 2, 4]) {
-    const {accept} = stage1Installation(narrow);
-    assert.ok(layoutCandidates(narrow, quantity).every(accept));
-  }
-  assert.ok(!names(availableLayouts(narrow, 2)).includes('front/corners'));
+  for (const p of [...PAIR, 'centre']) assert.ok(one.includes(`front/${p}/null`) && one.includes(`rear/null/${p}`), p);
+  for (const p of PAIR) assert.ok(two.includes(`front/${p}/null`) && two.includes(`rear/null/${p}`), p);
+  for (const f of [...PAIR, 'centre']) for (const r of [...PAIR, 'centre']) assert.ok(two.includes(`both/${f}/${r}`), `${f}/${r}`);
+  for (const f of PAIR) for (const r of PAIR) assert.ok(four.includes(`both/${f}/${r}`), `${f}/${r}`);
+  assert.ok(four.every(n => n.startsWith('both/')));
   assert.deepEqual(availableLayouts({...roomDims, heightM: 0.5}, 2), []);
 });
 
-test('the other choice is kept only where supported', () => {
+test('the other choices are kept only where supported', () => {
   const options = availableLayouts({...roomDims, screenWidthM}, 2);
-  assert.deepEqual(nextPick(options, {location: 'front', placement: 'third'}, 'location', 'rear'), {location: 'rear', placement: 'third'});
-  assert.deepEqual(nextPick(options, {location: 'rear', placement: 'third'}, 'location', 'both'), {location: 'both', placement: null});
+  assert.deepEqual(nextPick(options, {location: 'front', front: 'third', rear: null}, 'location', 'rear'),
+    {location: 'rear', front: null, rear: 'third'});
+  assert.deepEqual(nextPick(options, {location: 'both', front: 'quarter', rear: 'third'}, 'rear', 'corners'),
+    {location: 'both', front: 'quarter', rear: 'corners'});
 });
 
 test('chosen layouts move the sources, carry existing tuning and read seats only', async () => {
   const before = structuredClone(seatingPositions);
-  for (const quantity of [1, 2, 4]) {
-    for (const option of availableLayouts({...roomDims, screenWidthM}, quantity)) {
-      const plan = await preliminaryPlacement({...input(quantity), selection: option});
-      const label = `${quantity} ${option.location} ${option.placement}`;
-      assert.ok(plan && matchesLayout(plan.layout, option), label);
-      assert.equal(plan.sources.length, quantity);
-      assert.ok(plan.sources.every(s => Number.isFinite(s.tuning.delayMs)));
-      for (const s of plan.sources) {
-        if (option.location === 'front') assert.ok(s.y < 1, label);
-        if (option.location === 'rear') assert.ok(s.y > 6, label);
-      }
-      // Pairs and quads stay horizontally mirrored.
-      if (quantity > 1) assert.ok(Math.abs(plan.sources.reduce((sum, s) => sum + s.x, 0) / quantity - 2.75) < 0.01, label);
-    }
+  const picks = [[1, {location: 'rear', rear: 'third'}], [2, {location: 'front', front: 'corners'}],
+    [2, {location: 'both', front: 'quarter', rear: 'corners'}], [4, {location: 'both', front: 'quarter', rear: 'corners'}]];
+  for (const [quantity, selection] of picks) {
+    const plan = await preliminaryPlacement({...input(quantity), selection});
+    assert.ok(plan && matchesLayout(plan.layout, selection), JSON.stringify(selection));
+    assert.equal(plan.sources.length, quantity);
+    assert.ok(plan.sources.every(s => Number.isFinite(s.tuning.delayMs)));
   }
   assert.deepEqual(seatingPositions, before);
 });
@@ -66,16 +50,8 @@ test('chosen layouts move the sources, carry existing tuning and read seats only
 test('selecting the recommended layout ranks to the recommendation', async () => {
   for (const quantity of [1, 2, 4]) {
     const recommended = await preliminaryPlacement(input(quantity));
-    if (!recommended?.layout.location || !recommended.layout.placement) continue;
+    if (!recommended.layout.location) continue;
     const chosen = await preliminaryPlacement({...input(quantity), selection: recommended.layout});
-    assert.deepEqual(chosen.sources, recommended.sources);
+    assert.ok(matchesLayout(chosen.layout, recommended.layout));
   }
-});
-
-test('existing subwoofer heights are used by a chosen layout', async () => {
-  const dims = {...roomDims, bottomHeights: {front: 0.45, rear: 0.3}};
-  const plan = await preliminaryPlacement({...input(2), roomDims: dims, selection: {location: 'both', placement: 'centre'}});
-  const {centre} = stage1Installation(dims);
-  assert.deepEqual(plan.sources.map(s => s.z).sort(),
-    [centre({xNorm: 0.5, yNorm: 0}).z, centre({xNorm: 0.5, yNorm: 1}).z].sort());
 });

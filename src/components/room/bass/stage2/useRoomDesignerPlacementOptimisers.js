@@ -51,7 +51,7 @@ export function useRoomDesignerPlacementOptimisers({
   appState,
 }) {
   const bassHeavyAction = useBassHeavyAction(projectId, versionId);
-  // Front cabinets stay behind the screen, exactly as in the Bass Seating Guide.
+  // The screen width adds behind-screen candidates, exactly as in the Bass Seating Guide.
   const screenWidthM = resolveEffectiveViewableDimsM(appState?.screen).widthM;
   // Installed subwoofers keep their own heights; new positions take the convention.
   const subBottomHeights = installedBottomHeights(appState?.subwooferInstances);
