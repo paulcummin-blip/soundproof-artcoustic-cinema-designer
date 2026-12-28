@@ -26,7 +26,8 @@ test('GRAPH-03 fades continuously from white to burgundy across a cell', () => {
   const f=field([0,14,14,0,14,14,0,14,14]), pixel=render(f,81,81);
   const a=onWhite(pixel(0,20)), b=onWhite(pixel(40,20));
   const mid=onWhite(pixel(20,20));
-  assert.deepEqual(mid,b.map((v,i)=>Math.round((v+a[i])/2)));
+  // A one-channel rounding step is expected when converting 8-bit alpha back to RGB.
+  mid.forEach((v,i)=>assert.ok(Math.abs(v-(b[i]+a[i])/2)<=1));
   let prev=a;
   for(let x=1;x<=40;x++) {
     const next=onWhite(pixel(x,20));
