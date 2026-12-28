@@ -45,8 +45,6 @@ import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
 import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
-import { preferredComparisonQuantity } from "./stage1AssessmentSummary";
-import { buildComparisonModel } from "./stage1ComparisonModel";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
