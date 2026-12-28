@@ -58,17 +58,3 @@ export function resolveSelectionSummary({ live, kept, signature, discovering }) 
   if (!retained) return null;
   return { state: discovering ? SELECTION_STATE.REASSESSING : SELECTION_STATE.REASSESS, snapshot: retained };
 }
-
-/**
- * Whether the full comparison may fold away on its own. Never while the designer
- * is choosing a layout or has just worked inside the section, and never unless the
- * installed layout is currently a valid assessed selection.
- */
-export function mayAutoCollapse({ expanded, summaryState, choosing, recentlyActive }) {
-  return expanded === true && summaryState === SELECTION_STATE.VALID && !choosing && !recentlyActive;
-}
-
-/** True once the whole section has scrolled above the top of the viewport. */
-export function sectionScrolledBeyond(sectionBottom, viewportTop, margin = 24) {
-  return Number.isFinite(sectionBottom) && Number.isFinite(viewportTop) && sectionBottom < viewportTop - margin;
-}

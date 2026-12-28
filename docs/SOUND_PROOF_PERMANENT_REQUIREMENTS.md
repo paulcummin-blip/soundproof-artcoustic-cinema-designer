@@ -1538,3 +1538,40 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 - The approved English wording is fixed in `METHOD_PAGE` (`proposalPackAuthority.js`), including the picture-quality comparison and the blue snooker ball. ADI never writes or rewrites it. Do not reintroduce the car, church, conversation or orchestra examples.
 - Fit it with this page's own gaps first (`.pp-page--method` / `.pp-method__*` in `ProposalPackStyles.jsx`). Never remove or clip copy, reduce the page margins, scale the page or change global pagination.
 - **Enforced by** `src/test/report06d-method-page.test.mjs`. It guards wording and spacing only; confirm any change to this page in the composed review and the exported PDF.
+
+## 28. Continuous Design Freedom (UX-001, 28 December 2026)
+
+Sound Proof is a professional design tool, not a linear wizard. Design is a continuous,
+reversible conversation with the client. ADI recommends; the designer decides.
+
+- Keep every applicable design section, control, manual configuration and comparison
+  discoverable and revisitable before and after selection, optimisation, saving and
+  recalculation. A completed step, recommendation, selected product or accepted design
+  is never a reason to remove controls, alternatives or their route back.
+- Do not automatically collapse an open design section, replace its controls with a
+  read-only summary, force the next step, or navigate away because the designer made a
+  choice or ADI finished. A designer can collapse and reopen a section at any time;
+  respect their explicit expansion preference within the design session. An explicit
+  navigation action may open the requested section.
+- Keep valid alternative configurations available, including less favourable options,
+  so a designer can demonstrate the trade-offs to a client. Recommend clearly in the
+  existing green visual language, but never make recommendation synonymous with selection.
+- Preserve deliberate engineering constraints, physical feasibility, permissions,
+  frozen/issued/read-only states and genuine input dependencies. If a control is not yet
+  applicable, keep its route discoverable and explain the prerequisite where meaningful.
+  UX-001 does not require unsafe or invalid alternatives (including four subs on one wall),
+  unlocking issued documents, repeating finished calculations, or exposing internal controls.
+- Changing or revisiting a design must use the existing canonical commit path and
+  invalidate/recompute only affected engineering. Never present stale engineering as
+  verified. Preserve physical and seating geometry except for explicit user edits and
+  previously accepted positioning rules.
+- Acceptance gate for every UI/workflow change: in hosted Preview, choose an option,
+  revisit the original section, choose a valid alternative, return again, collapse and
+  reopen manually, and check that current engineering reflects the actual design.
+  Test at least one completed/optimised state and retain legitimate access restrictions.
+  A violation is a commercial regression, not an optional UX enhancement.
+
+**Enforced by** `test/stage1-selection-presentation.test.mjs`,
+`test/subwoofer-progressive-workflow.test.mjs` and
+`test/ux001-continuous-design-freedom.test.mjs`, with hosted interaction acceptance
+required for changed design workflows.

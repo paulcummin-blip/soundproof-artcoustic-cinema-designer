@@ -6,6 +6,14 @@
 application-wide requirements. Read the sections a change touches before
 starting, and treat a violation as a regression defect.
 
+**UX-001 — Continuous Design Freedom (permanent).** Sound Proof is not a linear
+wizard. ADI recommends; the designer decides. Do not remove or automatically
+collapse applicable design controls, manual settings or comparisons after a choice,
+optimisation or save. Keep valid alternatives and a clear route back, including
+less favourable designs; honour manual disclosure state and legitimate engineering,
+permission and frozen-project restrictions. See §28 of the permanent requirements.
+Every affected workflow requires a reversible hosted Preview interaction check.
+
 Section 8 records the single source of drawing and engineering truth: the System
 Designer owns the physical design, the published engineering evidence owns the
 calculated performance, and every downstream document consumes both rather than

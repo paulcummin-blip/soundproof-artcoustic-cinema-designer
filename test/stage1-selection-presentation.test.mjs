@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import {
   SELECTION_STATE, instancesSignature, buildSelectionSnapshot,
-  resolveSelectionSummary, mayAutoCollapse, sectionScrolledBeyond,
+  resolveSelectionSummary,
 } from '@/components/room/bass/bda/stage1SelectionPresentation';
 
 const sub = (x, y, group = 'front', extra = {}) => ({ enabled: true, group, position: { x, y }, ...extra });
@@ -50,22 +50,6 @@ test('a layout the designer has since changed is not presented as the selection'
   assert.equal(resolveSelectionSummary({ live: null, kept: null, signature: '', discovering: false }), null);
 });
 
-test('never folds while choosing, recently active, already folded or not a valid selection', () => {
-  const base = { expanded: true, summaryState: SELECTION_STATE.VALID, choosing: false, recentlyActive: false };
-  assert.equal(mayAutoCollapse(base), true);
-  assert.equal(mayAutoCollapse({ ...base, choosing: true }), false);
-  assert.equal(mayAutoCollapse({ ...base, recentlyActive: true }), false);
-  assert.equal(mayAutoCollapse({ ...base, expanded: false }), false);
-  assert.equal(mayAutoCollapse({ ...base, summaryState: SELECTION_STATE.REASSESS }), false);
-  assert.equal(mayAutoCollapse({ ...base, summaryState: undefined }), false);
-});
-
-test('scrolled beyond only once the whole section is above the viewport', () => {
-  assert.equal(sectionScrolledBeyond(-100, 0), true);
-  assert.equal(sectionScrolledBeyond(-10, 0), false);
-  assert.equal(sectionScrolledBeyond(400, 0), false);
-  assert.equal(sectionScrolledBeyond(NaN, 0), false);
-});
 import React from 'react';
 import Renderer from 'react-test-renderer';
 import useStage1SelectionPresentation from '@/components/room/bass/bda/useStage1SelectionPresentation';
