@@ -102,7 +102,7 @@ export async function callWriterProvider({ invokeLLM, input, model = null, fileU
 
   let request = null;
   try {
-    request = buildWriterProviderRequest({ input, model: resolvedModel, fileUrls: images, correction });
+    request = buildWriterProviderRequest({ input, model: resolvedModel, fileUrls: images, correction, transportProfile: invokeLLM.identity?.transport_profile });
   } catch (error) {
     return outcome({ model: resolvedModel, providerError: cleanError(error) });
   }
