@@ -76,5 +76,29 @@ adiLanguage ? "=== SELECTED ADI LANGUAGE AND SPECIALIST KNOWLEDGE ===\n"+adiLang
 "=== WHAT TO RETURN ===","Return only a JSON object with contract_version, pack_fingerprint and sections. Copy the exact contract_version and pack_fingerprint from the compact input. Return every requested section in input order as {section,text,claim_ids}; only the text and allowed claim IDs are authored. Use empty text and an empty claim_ids array for a section with no evidence. No markdown, code fences or extra keys. Read the whole draft once for natural language, supported claims, brief coverage, repeated benefits and scope before returning it."
 ].filter(Boolean).join("\n\n")}
 
-export { buildCompactWritingContext, buildCompactWriterPrompt };
+// The optional language-only review is not a second drafting pass. It sees only
+// already cited evidence, all original section remits, the brief and the exact
+// draft (the caller supplies the draft separately). Full validation is unchanged.
+function buildCompactEditorialContext(input, draft) {
+  const context = buildCompactWritingContext(input);
+  const cited = new Set((draft?.sections ?? []).flatMap(section => section.claim_ids ?? []));
+  return {
+    contract_version: context.contract_version,
+    pack_fingerprint: context.pack_fingerprint,
+    mode: context.mode,
+    sections: context.sections.map(section => pick(section, ['section', 'title', 'word_limit', 'requirement'])),
+    editorial_brief: context.editorial_brief,
+    installer_direction: context.installer_direction,
+    comparison_reading: context.comparison_reading,
+    narrative_steer: context.narrative_steer,
+    option_guidance: context.option_guidance,
+    clarification_answers: context.clarification_answers,
+    design_intent_scope: context.design_intent_scope,
+    accepted_claims: context.allowed_claims.filter(claim => cited.has(claim.claim_id)),
+    blocked_claims: context.blocked_claims,
+    editorial_rules: context.editorial_rules,
+  };
+}
+
+export { buildCompactWritingContext, buildCompactWriterPrompt, buildCompactEditorialContext };
 export const COMPACT_WRITER_PROFILE = 'cost-controlled-commercial-v1';
