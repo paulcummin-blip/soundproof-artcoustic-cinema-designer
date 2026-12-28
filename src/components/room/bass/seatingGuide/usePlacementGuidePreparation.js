@@ -31,8 +31,9 @@ export function usePlacementGuideModel(state) {
 // Persistent owner inside Room Designer, including when the guide is disabled
 // or an elevation is showing. One background worker, active selection priority.
 export default function PlacementGuidePreparation({state}) {
-  const {current,keys,layouts,standardKeys}=usePlacementGuideModel(state);
+  const {current,standard,keys,layouts,standardKeys}=usePlacementGuideModel(state);
   const key=current?.key ?? null;
+  const standardKey=standard?.key ?? null;
   const all=JSON.stringify([...new Set([...keys,...standardKeys])]);
   const discoveryKeys=JSON.stringify(standardKeys);
   useEffect(()=>watchDiscovery(JSON.parse(discoveryKeys)),[discoveryKeys]);
@@ -43,11 +44,11 @@ export default function PlacementGuidePreparation({state}) {
   useEffect(()=>{
     // Immediate priority for an explicit visible selection. Wait briefly before
     // unrelated background work so room dimension edits do not start a queue.
-    if (visible&&key) wantFields([key],JSON.parse(all));
+    if (visible&&key) wantFields([...new Set([key,standardKey].filter(Boolean))],JSON.parse(all));
     else {
       const timer=setTimeout(()=>wantFields([],JSON.parse(all)),250);
       return ()=>clearTimeout(timer);
     }
-  },[visible,key,all]);
+  },[visible,key,standardKey,all]);
   return null;
 }

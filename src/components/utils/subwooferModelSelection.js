@@ -36,7 +36,7 @@ export function applyGroupModelSelection(instances, group, model, roomDims, orie
   return base.map((instance) => {
     const original = unspecified.get(instance?.id);
     if (!original) return instance;
-    if(original.positionSource==='discovery') return fitDiscoveryCentre({...instance,position:original.position,rotationDeg:original.rotationDeg},roomDims);
+    if(['discovery','standard-guide'].includes(original.positionSource)) return fitDiscoveryCentre({...instance,position:original.position,rotationDeg:original.rotationDeg},roomDims);
     try {
       const [resolved] = resolveStage1InstalledInstances(
         [{ ...original, model: chosen, orientation: original.orientation ?? orientation ?? null }],

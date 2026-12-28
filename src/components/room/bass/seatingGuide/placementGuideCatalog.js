@@ -1,5 +1,6 @@
 import { canPlanBass } from './guideInputs';
 import { layoutCandidates, layoutOf, matchesLayout } from './layoutSelection';
+import { validateAppliedInstances } from '../best-layout/validateAppliedInstances';
 import { stage1Installation, planningHeightM } from '../stage1/stage1Installation';
 import { installedBottomHeights } from '@/components/utils/subwooferMounting';
 import { bassInputAdapter } from '@/components/utils/subwooferInstanceMigration';
@@ -18,6 +19,7 @@ const geometrySources = sources => [...sources].sort(order).map(({x,y,z},i) => (
 const physicalKey = (roomDims, physicsOptions, sources) => sources?.length ? JSON.stringify({
   roomDims, z: GUIDE_PLANE_HEIGHT_M, physicsOptions, subsForSimulation: geometrySources(sources),
 }) : null;
+const toChoice = mode => mode === 'midpoint' ? 'centre' : mode;
 const choices = layout => `${layout.location}|${layout.front ?? ''}|${layout.rear ?? ''}`;
 const defaultPick = quantity => quantity === 4 ? {location:'both',front:'quarter',rear:'quarter'}
   : {location:'front',front:quantity === 1 ? 'centre' : 'quarter'};
@@ -33,7 +35,17 @@ function knownSources(instances) {
 // Pure, read-only hypothetical product configurations via the same existing
 // canonical placement helpers as the installed controls. No result is committed.
 function installedAlternatives(state, roomDims) {
-  const all = [], instances = state.subwooferInstances;
+  const all = [];
+  // A Discovery may be on a side wall or in the interior. Build the hypothetical
+  // standard candidates from the same retained cabinets, facing their front/rear
+  // wall. This never edits the actual design.
+  let instances = state.subwooferInstances;
+  for (const wall of ['front','rear']) {
+    const active=instances.filter(i=>i.enabled!==false&&i.legacyGroup===wall);
+    if(active.length && !installedWallPlacementOptions(instances,wall,roomDims).options.length) {
+      instances=applyPlacementPreset(instances.map(i=>i.legacyGroup===wall ? {...i,rotationDeg:wall==='rear'?180:0} : i),wall,{placementMode:'quarter'},roomDims);
+    }
+  }
   const catalog = (quantity, location) => {
     const base = guideInstalledArrangement(instances,quantity,location,roomDims,state.frontSubsCfg,state.rearSubsCfg);
     if (!base) return;
@@ -46,13 +58,13 @@ function installedAlternatives(state, roomDims) {
     const baseRear = installedWallPlacementOptions(base,'rear',roomDims).selected;
     // Prioritise the exact result of a quantity/location button press, including
     // retained custom positions, rather than guessing a new preset.
-    if (baseSources) all.push({quantity,location,front:baseFront,rear:baseRear,sources:baseSources,preferred:true});
+    if (baseSources && (location==='rear'||baseFront) && (location==='front'||baseRear)) all.push({quantity,location,front:baseFront,rear:baseRear,sources:baseSources,instances:base,preferred:true});
     for (const front of modes('front')) for (const rear of modes('rear')) {
       let next = base;
       if (front) next = applyPlacementPreset(next,'front',{placementMode:front},roomDims);
       if (rear) next = applyPlacementPreset(next,'rear',{placementMode:rear},roomDims);
       const sources = knownSources(next);
-      if (sources) all.push({quantity,location,front,rear,sources});
+      if (sources && validateAppliedInstances(next,roomDims).valid) all.push({quantity,location,front,rear,sources,instances:next});
     }
   };
   for (const q of QUANTITIES) for (const location of q===4?['both']:q===2?['front','rear','both']:['front','rear']) catalog(q,location);
@@ -95,19 +107,22 @@ export function buildPlacementGuideCatalog(state, physicsOptions) {
   }
   const current = knownSources(state.subwooferInstances);
   if (!current) return null; // Unknown product: no reference geometry substitution.
-  const alternatives = installedAlternatives(state,roomDims).map(({quantity,location,front,rear,sources,preferred})=>({...entry(quantity,{location,front,rear},sources),preferred}));
-  return {preliminary:false,current:entry(current.length,{location: state.subwooferInstances.some(i=>i.enabled!==false&&i.legacyGroup==='front') ? (state.subwooferInstances.some(i=>i.enabled!==false&&i.legacyGroup==='rear')?'both':'front') : 'rear'},current),entries:alternatives};
+  const alternatives = installedAlternatives(state,roomDims).map(({quantity,location,front,rear,sources,preferred,instances})=>({...entry(quantity,{location,front:toChoice(front),rear:toChoice(rear)},sources),preferred,instances}));
+  const active=state.subwooferInstances.filter(i=>i.enabled!==false);
+  const hasDiscovery=active.length>0&&active.every(i=>i.positionSource==='discovery');
+  return {preliminary:false,hasDiscovery,current:entry(current.length,{location: state.subwooferInstances.some(i=>i.enabled!==false&&i.legacyGroup==='front') ? (state.subwooferInstances.some(i=>i.enabled!==false&&i.legacyGroup==='rear')?'both':'front') : 'rear'},current),entries:alternatives};
 }
 
 export function resolvePlacementGuide(catalog, quantity, picks, discoverySelected) {
   if (!catalog) return {current:null,keys:[],layouts:null};
-  const selectedQuantity = catalog.preliminary ? quantity : catalog.current.quantity;
+  const selectedQuantity = catalog.preliminary || catalog.hasDiscovery ? quantity : catalog.current.quantity;
   const options = catalog.entries.filter(e=>e.quantity===selectedQuantity);
   const pick = picks?.[selectedQuantity];
-  const standard = catalog.preliminary ? (options.find(e=>pick&&matchesLayout(e.layout,pick)) ||
-    options.find(e=>matchesLayout(e.layout,defaultPick(selectedQuantity))) || options[0]) : catalog.current;
-  const current=catalog.preliminary&&catalog.applied&&discoverySelected!==false?catalog.applied:standard;
-  const layouts = catalog.preliminary ? {quantity,options:options.map(e=>e.layout),current:standard?.layout || defaultPick(quantity)} : null;
+  const actualStandard = !catalog.preliminary && !catalog.hasDiscovery && options.find(e=>e.key===catalog.current.key);
+  const standard = actualStandard || options.find(e=>pick&&matchesLayout(e.layout,pick)) ||
+    options.find(e=>matchesLayout(e.layout,defaultPick(selectedQuantity))) || options[0];
+  const current = catalog.preliminary ? (catalog.applied&&discoverySelected!==false?catalog.applied:standard) : catalog.current;
+  const layouts = {quantity:selectedQuantity,options:options.map(e=>e.layout),current:standard?.layout || defaultPick(selectedQuantity)};
   // Active field first, then likely immediate quantity changes and adjacent
   // wall choices, then the rest. No variant is discarded or ranked acoustically.
   const currentLocation = current?.layout?.location;
@@ -122,5 +137,5 @@ export function resolvePlacementGuide(catalog, quantity, picks, discoverySelecte
   }).filter(Boolean);
   const same=catalog.entries.filter(e=>e.quantity===selectedQuantity);
   const ordered=[...quick,...same.filter(e=>e.preferred),...same,...catalog.entries];
-  return {current,keys:[...new Set([current?.key,...ordered.map(e=>e.key)].filter(Boolean))],layouts};
+  return {current,standard,entries:catalog.entries,keys:[...new Set([current?.key,standard?.key,...ordered.map(e=>e.key)].filter(Boolean))],layouts};
 }

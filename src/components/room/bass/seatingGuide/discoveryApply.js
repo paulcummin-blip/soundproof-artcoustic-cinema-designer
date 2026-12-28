@@ -2,7 +2,7 @@
 // Discovery uses reference cabinets; actual products must pass physical validation.
 import { buildQuantityApplyInstances } from '../optimiserPlan/quantityPlacementApplyAuthority';
 import { planningHeightM } from '../stage1/stage1Installation';
-import { STAGE1_SYMBOL_MODEL } from '../stage1/stage1PhysicalFeasibility';
+import { STAGE1_SYMBOL_MODEL, stage1CabinetPlacement } from '../stage1/stage1PhysicalFeasibility';
 import { getCabinetWidthM,getCabinetDepthM,getCabinetHeightM,WALL_BUFFER_M } from '@/components/utils/subwooferInstanceMigration';
 import { hasDrawableSubwooferModel } from '@/components/utils/subwooferDrawingAuthority';
 import { subHalfExtents } from '@/components/room/rv/utils/subWallOrientation';
@@ -37,6 +37,26 @@ export function prepareDiscoveryArrangement(result, instances, room) {
     result.field.focus?.width!==room?.widthM||result.field.focus?.length!==room?.lengthM||
     !sources.every(s=>s.rect&&[s.x,s.y,s.z].every(Number.isFinite)&&s.z+planningHeightM/2<=room.heightM))
     return {valid:false,reason:'This discovery is no longer current. Please wait for the updated map.'};
+  return prepareGuideArrangement(sources,instances,room,'discovery');
+}
+
+// The standard entry comes from the shared physical catalogue, not a best-score
+// result. It may be chosen before its field completes. Match its exact centres.
+export function prepareStandardGuideArrangement(entry,instances,room) {
+  const sources=entry?.sources?.map(s=>{
+    const wall=s.y<room.lengthM/2?'front':'rear';
+    const rect=stage1CabinetPlacement({x:s.x,y:wall==='front'?0:room.lengthM},room);
+    return {...s,wall,rect};
+  });
+  if(!sources?.length||![1,2,4].includes(sources.length)||sources.some(s=>!s.rect||
+    ![s.x,s.y,s.z].every(Number.isFinite)||s.z+planningHeightM/2>room.heightM))
+    return {valid:false,reason:'This standard placement is no longer available.'};
+  if(instances.some(i=>i.enabled!==false&&i.model))
+    return {valid:false,reason:'Use the selected product placement.'};
+  return prepareGuideArrangement(sources,instances,room,'standard-guide');
+}
+
+function prepareGuideArrangement(sources,instances,room,positionSource) {
   const active=instances.filter(i=>i.enabled!==false);
   const installed=active.some(i=>i.model);
   if(installed&&active.some(i=>!hasDrawableSubwooferModel(i.model,i.orientation))) return {valid:false,reason:'Complete the current product selection first.'};
@@ -60,8 +80,8 @@ export function prepareDiscoveryArrangement(result, instances, room) {
     const exemplar=installed?(moved||active.find(i=>i.legacyGroup===g)||active[0]):null;
     const record={...slot,...(moved||{}),enabled:true,model:exemplar?.model||null,
       orientation:exemplar?.orientation||'vertical',legacyGroup:g,position:{x:s.x,y:s.y},
-      rotationDeg:rotation(s.wall),bottomHeightM:exact?exact.bottomHeightM:defaultBottomHeightM(s.wall==='front'),
-      positionSource:'discovery',symmetryLinkId:null};
+      rotationDeg:rotation(s.wall),bottomHeightM:positionSource==='standard-guide'?s.z-planningHeightM/2:exact?exact.bottomHeightM:defaultBottomHeightM(s.wall==='front'),
+      positionSource,symmetryLinkId:null};
     if('group' in record)record.group=g;
     return fitDiscoveryCentre(record,room,s.rect);
   });
