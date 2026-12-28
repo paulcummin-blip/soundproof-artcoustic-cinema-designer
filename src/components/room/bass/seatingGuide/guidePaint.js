@@ -1,7 +1,7 @@
 import { guideInk } from '@/components/room/bass/seatingGuide/guideAssessment';
 
-// Interpolate the depth, then colour it. Blending colours instead would tint
-// areas assessed at 0–3 dB pink beside a deep trough. No neighbourhood blur:
+// Interpolate the severity, then colour it. Blending colours instead would tint
+// neutral areas pink beside a significant trough. No neighbourhood blur:
 // each sampled location keeps its own colour, including isolated deep troughs.
 export function paintGuide(field, ctx, w, h) {
   const { nx, ny, values } = field;

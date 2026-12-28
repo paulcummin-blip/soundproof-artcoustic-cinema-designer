@@ -1,4 +1,5 @@
 import { applyBassSmoothing } from '@/components/room/bass/bassGraphSmoothing';
+import { assessCancellation } from './guideCancellation';
 
 // Advisory only. A unity transfer is the same reference everywhere: flat
 // source normalisation, adjusted for the actual total input energy. Common
@@ -13,31 +14,25 @@ export function guideDepth(shortfall) {
   return Math.floor(Math.max(0, shortfall));
 }
 
-// Smooth the full response to 1/3 octave first, then take the deepest deficit
-// in each band. Narrow theoretical nulls average out; broad losses remain.
-// Retain every fourth smoothed sample for spatial comparison (approximately 1/24
-// octave). Both the coarse screen and detailed map use the same frequency bins.
+// The depth-and-bandwidth trial applies ONLY to placement guidance. Preserve
+// the original smoothed spectrum for the existing ancillary comparison data.
 export const CONSISTENCY_SAMPLE_STEP = 4;
 export function assessCurve(curve, reference, includeFocusSamples = false) {
-  let standard = 0, focus = 0, focusIndex = 0;
+  const scores = assessCancellation(curve, reference);
+  if (!includeFocusSamples) return scores;
   const focusSamples = [];
+  let focusIndex = 0;
   for (const { frequency, spl } of applyBassSmoothing(curve, 'third')) {
-    if (frequency < 20 || frequency > 120) continue;
-    standard = Math.max(standard, reference - spl);
-    if (frequency >= 30 && frequency <= 60) {
-      focus = Math.max(focus, reference - spl);
-      if (includeFocusSamples && focusIndex++ % CONSISTENCY_SAMPLE_STEP === 0)
-        focusSamples.push(spl);
-    }
+    if (frequency >= 30 && frequency <= 60 && focusIndex++ % CONSISTENCY_SAMPLE_STEP === 0)
+      focusSamples.push(spl);
   }
-  return { standard: guideDepth(standard), focus: guideDepth(focus), ...(includeFocusSamples ? { focusSamples } : {}) };
+  return { ...scores, focusSamples };
 }
 
 // The colours as they appear on the white plan, shared by the map and its key.
-// Below 4 dB is neutral: no red tint may reach an area assessed at 0–3 dB.
+// Below severity 4 is neutral. These are risk colours, no longer dB labels.
 const NEUTRAL = [[255, 255, 255], [255, 255, 255], [250, 250, 250], [246, 246, 246]];
-// Trial gentler moderate-cancellation shading. Dark red begins at 9 dB.
-// The predicted deficit, smoothing and exact seat checks are unchanged.
+// Preserve accepted ink opacity and dark-red severity boundary.
 const RED_INK_OPACITY = 0.82;
 const RED = [[4, [250, 240, 239]], [5, [236, 211, 207]], [6, [225, 185, 180]], [8, [188, 105, 106]], [9, [165, 38, 61]], [30, [74, 14, 26]]]
   .map(([db, rgb]) => [db, rgb.map(channel => Math.round(255 - (255 - channel) * RED_INK_OPACITY))]);

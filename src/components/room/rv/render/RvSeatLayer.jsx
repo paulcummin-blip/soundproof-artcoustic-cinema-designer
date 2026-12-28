@@ -77,7 +77,7 @@ export default function RvSeatLayer({
         );
 
         const [seatX, seatY] = toPx(xM, yM);
-        const inRed = modeField?.[index] >= 6;
+        const inRed = modeField?.[index] >= 9; // Significant cancellation, not raw dB.
         const isPinned = hudPinnedSeatId === seat.id;
         const isSelected = sameSeat(selectedSeatId, seat.id);
         const isDimensional = sameSeat(dimensionSeatId, seat.id);
