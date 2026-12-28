@@ -28,7 +28,11 @@ export function assessCurve(curve, reference) {
 // The colours as they appear on the white plan, shared by the map and its key.
 // Below 4 dB is neutral: no red tint may reach an area assessed at 0–3 dB.
 const NEUTRAL = [[255, 255, 255], [255, 255, 255], [250, 250, 250], [246, 246, 246]];
-const RED = [[4, [250, 240, 239]], [5, [221, 168, 162]], [6, [165, 38, 61]], [30, [74, 14, 26]]];
+// Reduce cancellation ink opacity by 18% on the white plan. Keep the same
+// severity stops, hue and neutral colours; the legend shares this palette.
+const RED_INK_OPACITY = 0.82;
+const RED = [[4, [250, 240, 239]], [5, [221, 168, 162]], [6, [165, 38, 61]], [30, [74, 14, 26]]]
+  .map(([db, rgb]) => [db, rgb.map(channel => Math.round(255 - (255 - channel) * RED_INK_OPACITY))]);
 
 export function guideColour(db) {
   if (db < 4) return NEUTRAL[Math.floor(Math.max(0, db))];
