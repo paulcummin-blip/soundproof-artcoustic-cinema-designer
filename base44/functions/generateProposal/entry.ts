@@ -1,4 +1,4 @@
-import { observeDocumentSpend, proposalSpendIdentity, runtimeForSpend } from '../../shared/guardian/documentSpend.js';
+import { observeDocumentSpend } from '../../shared/guardian/documentSpend.js';
 import { draftReviewMessage } from '../../shared/proposalWriter/draftReviewMessage.js';
 import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { writingBrief, unsafeLine } from '../../shared/clientBrief.js';

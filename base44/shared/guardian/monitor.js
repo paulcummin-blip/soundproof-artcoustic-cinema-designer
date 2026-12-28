@@ -3,7 +3,8 @@
  *
  * Each run takes the next bounded batch of occurrences after a stored cursor,
  * applies the existing diagnostic rules, and appends one assessment for each.
- * It uses no AI, sends nothing, and can reach only what its store exposes.
+ * It uses no AI and can reach only what its store exposes. The optional cost
+ * monitor uses the existing controlled System Health administrator alert path.
  *
  * Interruption: an assessment is written before the cursor moves past it, and an
  * occurrence that already has one is skipped, so a run that stops anywhere is

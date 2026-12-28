@@ -13,7 +13,7 @@ export function createDocumentSpendStore(base44) {
     rows: async (key, env) => list(await E.DocumentApiSpend.filter({ document_key: key, runtime_environment: env }, 'created_date', 500)),
     alreadyAlerted: async row => {
       const groups = list(await E.SystemHealthIncident.filter({ notification_group_key: groupKey(row) }, '-created_date', 10));
-      return groups.some(g => g.notification_status === 'sent');
+      return groups.some(g => ['sent','not_required'].includes(g.notification_status));
     },
     alert: async (row, cost) => {
       const result = await recordSystemIncident(base44, {
@@ -29,7 +29,7 @@ export function createDocumentSpendStore(base44) {
         user_blocked: false, workaround_available: null,
         cause_summary: 'Document API cost threshold exceeded; no engineering or dealer disruption established.',
       });
-      return result?.recorded === true && result.notification_status === 'sent';
+      return result?.recorded === true && ['sent','not_required'].includes(result.notification_status);
     },
     review: (row, estimate) => E.DocumentApiSpend.updateMany({ id: row.id, monitor_state: 'pending' }, { $set: {
       monitor_state: 'reviewed', reviewed_at: new Date().toISOString(), estimate,
