@@ -130,8 +130,8 @@ export default function AnDIDiscovery() {
     </div>
     {done?<><div role="status" className="space-y-1">
       {better?<><p className="font-semibold">AnDI recommends {qty(better.sources)} for {s.percent?'a '+s.percent+'% larger listening area':'a wider choice of seats'} at 30–60 Hz.</p>
-        <p>{describe(better)} The predicted listening area is {metres(better.zone.area)} m² of continuous listening space, compared with {metres(s.standard.zone.area)} m² for the best standard placement.</p></>:
-        <p>{s.standard.zone.area>0?'The best standard placement gives you '+metres(s.standard.zone.area)+' m² at 30–60 Hz with '+qty(s.standard.sources)+'. '+describe(s.standard)+' AnDI found no significant gain elsewhere.':'AnDI found no clear listening area at least 2.4 m wide and 0.6 m deep at 30–60 Hz.'}</p>}
+        <p>{describe(better)} The predicted listening area is {metres(better.zone.area)} m², compared with {metres(s.standard.zone.area)} m² for the best standard placement.</p></>:
+        <p>{s.standard.zone.area>0?'The best standard placement gives you '+metres(s.standard.zone.area)+' m² at 30–60 Hz with '+qty(s.standard.sources)+'. '+describe(s.standard)+' AnDI found no larger area worth changing to.':'The standard placements have no clear 2.4 × 0.6 m area at 30–60 Hz. AnDI found no substantial improvement.'}</p>}
     </div>
       <Comparison result={s}/>
       <p className="text-xs text-muted-foreground">AnDI assessed {count(s.count)} alternative arrangements with reference cabinets and checked {s.checked} in detail.</p>
