@@ -3,26 +3,22 @@
 // state: opening or closing a section never touches the design, the evidence
 // or any calculation.
 //
-//  - A section is open by default while its own outcome does not exist, and
-//    folds to its compact summary once it does (a layout installed, the
-//    products selected).
-//  - Dependent sections stay closed until their input exists.
+//  - Layout folds to its compact summary once installed.
+//  - Manual Subwoofer Selection stays open by default, including after products
+//    are selected or ADI completes. Bass Performance still needs a layout.
 //  - A designer's own toggle always wins for the rest of the session, so a
 //    section is never folded away under them.
 //  - Applying a layout folds the layout section and opens Subwoofer Selection.
-//  - Subwoofer Selection can be unlocked deliberately, so a designer who wants
-//    to configure the subwoofers before choosing a layout is never blocked.
 
 import { useCallback, useMemo, useState } from "react";
 import { SECTION, SECTION_STATE } from "./progressiveWorkflow";
 
 export default function useProgressiveSections(states) {
   const [override, setOverride] = useState({});
-  const [unlocked, setUnlocked] = useState({});
 
   const derived = useMemo(() => ({
     [SECTION.LAYOUT]: states?.[SECTION.LAYOUT] !== SECTION_STATE.COMPLETE,
-    [SECTION.SELECTION]: states?.[SECTION.SELECTION] === SECTION_STATE.ACTIVE,
+    [SECTION.SELECTION]: true,
     // Bass Performance opens as soon as a layout exists: the live room response
     // depends on geometry alone, so it is available before the products are
     // chosen or the formal RP22 result exists.
@@ -49,18 +45,10 @@ export default function useProgressiveSections(states) {
     [SECTION.SELECTION]: true,
   }), [set]);
 
-  // Deliberate unlock of a dependent section: it opens and stops being locked.
-  const unlock = useCallback((key) => {
-    setUnlocked((previous) => ({ ...previous, [key]: true }));
-    set({ [key]: true });
-  }, [set]);
-
   return {
     open,
     toggle,
     set,
     focusSelection,
-    unlock,
-    unlockedSelection: unlocked[SECTION.SELECTION] === true,
   };
 }

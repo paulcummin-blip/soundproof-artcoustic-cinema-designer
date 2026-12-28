@@ -15,11 +15,14 @@ test('Section 1 shows no subwoofer model selector and the picker is gone', () =>
   assert.equal(/setFrontSubModel/.test(assistant), false);
 });
 
-test('Section 2 keeps product selection and the manual configuration alternative', () => {
+test('Section 2 uses existing product controls and stays open by default independently of layout or product completion', () => {
   const assistant = read('src/components/room/bass/BassDesignAssistant.jsx');
-  assert.match(assistant, /<SubwooferPanel/);
-  assert.match(assistant, /Configure subwoofers manually/);
-  assert.match(assistant, /Choose a layout above to continue/);
+  const sections = read('src/components/room/bass/bda/useProgressiveSections.js');
+  assert.match(assistant, /<SubwooferPanel\s+appState=\{appState\}\s+disabled=\{disabled\}/);
+  assert.match(assistant, /state=\{sectionStates\[SECTION\.SELECTION\]\}/);
+  assert.match(sections, /\[SECTION\.SELECTION\]: true,/);
+  assert.match(sections, /override\[SECTION\.SELECTION\] \?\? derived\[SECTION\.SELECTION\]/);
+  assert.doesNotMatch(assistant, /Configure subwoofers manually/);
 });
 
 test('Stage 1 readiness depends on geometry and a Primary seat only, never on a model or P14 target', () => {

@@ -57,19 +57,16 @@ export function productsSelected(instances) {
 }
 
 /**
- * The state of each section for the installed design. Dependent sections are
- * locked until the input they need exists, so a designer is never invited into
- * a step that cannot yet do anything. A manually established layout unlocks the
- * dependent sections exactly like an applied ADI layout.
+ * The state of each section for the installed design. Manual product selection
+ * is available with or without an installed layout; performance still needs
+ * valid subwoofer locations.
  */
 export function resolveSectionStates({ instances } = {}) {
   const installed = hasInstalledLayout(instances);
   const products = productsSelected(instances);
   return {
     [SECTION.LAYOUT]: installed ? SECTION_STATE.COMPLETE : SECTION_STATE.ACTIVE,
-    [SECTION.SELECTION]: !installed
-      ? SECTION_STATE.LOCKED
-      : products ? SECTION_STATE.COMPLETE : SECTION_STATE.ACTIVE,
+    [SECTION.SELECTION]: products ? SECTION_STATE.COMPLETE : SECTION_STATE.ACTIVE,
     // The live room response depends on geometry alone, so Bass Performance
     // opens as soon as valid subwoofer locations exist — independently of
     // product selection or a completed RP22 calculation.

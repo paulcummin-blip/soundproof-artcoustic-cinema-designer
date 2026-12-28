@@ -13,14 +13,14 @@ const sub = (group = 'front', model = null, extra = {}) => ({
   enabled: true, group, model, position: { x: 1, y: 0.2 }, ...extra,
 });
 
-test('a design with no subwoofers offers only the layout section', () => {
+test('a design with no subwoofers offers layout and manual selection', () => {
   const states = resolveSectionStates({ instances: [] });
   assert.equal(states[SECTION.LAYOUT], SECTION_STATE.ACTIVE);
-  assert.equal(states[SECTION.SELECTION], SECTION_STATE.LOCKED);
+  assert.equal(states[SECTION.SELECTION], SECTION_STATE.ACTIVE);
   assert.equal(states[SECTION.PERFORMANCE], SECTION_STATE.LOCKED);
 });
 
-test('an installed layout unlocks Selection and Bass Performance before any product is chosen', () => {
+test('an installed layout unlocks Bass Performance while Selection remains available', () => {
   const states = resolveSectionStates({ instances: [sub('front'), sub('rear')] });
   assert.equal(states[SECTION.LAYOUT], SECTION_STATE.COMPLETE);
   assert.equal(states[SECTION.SELECTION], SECTION_STATE.ACTIVE);

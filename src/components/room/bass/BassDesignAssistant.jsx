@@ -290,11 +290,6 @@ export default function BassDesignAssistant({
     sections.focusSelection();
   }, [handleEvaluatedApplied, sections.focusSelection]);
   const performanceOpen = sections.open[SECTION.PERFORMANCE];
-  // Subwoofer Selection is gated on a layout, but a designer may deliberately
-  // configure the subwoofers first: the stated action unlocks it.
-  const selectionState = sectionStates[SECTION.SELECTION] === SECTION_STATE.LOCKED && sections.unlockedSelection
-    ? SECTION_STATE.ACTIVE
-    : sectionStates[SECTION.SELECTION];
 
   return (
     <div className="rounded-xl border border-[#DCDBD6] bg-white p-4 space-y-3" data-bda-workflow="true">
@@ -337,8 +332,8 @@ export default function BassDesignAssistant({
           The comparison stays expanded until a valid layout is selected, then
           folds into its compact summary. The always-mounted background runner
           runs Stage 1 for the current room, seating and RSP alone, so this
-          section has no product selection: products are chosen in Section 2
-          once a layout exists. Apply uses the
+          section has no product selection: products are chosen in Section 2.
+          Apply uses the
           existing quantity-aware, fingerprint-protected authority. */}
       <ProgressiveSection
         number={1}
@@ -382,19 +377,14 @@ export default function BassDesignAssistant({
           Products, output target and configuration. Reuses the existing
           SubwooferPanel (same compatibility actions and canonical instances the
           recommendation and optimiser pipelines read) and the existing
-          P14/P18 design targets. Locked until a layout exists — an ADI layout or
-          one established manually in the room plan. */}
+          P14/P18 design targets. Manual selection is available before and after
+          ADI layout selection or optimisation. */}
       <ProgressiveSection
         number={2}
         title="Subwoofer Selection"
         sectionKey="selection"
-        state={selectionState}
+        state={sectionStates[SECTION.SELECTION]}
         summary={selectionSummary}
-        lockedHint="Choose a layout above to continue, or configure the subwoofers yourself."
-        lockedAction={selectionState === SECTION_STATE.LOCKED && !readOnly ? {
-          label: "Configure subwoofers manually",
-          onClick: () => sections.unlock(SECTION.SELECTION),
-        } : null}
         open={sections.open[SECTION.SELECTION]}
         onToggle={() => sections.toggle(SECTION.SELECTION)}
       >
