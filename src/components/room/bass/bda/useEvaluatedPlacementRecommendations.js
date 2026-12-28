@@ -389,8 +389,8 @@ export function useEvaluatedPlacementRecommendations({
     // The graph shows the finalist's qualified 20–120 Hz evidence (no fallback
     // to the 20–80 Hz screening curves).
     const raw = stage1Options.map(option => buildStage1PreviewFromQualification(option));
-    return { ...normalisePreviewsForDisplay(raw), repairs: { 1: one, 2: two, 4: four } };
-  }, [stage1Options, seatingPositions, one, two, four]);
+    return { comparisonContext: context, ...normalisePreviewsForDisplay(raw), repairs: { 1: one, 2: two, 4: four } };
+  }, [stage1Options, seatingPositions, one, two, four, roomDims, rspPosition, physicsOptions]);
 
   // Stage 2 evidence matches only when the store holds a COMPLETED result
   // whose fingerprint equals the fingerprint the current inputs would

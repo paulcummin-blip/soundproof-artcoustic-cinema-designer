@@ -101,7 +101,7 @@ function change(from, to, id) {
 }
 
 /** Does `candidate` earn its place over the current `preferred`? */
-function judge(preferred, candidate) {
+export function judge(preferred, candidate) {
   const eligible = EARNING_METRICS
     .map((m) => ({ metricId: m.id, short: m.short, db: change(preferred, candidate, m.id) }))
     .filter((m) => m.db !== null);

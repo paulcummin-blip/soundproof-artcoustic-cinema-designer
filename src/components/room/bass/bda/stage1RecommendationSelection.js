@@ -151,7 +151,7 @@ function formatScreeningMetrics(screening) {
  * Build a compact Stage 1 recommendation option from a finalist.
  * @private
  */
-function buildStage1Option(finalist, quantity, placementKind, fingerprint, context, result = null) {
+export function buildStage1Option(finalist, quantity, placementKind, fingerprint, context, result = null) {
   if (!finalist) return null;
   const key = finalistKey(finalist, quantity, fingerprint);
   if (!key || !context?.roomDims) return null;

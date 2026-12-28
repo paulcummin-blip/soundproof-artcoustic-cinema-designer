@@ -108,7 +108,7 @@ function candidateToSources(candidate, installation) {
  * transfer (room, listeners, physics) is fixed by the run's shared context.
  */
 export function stage1SourceTransferKey(source, pointsPerOctave) {
-  return `${pointsPerOctave}|${source.xNorm}|${source.yNorm}`;
+  return `${pointsPerOctave}|${source.xNorm}|${source.yNorm}` + (source.centreM ? "|" + source.centreM.z : "");
 }
 
 /**
