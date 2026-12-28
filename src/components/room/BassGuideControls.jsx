@@ -1,3 +1,4 @@
+import AnDIDiscovery from './bass/seatingGuide/AnDIDiscovery';
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
@@ -78,6 +79,7 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
       <Segmented label="Frequency range" value={range}
         options={[['focus', '30–60 Hz'], ['standard', '20–120 Hz']]} onChange={r => update({ range: r })} />
       <div className="flex flex-wrap gap-3 text-[11px] text-foreground"><GuideBands /></div>
+      <AnDIDiscovery />
     </div>}
   </div>;
 }
