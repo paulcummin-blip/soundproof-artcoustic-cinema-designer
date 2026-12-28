@@ -3,7 +3,7 @@ import { preliminaryPlacement } from '@/components/room/bass/seatingGuide/prelim
 // One worker per room, listeners and physics. It searches every requested job,
 // sharing source transfers; the selected one goes first and the others wait
 // between evaluations until it has finished. A job is a quantity, or
-// "quantity|location|front|rear" for a chosen layout.
+// "quantity|location|placement" for a chosen layout.
 const transfers = new Map();
 const pending = new Set();
 let priority;
@@ -27,8 +27,8 @@ self.onmessage = ({data}) => {
   fresh.forEach(job => pending.add(job));
   release();
   fresh.forEach(job => {
-    const [quantity, location, front, rear] = String(job).split('|');
-    const selection = location === undefined ? null : {location, front, rear};
+    const [quantity, location, placement] = String(job).split('|');
+    const selection = location === undefined ? null : {location, placement};
     preliminaryPlacement({...data.input, quantity: Number(quantity), selection}, {transfers, turn: () => turn(job)})
       .catch(() => null)
       .then(plan => {

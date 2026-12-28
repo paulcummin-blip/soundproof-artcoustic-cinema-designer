@@ -3,7 +3,7 @@ import { STAGE1_FAMILY_POLICY_VERSION } from '@/components/room/bass/stage1/stag
 // Preliminary arrangements, one result per job (quantity or chosen layout) and input identity. Held
 // outside React so view changes reuse them, and remembered in this browser so a
 // reopened project does not repeat the search. Never saved into a design.
-export const PLAN_VERSION = `seat11c-1/${STAGE1_FAMILY_POLICY_VERSION}`;
+export const PLAN_VERSION = `seat11a-1/${STAGE1_FAMILY_POLICY_VERSION}`;
 const STORAGE_KEY = 'b44_bass_guide_plans_v1';
 const LIMIT = 40;
 const QUANTITIES = [2, 1, 4];

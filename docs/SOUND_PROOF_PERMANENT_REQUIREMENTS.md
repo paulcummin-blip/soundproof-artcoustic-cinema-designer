@@ -1488,7 +1488,7 @@ Only in the interactive Guide, without a specified active subwoofer, find the be
 
 ### Guide placement selection (SEAT-11A, 28 December 2026)
 
-SEAT-11C (28 December 2026): one sub is front or rear; two are both front, both rear or one each; four are always two front and two rear, with no wall selector. Each wall in use has its own placement: Corners, ¼ width, ⅓ width, plus Centre for a single sub on a wall. Missing front/rear combinations are ordinary Stage 1 candidates for the Guide's chosen layouts. A chosen front position need not be behind the screen (TV installations); room, height and cabinet fit checks remain. The recommendation is the starting selection and still uses the unchanged shared Stage 1 search and installation rule. Matches are ranked by the existing Stage 1 evaluation, tuning and ordering. Choices are a browser view preference and never change a design, engineering result or report. Authority: seatingGuide/layoutSelection.js, splitArrangements.js, rankLayouts.js; regression: test/seat11c-layout-selection.test.mjs.
+Preliminary planning offers Location (Front, Rear, Front & rear) and Placement (Corners, ¼ width, ⅓ width, Centre) beside the quantity. Only combinations held by existing Stage 1 candidates that pass the installation checks are shown; matches are ranked by the existing Stage 1 evaluation, tuning and ordering. The recommendation is the starting selection. Choices are a browser view preference and never change a design, engineering result or report. Authority: seatingGuide/layoutSelection.js, rankLayouts.js; regression: test/seat11a-layout-selection.test.mjs.
 
 ## Seat priority appearance on the plan (SEAT-07R, 27 December 2026)
 
