@@ -49,7 +49,8 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': 'd7d05a33256ece038e5a377538d17167c9da1e9e31bb361773f28dc274b5ae8f',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '1fe97f9db801bca18848673e9ae7d8c0e89a2c540fa8a905a7042a0c47d0efad',
+  'base44/shared/adiWriter/costControlledWriterPrompt.js': 'aa8e89d78704431698d0a52a2575ad140e66c76ba16e47a5488e07c5c6c00d71',
   'base44/shared/proposalWriter/writerSectionMapping.js': 'bac5d9aeb38eafd09c1ef25e3c5e51fd0c66de1d5eede9cf9e44c151ae2a2e1a',
   'base44/shared/proposalWriter/writerDesignContext.js': '5b2e92085dbd4200135f2e6e1d9398382b36f93f6366ebf553316c76db728ccc',
   // The cinema sound editorial knowledge: the opening and overview direction and the
