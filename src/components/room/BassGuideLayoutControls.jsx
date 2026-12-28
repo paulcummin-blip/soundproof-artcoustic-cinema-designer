@@ -17,7 +17,7 @@ export default function BassGuideLayoutControls({ quantity, options, current, on
         options.some(o => o.location === current.location && o[wall] === id));
       return placements.length > 0 && <div key={wall} className="space-y-1">
         <div className="text-xs text-muted-foreground">{label}</div>
-        <Segmented label={label} value={current[wall]} disabled={disabled} options={placements} onChange={choose(wall)} />
+        <Segmented label={label} value={current[wall]} disabled={disabled} options={placements} onChange={choose(wall)} emphasizeFractions />
       </div>;
     })}
   </>;

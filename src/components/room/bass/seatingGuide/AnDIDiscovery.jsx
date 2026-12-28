@@ -43,7 +43,7 @@ function describe({sources,field}) {
         const side=s.x<width/2?'left':'right';
         if(Math.abs(s.x-width/2)<.001)return 'the centre';
         if(Math.abs(s.x/width-.25)<.001||Math.abs(s.x/width-.75)<.001)return 'the quarter point from the '+side;
-        if(Math.abs(Math.min(s.x,width-s.x)/width-1/3)<.001)return 'the third point from the '+side;
+        if(Math.abs(Math.min(s.x,width-s.x)/width-1/3)<.005)return 'the third point from the '+side;
         return 'the '+side+' corner';
       });
       if(places.length===2 && places.every(p=>p.endsWith('corner')))lines.push('Use both '+wall+' corners.');
@@ -173,7 +173,7 @@ export default function AnDIDiscovery({standard:entry,range='focus',onSelectStan
         selected={standardSelected} onClick={onSelectStandard} disabled={disabled||!entry}/>
       <MapChoice title="AnDI Discovery" result={better} band={band} selected={applied&&!!better}
         onClick={()=>onApply(better)} disabled={disabled||!better}
-        pendingText={done?'Standard placements are a good starting point':s.phase==='failed'?'Discovery unavailable':'Calculating…'}/>
+        pendingText={done?'No worthwhile improvement found':s.phase==='failed'?'Discovery unavailable':'Calculating…'}/>
     </div>
     {better&&<p className="text-xs">{percent!=null&&percent>0?percent+'% larger consistent listening area · ':''}30–60 Hz assessment · Before time alignment{entry?.instances?' · Discovery uses reference cabinets':''}</p>}
     {better&&<p className="text-xs">Explore this placement if it suits the room. Verify bass performance after product selection and time alignment.</p>}
