@@ -6,7 +6,7 @@ import { subwooferDisplayLabel } from '@/components/utils/subwooferDisplayLabel'
 
 export function verifiedSubwooferDelays({authority,fingerprint,instances,roomDims}) {
   const contract=authority?.contract;
-  if(authority?.authoritative!==true||!fingerprint||contract?.job?.resultFingerprint!==fingerprint)return null;
+  if(authority?.authoritative!==true||!fingerprint||authority.currentFingerprint!==fingerprint||contract?.job?.resultFingerprint!==fingerprint)return null;
   const sourceLayout=contract.roomResponse?.sourceLayout;
   const sources=bassInputAdapter(instances);
   if(!sources.length||sourceLayout?.count!==sources.length||sourceLayout.positions?.length!==sources.length)return null;
