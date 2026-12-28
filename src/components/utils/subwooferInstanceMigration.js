@@ -412,8 +412,12 @@ export function validateInstances(instances) {
     } else {
       seenIds.add(inst.id);
     }
-    // Missing model
-    if (typeof inst.model !== "string" || inst.model.trim().length === 0) {
+    // Explicitly applied Discovery layout placeholders are geometry only.
+    // Permit their exact saved coordinates to reopen before product selection.
+    // All specified/unknown products still go through real geometry validation;
+    // unmarked missing-model records remain malformed.
+    const discoveryPlaceholder = inst.positionSource === "discovery" && inst.model === null;
+    if (!discoveryPlaceholder && (typeof inst.model !== "string" || inst.model.trim().length === 0)) {
       errors.push(`instance[${i}].model is missing or not a non-empty string`);
     }
     // Position x/y must be finite

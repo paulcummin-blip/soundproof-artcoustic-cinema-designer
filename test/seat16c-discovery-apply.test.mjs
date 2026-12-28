@@ -7,7 +7,7 @@ import {buildPlacementGuideCatalog,resolvePlacementGuide} from '@/components/roo
 import {DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physics} from '@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot';
 import {applyGroupModelSelection} from '@/components/utils/subwooferModelSelection';
 import {verifiedSubwooferDelays} from '@/components/room/bass/verifiedSubwooferDelays';
-import {bassInputAdapter} from '@/components/utils/subwooferInstanceMigration';
+import {bassInputAdapter,validateInstances} from '@/components/utils/subwooferInstanceMigration';
 const room={widthM:6.5,lengthM:8,heightM:2.7};
 const installation=stage1Installation(room);
 const result={field:{complete:true,focus:{width:room.widthM,length:room.lengthM}},sources:
@@ -19,6 +19,8 @@ test('apply exact reference layout without specifying products and retain guide 
   assert.ok(applied.valid,applied.reason);
   assert.equal(applied.instances.length,4);
   assert.ok(applied.instances.every(i=>!i.model));
+  assert.equal(validateInstances(applied.instances).valid,true);
+  assert.equal(validateInstances(applied.instances.map(i=>({...i,positionSource:'user'}))).valid,false);
   assert.deepEqual(applied.instances.map(i=>i.position),result.sources.map(({x,y})=>({x,y})));
   assert.deepEqual(applied.instances.map(i=>i.rotationDeg),[0,90,90,180]);
   assert.deepEqual(applied.instances.map(i=>i.bottomHeightM),[.8,.1,.1,.1]);
