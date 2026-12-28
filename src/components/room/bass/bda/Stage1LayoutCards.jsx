@@ -220,9 +220,6 @@ function Stage1Card({
           />
         </Stage1HoverEnlarge>
       </div>
-      {option.electronic?.applied && <p className="mt-3 text-xs text-[#625143]">
-        Predicted with provisional tuning. Apply sets positions only. Check tuning with the selected subwoofers.
-      </p>}
       <div className="mt-auto flex items-center gap-2 pt-6">
         {isSelected && !isApplied ? (
           <>
