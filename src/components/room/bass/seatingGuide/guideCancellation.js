@@ -76,8 +76,9 @@ export function assessCancellation(curve, reference, includeEvidence=false) {
       // Scores are colour severity, NOT dB. Caution 4–8; significant 9+.
       const score=severeRule!==null?Math.min(30,GUIDE_SEVERE_SCORE+Math.max(0,depth-severeRule))
         :Math.min(8,4+2*Math.max(0,depth-6));
-      if(score<=out[band])return;
-      out[band]=score;
+      const stableScore=Math.round(score*1e6)/1e6;
+      if(stableScore<=out[band])return;
+      out[band]=stableScore;
       if(includeEvidence)evidence[band]={lowHz:curve[i].frequency,highHz:curve[j].frequency,depthDb:depth,shoulderDb:shoulder,octavesInBand:octaves};
     };
     record('standard',standard);

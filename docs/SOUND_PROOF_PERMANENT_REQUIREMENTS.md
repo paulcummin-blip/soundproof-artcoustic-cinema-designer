@@ -1589,7 +1589,9 @@ prediction or RP22 result. Its acoustic model, source geometry, response graphs
 and final engineering remain unchanged. Only its advisory assessment changes
 for this trial, superseding the simple depth rule in SEAT-08D/16F: use the
 unchanged broadband transfer to identify sustained troughs against both nearby
-shoulders, capped at shared source drive; do not penalise peaks, narrow
+shoulders, capped at shared source drive; both must recover at least 3 dB
+above the sustained trough, with depth relative to the stronger capped
+shoulder to account for unequal flanks. Do not penalise peaks, narrow
 isolated notches or a uniform level reduction. Trial thresholds: caution at
 6 dB sustained over 1/3 octave; significant cancellation at 10 dB over 1/6
 octave or 8 dB over 1/2 octave. Colours indicate risk, not dB. No changes to
