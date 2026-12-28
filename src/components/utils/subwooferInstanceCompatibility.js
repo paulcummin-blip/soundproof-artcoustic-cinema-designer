@@ -16,6 +16,7 @@ import {
   getCabinetDepthM,
 } from "./subwooferInstanceMigration";
 import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
+import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
 import { defaultBottomHeightM } from "@/components/utils/subwooferMounting";
 
 export const MIGRATION_STATE = {
@@ -260,6 +261,43 @@ export function applyPlacementPreset(instances, group, cfg, roomDims) {
       positionSource: "default",
     };
   });
+}
+
+// Installed choices use the exact same preset position logic as the commit,
+// never the preliminary reference cabinet. Omit physically overlapping choices.
+export function installedWallPlacementOptions(instances, group, roomDims) {
+  const width = Number(roomDims?.widthM), length = Number(roomDims?.lengthM);
+  const enabled = (instances || []).filter(i => i?.enabled !== false);
+  const wall = enabled.filter(i => i?.legacyGroup === group);
+  if (!(width > 0 && length > 0) || wall.length !== 2) return { options: [], selected: null };
+  if (enabled.length !== 2 && !(enabled.length === 4 &&
+      enabled.filter(i => i.legacyGroup === "front").length === 2 &&
+      enabled.filter(i => i.legacyGroup === "rear").length === 2)) return { options: [], selected: null };
+  const knownWall = wall.every(i => {
+    const meta = getSpeakerModelMeta(i.model, i.orientation);
+    const { halfY } = cabinetFootprint(i.model, i.orientation, i.rotationDeg);
+    const r = ((Number(i.rotationDeg) || 0) % 180 + 180) % 180;
+    const d = group === "front" ? i.position.y : length - i.position.y;
+    return !meta?.notFound && meta.category === "SUBWOOFERS" &&
+      Math.min(r, 180-r) <= 1 && d >= 0 && d <= halfY + WALL_BUFFER_M + .02;
+  });
+  if (!knownWall) return { options: [], selected: null };
+  let selected = null;
+  const options = [["corners","Corners"],["quarter","¼ width"],["third","⅓ width"]].filter(([mode]) => {
+    const next = applyPlacementPreset(instances, group, { placementMode: mode }, roomDims)
+      .filter(i => i.legacyGroup === group && i.enabled !== false)
+      .sort((a,b) => a.position.x - b.position.x);
+    const [a,b] = next;
+    const ha = cabinetFootprint(a.model,a.orientation,a.rotationDeg).halfX;
+    const hb = cabinetFootprint(b.model,b.orientation,b.rotationDeg).halfX;
+    if (a.position.x < ha || b.position.x > width - hb || b.position.x - a.position.x < ha + hb) return false;
+    if (next.every(i => {
+      const prev = wall.find(p => p.id === i.id);
+      return Math.abs(prev.position.x-i.position.x)<.005 && Math.abs(prev.position.y-i.position.y)<.02;
+    })) selected = mode;
+    return true;
+  });
+  return { options, selected };
 }
 
 // ---------------------------------------------------------------------------

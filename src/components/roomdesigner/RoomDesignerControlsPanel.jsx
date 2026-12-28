@@ -345,6 +345,7 @@ export default function RoomDesignerControlsPanel({
               mlpBasis={seatingArrangementBasis}
               onMlpBasisChange={setSeatingArrangementBasis}
               onSetSeatingPositions={appState?.setSeatingPositions}
+              installedPlacementDisabled={isFrozen('bass') || isSharedReadOnly(projectId, ecState)}
               disabled={isFrozen('seating')}
               screen={_screen}
               dimensions={stableDimensions}

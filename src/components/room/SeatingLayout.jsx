@@ -90,6 +90,7 @@ export default function SeatingLayout({
   onMlpBasisChange,
   onSetSeatingPositions,
   disabled = false,
+  installedPlacementDisabled = false,
   screen,
   dimensions,
   showMlpRuler = false,
@@ -588,7 +589,7 @@ export default function SeatingLayout({
         />
       </div>
 
-      <BassGuideControls />
+      <BassGuideControls installedPlacementDisabled={installedPlacementDisabled} />
     </div>
 
     {/* 3. POSITIONING */}
