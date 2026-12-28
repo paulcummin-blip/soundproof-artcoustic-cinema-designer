@@ -30,6 +30,19 @@ export function useGuideSettings() {
   return [settings, update];
 }
 
+// SEAT-11A: the layouts the plan's one calculation supports, shown by the panel.
+// In memory only.
+let layouts = null;
+export function publishGuideLayouts(json) {
+  if (layouts === json) return;
+  layouts = json;
+  listeners.forEach(listener => listener());
+}
+export function useGuideLayouts() {
+  const json = useSyncExternalStore(subscribe, () => layouts, () => layouts);
+  return json ? JSON.parse(json) : null;
+}
+
 // Whether the Seating Layout section is open: one browser preference, separate
 // from the overlay being on.
 const EXPANDED_KEY = 'b44_bass_guide_expanded_v1';

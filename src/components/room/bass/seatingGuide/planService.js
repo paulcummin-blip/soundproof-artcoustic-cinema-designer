@@ -1,11 +1,11 @@
 import { STAGE1_FAMILY_POLICY_VERSION } from '@/components/room/bass/stage1/stage1FamilyRegistry';
 
-// Preliminary arrangements, one result per quantity and input identity. Held
+// Preliminary arrangements, one result per job (quantity or chosen layout) and input identity. Held
 // outside React so view changes reuse them, and remembered in this browser so a
 // reopened project does not repeat the search. Never saved into a design.
-export const PLAN_VERSION = `seat10h-1/${STAGE1_FAMILY_POLICY_VERSION}`;
+export const PLAN_VERSION = `seat11a-1/${STAGE1_FAMILY_POLICY_VERSION}`;
 const STORAGE_KEY = 'b44_bass_guide_plans_v1';
-const LIMIT = 12;
+const LIMIT = 40;
 const QUANTITIES = [2, 1, 4];
 const listeners = new Set();
 let results = null;
@@ -38,8 +38,10 @@ export const getPlan = (base, quantity) => load().get(`${base}|${quantity}`);
 export function requestPlans(base, selected, includeOthers) {
   // New room, listeners or physics: the previous search is obsolete.
   if (workerBase !== base) { worker?.terminate(); worker = null; workerBase = base; }
-  // The other quantities start only once the selected one is fully mapped.
-  const quantities = [selected, ...includeOthers ? QUANTITIES.filter(q => q !== selected) : []]
+  // A chosen layout also needs its quantity's recommendation. The other
+  // quantities start only once the selected one is fully mapped.
+  const quantity = Number(String(selected).split('|')[0]);
+  const quantities = [...new Set([selected, quantity, ...includeOthers ? QUANTITIES : []])]
     .filter(q => getPlan(base, q) === undefined);
   if (!quantities.length) return;
   if (!worker) {
@@ -47,7 +49,7 @@ export function requestPlans(base, selected, includeOthers) {
     worker.onmessage = ({data}) => store(`${base}|${data.quantity}`, data.plan);
     worker.onerror = () => {
       worker?.terminate(); worker = null;
-      QUANTITIES.forEach(q => { if (getPlan(base, q) === undefined) store(`${base}|${q}`, null); });
+      [selected, ...QUANTITIES].forEach(q => { if (getPlan(base, q) === undefined) store(`${base}|${q}`, null); });
     };
   }
   const input = JSON.parse(base);

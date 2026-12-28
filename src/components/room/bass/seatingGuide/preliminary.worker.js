@@ -1,10 +1,10 @@
 import { preliminaryPlacement } from '@/components/room/bass/seatingGuide/preliminaryPlacement';
 
-// One worker per room, listeners and physics. It searches every requested
-// quantity, sharing source transfers; the selected quantity goes first and the
-// others wait between evaluations until it has finished.
+// One worker per room, listeners and physics. It searches every requested job,
+// sharing source transfers; the selected one goes first and the others wait
+// between evaluations until it has finished. A job is a quantity, or
+// "quantity|location|placement" for a chosen layout.
 const transfers = new Map();
-const started = new Set();
 const pending = new Set();
 let priority;
 let waiting = [];
@@ -23,16 +23,18 @@ async function turn(quantity) {
 
 self.onmessage = ({data}) => {
   priority = data.priority;
-  const fresh = data.quantities.filter(q => !started.has(q));
-  fresh.forEach(q => { started.add(q); pending.add(q); });
+  const fresh = data.quantities.filter(job => !pending.has(job));
+  fresh.forEach(job => pending.add(job));
   release();
-  fresh.forEach(quantity => {
-    preliminaryPlacement({...data.input, quantity}, {transfers, turn: () => turn(quantity)})
+  fresh.forEach(job => {
+    const [quantity, location, placement] = String(job).split('|');
+    const selection = location === undefined ? null : {location, placement};
+    preliminaryPlacement({...data.input, quantity: Number(quantity), selection}, {transfers, turn: () => turn(job)})
       .catch(() => null)
       .then(plan => {
-        pending.delete(quantity);
+        pending.delete(job);
         release();
-        self.postMessage({quantity, plan: plan ?? null});
+        self.postMessage({quantity: job, plan: plan ?? null});
       });
   });
 };
