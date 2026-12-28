@@ -19,6 +19,8 @@
 import { applyModelChange } from "@/components/utils/subwooferInstanceCompatibility";
 import { resolveStage1InstalledInstances } from "@/components/room/bass/bda/stage1InstalledGeometry.js";
 
+import { fitDiscoveryCentre } from '@/components/room/bass/seatingGuide/discoveryApply';
+
 const hasModel = (instance) => String(instance?.model ?? "").trim().length > 0;
 
 export function applyGroupModelSelection(instances, group, model, roomDims, orientation) {
@@ -34,6 +36,7 @@ export function applyGroupModelSelection(instances, group, model, roomDims, orie
   return base.map((instance) => {
     const original = unspecified.get(instance?.id);
     if (!original) return instance;
+    if(original.positionSource==='discovery') return fitDiscoveryCentre({...instance,position:original.position,rotationDeg:original.rotationDeg},roomDims);
     try {
       const [resolved] = resolveStage1InstalledInstances(
         [{ ...original, model: chosen, orientation: original.orientation ?? orientation ?? null }],

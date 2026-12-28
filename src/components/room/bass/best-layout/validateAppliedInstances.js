@@ -56,9 +56,9 @@ export function validateAppliedInstances(instances, roomDims) {
         violations: [],
       };
     }
-    const cabW = getCabinetWidthM(model);
+    const cabW = getCabinetWidthM(model, inst.orientation);
     const cabD = getCabinetDepthM(model);
-    const cabH = getCabinetHeightM(model);
+    const cabH = getCabinetHeightM(model, inst.orientation);
     if (![cabW, cabD, cabH].every((v) => Number.isFinite(v) && v > 0)) {
       return {
         valid: false,

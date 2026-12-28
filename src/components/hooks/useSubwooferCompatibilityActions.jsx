@@ -335,6 +335,7 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
     setFrontOrientation,
     setRearOrientation,
     commitInstances,
+    commitArrangementChange,
     patchInstance,
     updateInstancePosition,
     moveInstanceGroup,

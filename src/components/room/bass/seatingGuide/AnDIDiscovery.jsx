@@ -51,7 +51,7 @@ function describe({sources,field}) {
   return lines.join(' ');
 }
 
-function MapView({result,band,title}) {
+function MapView({result,band,title,compact=false}) {
   const ref=useRef(null);
   const {sources,zone,field}=result;
   const plane=field[band];
@@ -68,21 +68,19 @@ function MapView({result,band,title}) {
       const r=source.rect||stage1CabinetPlacement(source,{widthM:width,lengthM:length});
       if(r)ctx.fillRect(r.x,r.y,r.width,r.height);
     }
-    if(band==='focus'&&zone.area>0) {
-      ctx.fillStyle='rgba(43,117,78,.12)';
-      ctx.fillRect(zone.x,zone.y,zone.width,zone.depth);
+    if(!compact&&band==='focus'&&zone.area>0) {
+      
       ctx.strokeStyle='#296547';ctx.lineWidth=3/scale;ctx.setLineDash([8/scale,5/scale]);
       ctx.strokeRect(zone.x,zone.y,zone.width,zone.depth);
     }
-  },[plane,zone,sources,band]);
+  },[plane,zone,sources,band,compact]);
   return <figure className="flex flex-col gap-2 text-sm">
     <figcaption className="font-semibold">{title} · {qty(sources)}</figcaption>
     <div className="text-[11px] text-center uppercase tracking-wider text-muted-foreground">Screen</div>
-    <canvas ref={ref} className="mx-auto max-h-[37vh] max-w-full border bg-white" aria-label={title+' — '+describe(result)}/>
+    <canvas ref={ref} className={'mx-auto max-w-full border bg-white object-contain '+(compact?'max-h-[160px]':'max-h-[37vh]')} aria-label={title+' — '+describe(result)}/>
     {band==='focus'&&<strong className="text-[#275942]">{zone.area>0?
-      metres(zone.area)+' m² · '+metres(zone.width)+' × '+metres(zone.depth)+' m':'No continuous area of this size'}</strong>}
-    <p className="first-letter:uppercase">{describe(result)}</p>
-    <p className="text-xs text-muted-foreground">{sources.map(s=>metres(s.x)+' × '+metres(s.y)).join(' · ')}</p>
+      metres(zone.area)+' m²'+(compact?'':' · '+metres(zone.width)+' × '+metres(zone.depth)+' m'):'No continuous seating area'}</strong>}
+    
   </figure>;
 }
 
@@ -102,7 +100,7 @@ function Comparison({result}) {
       </div>
       <div className="flex flex-wrap gap-3 text-xs"><GuideBands/></div>
       <p className="text-xs">{band==='focus'?'Green outlines show the largest continuous 0–3 dB area at least 2.4 m wide and 0.6 m deep.':'The wider range is shown for comparison. The recommendation is based on 30–60 Hz.'}</p>
-      <p className="text-xs text-muted-foreground">Cabinet centres are in metres from the left and front walls respectively. Check clearance, access and sightlines before specifying.</p>
+      <p className="text-xs text-muted-foreground">Check clearance, access and sightlines before specifying.</p>
     </DialogContent>
   </Dialog>;
 }
@@ -119,7 +117,7 @@ function progress(s) {
   }
 }
 
-export default function AnDIDiscovery() {
+export default function AnDIDiscovery({onApply,disabled=false,applied=false}) {
   const s=useSyncExternalStore(subscribeDiscovery,getDiscovery,getDiscovery);
   if(s.phase==='idle')return null;
   const done=s.phase==='complete',better=s.alternative;
@@ -129,9 +127,18 @@ export default function AnDIDiscovery() {
       {s.phase!=='failed'&&<span className="flex items-center gap-2 text-xs">{done?'Search time':s.phase==='waiting'?'Preparing…':'Calculating…'}<Clock started={s.started} elapsed={s.elapsed}/></span>}
     </div>
     {done?<><div role="status" className="space-y-1">
-      {better?<><p className="font-semibold">AnDI recommends {qty(better.sources)} for {s.percent?'a '+s.percent+'% larger listening area':'a wider choice of seats'} at 30–60 Hz.</p>
-        <p>{describe(better)} The predicted listening area is {metres(better.zone.area)} m², compared with {metres(s.standard.zone.area)} m² for the best standard placement.</p></>:
-        <p>{s.standard.zone.area>0?'The best standard placement gives you '+metres(s.standard.zone.area)+' m² at 30–60 Hz with '+qty(s.standard.sources)+'. '+describe(s.standard)+' AnDI found no larger area worth changing to.':'The standard placements have no clear 2.4 × 0.6 m area at 30–60 Hz. AnDI found no substantial improvement.'}</p>}
+      {better?<><p className="font-semibold">AnDI recommends exploring this {qty(better.sources)} arrangement.</p>
+        <div className="grid grid-cols-2 gap-3 pt-2">
+          <MapView result={s.standard} title="Best standard" band="focus" compact/>
+          <MapView result={better} title="AnDI Discovery" band="focus" compact/>
+        </div>
+        <p className="text-xs">{s.percent? s.percent+'% larger continuous listening area · ':''}30–60 Hz · Reference cabinets</p>
+        <button type="button" disabled={disabled||applied} onClick={()=>onApply(better)} className="w-full rounded-md bg-[#213428] px-4 py-2 font-semibold text-white disabled:opacity-50">{applied?'Arrangement applied':'Apply AnDI arrangement'}</button>
+        <p className="text-xs">Choose this arrangement if it works for your room. Product selection and final bass optimisation follow.</p>
+      </>:<>
+        <MapView result={s.standard} title="Best standard" band="focus" compact/>
+        <p>AnDI found no larger continuous listening area worth changing to.</p>
+      </>}
     </div>
       <Comparison result={s}/>
       <p className="text-xs text-muted-foreground">AnDI assessed {count(s.count)} alternative arrangements with reference cabinets and checked {s.checked} in detail.</p>
