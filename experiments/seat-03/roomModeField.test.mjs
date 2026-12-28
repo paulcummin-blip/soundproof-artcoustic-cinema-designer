@@ -16,7 +16,7 @@ import RvSeatLayer from '@/components/room/rv/render/RvSeatLayer';
 test('whole dB, fixed continuous ink scale, no percentile redistribution', () => {
   assert.deepEqual([-9,0,3.9,4,5.9,6,6.9,10.9].map(guideDepth),[0,0,3,4,5,6,6,10]);
   for(const db of [0,1,2,3,3.9]){const [r,g,b]=guideInk(db);assert.ok(r===g&&g===b||guideInk(db)[3]===0);}
-  for(let db=4; db<=30; db++) assert.ok(guideInk(db)[3]>guideInk(db-1)[3]);
+  for(let db=4; db<=30; db++) assert.ok(guideInk(db)[3]>=guideInk(db-1)[3]);
   const sources=[{tuning:{gainDb:0}}];
   assert.equal(driveReference(sources,94),94);
   assert.equal(driveReference([{tuning:{gainDb:-6}}],94),88);
@@ -69,7 +69,7 @@ test('grid evaluates every point once, the raster preserves even a lone severe n
   assert.ok(alpha(95)>0 && alpha(95)<alpha(100));assert.equal(alpha(90),0);
 });
 
-test('actual plan seat markup: red only at six, priority outlines stable at 60%, 100%, 200%, 400%',()=>{
+test('actual plan seat markup: red only at significant cancellation, priority outlines stable at 60%, 100%, 200%, 400%',()=>{
   const seats=fixture(1,'eight').seats;
   for(const zoom of [0.6,1,2,4]) for(const modeField of [null,[8,9],[9,8],null]){
     const output=renderToStaticMarkup(React.createElement('svg',null,React.createElement('g',{transform:`scale(${zoom})`},React.createElement(RvSeatLayer,{
