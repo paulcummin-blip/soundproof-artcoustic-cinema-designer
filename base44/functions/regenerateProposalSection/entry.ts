@@ -21,6 +21,7 @@ import {
   buildProductVocabularyRule,
   groundProductMentions,
 } from '../../shared/proposalProductGrounding.js';
+import { observeDocumentSpend, proposalSpendIdentity, runtimeForSpend, list } from '../../shared/guardian/documentSpend.js';
 import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
 import { buildWritingProvenance } from '../../shared/adiWriter/writingProvenance.js';
 import { buildSectionRewriteGuidance, introducedReferenceFigure } from '../../shared/proposalWriter/sectionRewriteGuidance.js';
@@ -334,7 +335,15 @@ export default async function(req) {
     };
     let rawHtml = '';
     try {
-      rawHtml = await writer({ prompt });
+      const history = list(await base44.entities.ProposalGeneration.filter({ proposal_id }, { sort: '-created_at', limit: 100 }).catch(() => generations));
+      const generationId = proposal.metadata?.publication_revision?.generation_id || list(generations)[0]?.generation_id || null;
+      const identity = generationId ? proposalSpendIdentity(proposal, history, generationId, null, generationId) :
+        proposal.creation_request_id ? ['create', proposal.creation_request_id] : ['legacy', proposal.id];
+      rawHtml = await observeDocumentSpend(base44, writer, {
+        documentType:'client_proposal', identity, stage:'section_regeneration',
+        projectId:proposal.project_id,versionId:proposal.version_id,accountId:proposal.account_id,
+        runtimeEnvironment:runtimeForSpend(req,body),
+      }, () => writer({ prompt }));
     } catch (error) {
       return refuse({ error: error.message }, 502);
     }
