@@ -28,8 +28,8 @@ export const STAGE1_OPTIONAL_LEGEND_ENTRIES = [
 ];
 
 export const STAGE1_SPREAD_STYLE = {
-  // Muted Artcoustic green: reads as a light sage band behind the Primary line.
-  primary: { color: "#3F6B52", fillOpacity: 0.22, strokeOpacity: 0.4, strokeWidth: 0.5 },
+  // Artcoustic green: distinct from the quieter Secondary band, without changing its envelope.
+  primary: { color: "#3F6B52", fillOpacity: 0.42, strokeOpacity: 0.7, strokeWidth: 0.55 },
   // Warm taupe from the Artcoustic palette, lighter and further back.
   secondary: { color: "#998C79", fillOpacity: 0.16, strokeOpacity: 0.4, strokeWidth: 0.5 },
 };

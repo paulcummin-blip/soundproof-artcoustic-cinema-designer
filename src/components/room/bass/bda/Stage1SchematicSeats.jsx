@@ -4,7 +4,7 @@
 // outline for Primary seats and a standard outline for Secondary seats (same
 // colour and widths as the System Designer plan). The oval is drawn larger than
 // the physical seat so a mark stays legible at card size; its centre is exact.
-// A seat is marked only when its own assessment exists.
+// Only a seat meeting the existing consistency criterion receives a tick.
 
 import React from "react";
 import { resolveSeatPriority, PRIMARY } from "@/components/utils/seatPriorityAuthority";
@@ -29,9 +29,9 @@ export default function Stage1SchematicSeats({ seats, assessment }) {
             fill="#FFFFFF" fillOpacity={0.55} stroke="#4A230F"
             strokeWidth={isPrimary ? 3 : 1} vectorEffect="non-scaling-stroke"
           />
-          {result && (
+          {result?.state === SEAT_STATE.MEETS && (
             <g transform={`translate(${seat.x} ${seat.y}) scale(${MARK_SCALE_M})`}>
-              <SeatMark kind={result.state === SEAT_STATE.MEETS ? "meets" : "below"} />
+              <SeatMark kind="meets" />
             </g>
           )}
         </g>

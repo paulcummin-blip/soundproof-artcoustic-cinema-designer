@@ -17,7 +17,7 @@ export default function Stage1GraphLegend() {
         ))}
       </div>
       <p>Graphs show predicted relative room response, not product-specific SPL. Lines show the average response of each seating group; shaded bands show the seat-to-seat spread.</p>
-      <p>Layout plans: squares show seats, the blue ring shows the RSP, dark circles show subwoofers.</p>
+      <p>Layout plans: ovals show seats, the crosshair shows the RSP, dark rectangles show subwoofers.</p>
     </div>
   );
 }

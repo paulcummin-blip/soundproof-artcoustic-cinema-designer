@@ -13,7 +13,6 @@ export default function Stage1SeatLegend() {
       data-stage1-seat-legend="true"
     >
       <span><SeatMarkIcon kind="meets" /> Good consistency</span>
-      <span><SeatMarkIcon kind="below" /> Could be improved</span>
     </div>
   );
 }

@@ -44,6 +44,7 @@ import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
+import RspReferenceMarker from "@/components/report/client/RspReferenceMarker";
 import Stage1SeatLegend from "./Stage1SeatLegend";
 import { stage1InfoTooltipText } from "./stage1InfoTooltipText";
 import { buildSeatAssessment, anySeatAssessed } from "./stage1SeatAssessment";
@@ -120,8 +121,12 @@ function LayoutMiniSchematic({ option, roomDims, seatingPositions, rspPosition, 
         strokeWidth={Math.max(0.03, radius * 0.3)} />
       <Stage1SchematicSeats seats={seatingPositions} assessment={seatAssessment} />
       {Number.isFinite(rspPosition?.x) && Number.isFinite(rspPosition?.y) && (
-        <circle cx={rspPosition.x} cy={rspPosition.y} r={radius*1.3} fill="none" stroke="#346684"
-          strokeWidth={radius*0.32}><title>Reference seating position (RSP)</title></circle>
+        <g>
+          <title>Reference seating position (RSP)</title>
+          <RspReferenceMarker cx={rspPosition.x} cy={rspPosition.y}
+            ringR={radius * 0.95} dotR={radius * 0.95 * 3 / 8} tickR={radius * 0.95 * 11 / 8}
+            strokeWidth={radius * 0.95 * 2.5 / 8} tickStrokeWidth={radius * 0.95 / 8} />
+        </g>
       )}
       {(option?.coordinates || []).map((coord, index) => {
         // Representative SUB3-12 footprint (display only): same dimensions and
