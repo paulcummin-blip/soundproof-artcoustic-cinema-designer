@@ -1,0 +1,105 @@
+import { canPlanBass } from './guideInputs';
+import { layoutCandidates, layoutOf, matchesLayout } from './layoutSelection';
+import { stage1Installation } from '../stage1/stage1Installation';
+import { installedBottomHeights } from '@/components/utils/subwooferMounting';
+import { bassInputAdapter } from '@/components/utils/subwooferInstanceMigration';
+import { hasDrawableSubwooferModel } from '@/components/utils/subwooferDrawingAuthority';
+import { applyPlacementPreset, guideInstalledArrangement, installedWallPlacementOptions } from '@/components/utils/subwooferInstanceCompatibility';
+
+// Placement planning, NOT a calibrated-system prediction or an RP22 result.
+// A fixed listening plane makes the map independent of seat XY, ear height,
+// priority, RSP, alignment and electronic optimisation. Exact seat checks still
+// use the individual listener XYZ. All source geometry remains authoritative.
+export const GUIDE_PLANE_HEIGHT_M = 1.2;
+const QUANTITIES = [2, 1, 4];
+const NEUTRAL = Object.freeze({gainDb:0, delayMs:0, polarity:0, phaseControlDeg:0});
+const order = (a,b) => a.y-b.y || a.x-b.x || a.z-b.z;
+const geometrySources = sources => [...sources].sort(order).map(({x,y,z},i) => ({id:`guide-${i+1}`,x,y,z,tuning:NEUTRAL}));
+const physicalKey = (roomDims, physicsOptions, sources) => sources?.length ? JSON.stringify({
+  roomDims, z: GUIDE_PLANE_HEIGHT_M, physicsOptions, subsForSimulation: geometrySources(sources),
+}) : null;
+const choices = layout => `${layout.location}|${layout.front ?? ''}|${layout.rear ?? ''}`;
+const defaultPick = quantity => quantity === 4 ? {location:'both',front:'quarter',rear:'quarter'}
+  : {location:'front',front:quantity === 1 ? 'centre' : 'quarter'};
+const quantityOrder = quantity => [quantity,...QUANTITIES.filter(q=>q!==quantity)];
+
+function knownSources(instances) {
+  const sources = bassInputAdapter(instances);
+  if (!sources.length || sources.some(s=>!hasDrawableSubwooferModel(s.model,s.orientation) ||
+      ![s.x,s.y,s.z].every(Number.isFinite))) return null;
+  return sources;
+}
+
+// Pure, read-only hypothetical product configurations via the same existing
+// canonical placement helpers as the installed controls. No result is committed.
+function installedAlternatives(state, roomDims) {
+  const all = [], instances = state.subwooferInstances;
+  const catalog = (quantity, location) => {
+    const base = guideInstalledArrangement(instances,quantity,location,roomDims,state.frontSubsCfg,state.rearSubsCfg);
+    if (!base) return;
+    const modes = wall => {
+      if (!base.some(i=>i.enabled!==false && i.legacyGroup===wall)) return [null];
+      return installedWallPlacementOptions(base,wall,roomDims).options.map(([mode])=>mode);
+    };
+    for (const front of modes('front')) for (const rear of modes('rear')) {
+      let next = base;
+      if (front) next = applyPlacementPreset(next,'front',{placementMode:front},roomDims);
+      if (rear) next = applyPlacementPreset(next,'rear',{placementMode:rear},roomDims);
+      const sources = knownSources(next);
+      if (sources) all.push({quantity,location,front,rear,sources});
+    }
+  };
+  for (const q of QUANTITIES) for (const location of q===4?['both']:q===2?['front','rear','both']:['front','rear']) catalog(q,location);
+  return all;
+}
+
+export function buildPlacementGuideCatalog(state, physicsOptions) {
+  const {widthM,lengthM,heightM} = state?.roomDims || {};
+  if (!state?.isProjectHydrationReady || state.subwooferInstancesStatus !== 'valid' ||
+      !Array.isArray(state.subwooferInstances) || !physicsOptions ||
+      ![widthM,lengthM,heightM].every(n=>Number.isFinite(n)&&n>0) || heightM < GUIDE_PLANE_HEIGHT_M) return null;
+  const roomDims = {widthM,lengthM,heightM};
+  const entry = (quantity,layout,sources) => ({quantity,layout,sources:geometrySources(sources),key:physicalKey(roomDims,physicsOptions,sources)});
+  if (canPlanBass(state)) {
+    const room = {...roomDims,bottomHeights:installedBottomHeights(state.subwooferInstances)};
+    const installation = stage1Installation(room);
+    const entries = [];
+    for (const quantity of QUANTITIES) {
+      // The approved candidate library supplies all buildable physical variations.
+      // Each visible choice has a deterministic physical preset, never a seating-
+      // dependent winner. A single cabinet uses the left-hand option when offered.
+      const byLayout = new Map();
+      for (const candidate of layoutCandidates(room,quantity)) {
+        const layout = layoutOf(candidate.sources);
+        const sources = candidate.sources.map(installation.centre).sort(order);
+        if (!sources.every(s=>[s.x,s.y,s.z].every(Number.isFinite))) continue;
+        const key = choices(layout);
+        const previous = byLayout.get(key);
+        const xs = sources.map(s=>s.x);
+        const prior = previous?.sources.map(s=>s.x);
+        const firstDiff = prior ? xs.findIndex((x,i)=>x!==prior[i]) : -1;
+        if (!previous || (firstDiff>=0 && xs[firstDiff]<prior[firstDiff])) byLayout.set(key,entry(quantity,layout,sources));
+      }
+      entries.push(...byLayout.values());
+    }
+    return {preliminary:true,entries};
+  }
+  const current = knownSources(state.subwooferInstances);
+  if (!current) return null; // Unknown product: no reference geometry substitution.
+  const alternatives = installedAlternatives(state,roomDims).map(({quantity,location,front,rear,sources})=>entry(quantity,{location,front,rear},sources));
+  return {preliminary:false,current:entry(current.length,null,current),entries:alternatives};
+}
+
+export function resolvePlacementGuide(catalog, quantity, picks) {
+  if (!catalog) return {current:null,keys:[],layouts:null};
+  const selectedQuantity = catalog.preliminary ? quantity : catalog.current.quantity;
+  const options = catalog.entries.filter(e=>e.quantity===selectedQuantity);
+  const pick = picks?.[selectedQuantity];
+  const current = catalog.preliminary ? (options.find(e=>pick&&matchesLayout(e.layout,pick)) ||
+    options.find(e=>matchesLayout(e.layout,defaultPick(selectedQuantity))) || options[0]) : catalog.current;
+  const layouts = catalog.preliminary ? {quantity,options:options.map(e=>e.layout),current:current?.layout || defaultPick(quantity)} : null;
+  // Active field first, then the remaining same-quantity choices, then all other
+  // feasible quantities. Field service deduplicates exact physical identities.
+  const ordered = quantityOrder(selectedQuantity).flatMap(q=>catalog.entries.filter(e=>e.quantity===q));
+  return {current,keys:[...new Set([current?.key,...ordered.map(e=>e.key)].filter(Boolean))],layouts};
+}

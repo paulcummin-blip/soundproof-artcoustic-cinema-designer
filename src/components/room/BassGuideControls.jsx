@@ -36,7 +36,7 @@ export default function BassGuideControls({ installedPlacementDisabled = false }
   const { widthM, lengthM, heightM } = appState.roomDims || {};
   const planOptions = useMemo(() => preliminary && [widthM, lengthM, heightM].every(n => Number.isFinite(n) && n > 0)
     ? availableLayouts({ widthM, lengthM, heightM }, quantity) : [], [preliminary, widthM, lengthM, heightM, quantity]);
-  const planControls = layouts?.quantity === quantity && appState.showRoomModesOverlay ? layouts
+  const planControls = layouts?.quantity === quantity ? layouts
     : { quantity, options: planOptions, current: picks?.[quantity] || { location: quantity === 4 ? 'both' : 'front', front: null, rear: null } };
   const [expanded, toggle] = useGuideExpanded();
   const Chevron = expanded ? ChevronDown : ChevronRight;

@@ -75,6 +75,7 @@ import OptionsPanel from "@/components/roomdesigner/OptionsPanel";
 import RoomDesignerControlsPanel from "@/components/roomdesigner/RoomDesignerControlsPanel";
 import PersistentBackgroundAnalysis from "@/components/roomdesigner/PersistentBackgroundAnalysis";
 import BassBackgroundAnalysisOwner from "@/components/room/bass/BassBackgroundAnalysisOwner";
+import PlacementGuidePreparation from "@/components/room/bass/seatingGuide/usePlacementGuidePreparation";
 import FrontElevation from "@/components/room/FrontElevation";
 import SideElevationPanel from "@/components/room/SideElevationPanel";
 import IsometricView from "@/components/room/isometric/IsometricView";
@@ -2146,6 +2147,7 @@ function RoomDesignerWithState() {
       />
 
       <BassBackgroundAnalysisOwner key={`${resolvedProjectId || "free"}::${appState?.activeVersionId || "free"}`} scopeId={resolvedProjectId || "free"} versionId={appState?.activeVersionId || "free"} engineeringPublication={{ ...engineeringPublication, durable: restoredEngineeringAuthority.durable }}>
+      <PlacementGuidePreparation state={appState} />
       <PersistentBackgroundAnalysis
         appState={appState}
         roomDims={stableDimensions}

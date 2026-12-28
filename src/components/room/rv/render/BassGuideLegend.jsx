@@ -11,10 +11,11 @@ export function GuideBands() {
   </span>);
 }
 
-export default function BassGuideLegend({ loading, unavailable }) {
+export default function BassGuideLegend({ loading, refining, unavailable }) {
   return <div role="status" className="pointer-events-none absolute bottom-2 left-2 z-10 flex items-center gap-2 rounded-md border bg-background/95 px-2.5 py-1.5 text-[11px] text-foreground shadow-sm">
     {unavailable ? 'Guide unavailable' : <>
-      {loading && <LoaderCircle size={13} className="animate-spin" aria-label="Updating Bass Seating Guide" />}
+      {loading && <><LoaderCircle size={13} className="animate-spin" aria-label="Updating Bass Seating Guide" /><span>{refining ? 'Refining map…' : 'Preparing map…'}</span></>}
+      <span className="text-muted-foreground">Placement only · 1.2 m</span>
       <GuideBands />
     </>}
   </div>;

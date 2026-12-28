@@ -3,7 +3,7 @@ import { guidePlan } from '@/components/room/bass/seatingGuide/guideField';
 // Acoustic fields, keyed by the complete physical setup, calculated by a small
 // pool of identical evaluators. Order: seat checks, the displayed arrangement,
 // then the other quantities. Same points and maths as a single worker.
-const FIELD_LIMIT = 9;
+const FIELD_LIMIT = 96;
 const SEAT_LIMIT = 600;
 const listeners = new Set();
 const fields = new Map();
@@ -11,6 +11,7 @@ const jobs = new Map();
 const seatDepths = new Map();
 const failed = new Set();
 let wanted = [];
+let background = [];
 let seatTask = null;
 let workers = null;
 let version = 0;
@@ -73,11 +74,15 @@ function fieldTask(setupKey) {
   }};
 }
 
-function nextTask() {
+function nextTask(allowBackground) {
   if (seatTask) { const task = seatTask; seatTask = null; return task; }
   for (const key of wanted) {
     const task = fieldTask(key);
     if (task) return task;
+  }
+  if (allowBackground) for (const key of background) {
+    const task = fieldTask(key);
+    if (task) return {...task,background:true};
   }
   return null;
 }
@@ -89,17 +94,18 @@ function pump() {
   }
   for (const slot of workers) {
     if (slot.task) continue;
-    const task = nextTask();
+    const task = nextTask(!workers.some(other => other.task?.background));
     if (!task) return;
     slot.task = {...task, id: ++taskId};
     slot.worker.postMessage({id: taskId, setupKey: task.setupKey, points: task.points});
   }
 }
 
-export function wantFields(keys) {
-  wanted = keys;
-  for (const key of jobs.keys()) if (!keys.includes(key)) jobs.delete(key);
-  pump();
+export function wantFields(keys, speculative = []) {
+  wanted = [...new Set(keys)];
+  background = [...new Set(speculative)].filter(key=>!wanted.includes(key));
+  for (const key of jobs.keys()) if (!wanted.includes(key)&&!background.includes(key)) jobs.delete(key);
+  if (wanted.length||background.length) pump();
 }
 
 /** Exact listener checks. Only the latest request waits; known seats are reused. */
