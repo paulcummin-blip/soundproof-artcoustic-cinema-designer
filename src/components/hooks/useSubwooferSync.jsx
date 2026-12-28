@@ -82,6 +82,8 @@ export function useSubwooferSync({ appState }) {
           return (
             String(s.id) === String(c.id) &&
             String(s.model) === String(c.model) &&
+            s.orientation === c.orientation &&
+            s.tuningSource === c.tuningSource &&
             Math.abs((s.x ?? 0) - (c.x ?? 0)) < 0.001 &&
             Math.abs((s.y ?? 0) - (c.y ?? 0)) < 0.001 &&
             Math.abs((s.z ?? 0) - (c.z ?? 0)) < 0.001 &&

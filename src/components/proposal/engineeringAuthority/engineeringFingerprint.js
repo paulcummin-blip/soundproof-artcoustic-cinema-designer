@@ -199,6 +199,7 @@ function normalizeSubwooferInstance(inst) {
       y: num(inst.position?.y),
     },
     bottomHeightM: num(inst.bottomHeightM),
+    ...(String(inst.model || "").toLowerCase() === "sub4-12" ? { orientation: inst.orientation ?? "vertical" } : {}),
     rotationDeg: num(inst.rotationDeg, 3),
     positionSource: inst.positionSource || null,
     gainDb: num(inst.tuning?.gainDb ?? inst.gainDb),

@@ -71,8 +71,8 @@ export default function useBassSeatingGuide(enabled, state, seats, range, moving
   // While seats or applied tuning are reassessed, the previous result for the same
   // room and cabinets stays, visibly updating. Markers and field belong together.
   const cabinets = preliminary ? (base ? [quantity, screenWidthM] : null)
-    : state?.subwooferInstances?.map(({id, model, enabled: on, position, bottomHeightM}) =>
-      [id, model, on, position, bottomHeightM]);
+    : state?.subwooferInstances?.map(({id, model, enabled: on, position, bottomHeightM, orientation}) =>
+      [id, model, on, position, bottomHeightM, orientation]);
   const identity = cabinets ? JSON.stringify([shared?.scopeId, state.activeVersionId,
     state.roomDims, physicsOptions, cabinets]) : null;
   const shown = useRef(null);

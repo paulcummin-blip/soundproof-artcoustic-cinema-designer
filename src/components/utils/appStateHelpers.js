@@ -13,6 +13,7 @@ import {
   validateInstances,
   bassInputAdapter,
   normaliseLegacySubwoofers,
+  canonicalSubwooferOrientations,
 } from "@/components/utils/subwooferInstanceMigration";
 
 const isCfgUsableForMigration = (cfg) => {
@@ -43,9 +44,10 @@ export const restoreSubwooferInstancesFromAutosave = (payload) => {
     if (!validation.valid) {
       return { instances: [], status: INSTANCE_STATUS.ERROR, migration: MIGRATION_STATE.NONE, subwoofers: [] };
     }
-    const enabled = raw.filter((i) => i?.enabled !== false);
+    const canonical = canonicalSubwooferOrientations(raw, payload.frontSubsCfg, payload.rearSubsCfg, true);
+    const enabled = canonical.filter((i) => i?.enabled !== false);
     const subwoofers = enabled.length > 0 ? bassInputAdapter(enabled, orientationMeta) : [];
-    return { instances: raw, status: INSTANCE_STATUS.VALID, migration: MIGRATION_STATE.PERSISTED, subwoofers };
+    return { instances: canonical, status: INSTANCE_STATUS.VALID, migration: MIGRATION_STATE.PERSISTED, subwoofers };
   }
 
   const frontCfg = payload.frontSubsCfg;

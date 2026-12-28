@@ -13,8 +13,9 @@ import {
   normaliseLegacySubwoofers,
   bassInputAdapter,
   validateInstances,
+  canonicalSubwooferOrientations,
 } from "@/components/utils/subwooferInstanceMigration";
-import { MIGRATION_STATE, INSTANCE_STATUS } from "@/components/utils/subwooferInstanceCompatibility";
+import { MIGRATION_STATE, INSTANCE_STATUS, mirrorInstancesToCfg } from "@/components/utils/subwooferInstanceCompatibility";
 import { migrateP12Mode } from "@/components/utils/p12ModeAuthority";
 import { hydrateProjectMeasurementUnit } from "@/components/state/measurementPreferenceStore";
 import { resolveVisibleWidthInches } from "@/components/hooks/useSeatingRebuild";
@@ -463,12 +464,16 @@ export function hydrateProjectIntoAppState(p, appState, setters = {}) {
         appState.setSubwooferInstanceMigrationState(MIGRATION_STATE.NONE);
       }
     } else if (instancesPresent && validation.valid) {
-      // Rule A/D: valid persisted instances — use directly, ignore CFG for analysis.
+      // Legacy display orientation must survive the transition to instance authority.
+      const canonical = canonicalSubwooferOrientations(rawInstances, frontCfg, rearCfg, true);
+      const mirrored = mirrorInstancesToCfg(canonical, frontCfg, rearCfg);
+      setFrontSubsCfg(mirrored.front);
+      setRearSubsCfg(mirrored.rear);
       if (typeof appState?.setSubwooferInstances === "function") {
-        appState.setSubwooferInstances(rawInstances);
+        appState.setSubwooferInstances(canonical);
       }
       if (typeof appState?.setSubwoofers === "function") {
-        appState.setSubwoofers(bassInputAdapter(rawInstances, { frontOrientation, rearOrientation }));
+        appState.setSubwoofers(bassInputAdapter(canonical));
       }
       if (typeof appState?.setSubwooferInstancesStatus === "function") {
         appState.setSubwooferInstancesStatus(INSTANCE_STATUS.VALID);

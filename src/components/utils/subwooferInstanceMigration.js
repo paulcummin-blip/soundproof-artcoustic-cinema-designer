@@ -7,6 +7,7 @@
 //     enabled: boolean,     — false = filtered before engine
 //     position: { x, y },    — cabinet centre XY in metres (NO z — see bottomHeightM)
 //     bottomHeightM: number, — canonical stored height: cabinet BOTTOM from floor
+//     orientation: "vertical" | "horizontal", — canonical cabinet axis
 //     rotationDeg: number,
 //     positionSource: "user" | "default",
 //     legacyGroup: "front" | "rear" | null, — compatibility metadata only
@@ -43,6 +44,23 @@ import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
 // @/-aliased modules (keeps the resolver bare-Node testable).
 export { INSTANCE_AUTHORITY_VERSION } from "@/lib/bassAuthorityVersion";
 
+// Legacy versions stored the actual displayed axis in CFG, even when the
+// instance already carried a conflicting default. Resolve that legacy state
+// once at hydration, without changing position, bottom height or identity.
+// The explicit marker distinguishes migrated/new instances from old records.
+const validOrientation = value => value === "horizontal" || value === "vertical";
+export function canonicalSubwooferOrientations(instances, frontCfg, rearCfg, legacyLoad = false) {
+  if (!Array.isArray(instances)) return instances;
+  return instances.map(inst => {
+    if (!inst) return inst;
+    const cfg = inst.legacyGroup === "front" ? frontCfg : inst.legacyGroup === "rear" ? rearCfg : null;
+    const orientation = (legacyLoad && inst.orientationAuthority !== "instance" && validOrientation(cfg?.orientation))
+      ? cfg.orientation : validOrientation(inst.orientation) ? inst.orientation
+      : validOrientation(cfg?.orientation) ? cfg.orientation : "vertical";
+    return inst.orientation === orientation && inst.orientationAuthority === "instance"
+      ? inst : { ...inst, orientation, orientationAuthority: "instance" };
+  });
+}
 const SUB_WIDTH_FALLBACK_M = 0.50;
 const SUB_HEIGHT_FALLBACK_M = 0.50;
 const SUB_DEPTH_FALLBACK_M = 0.30;
@@ -158,7 +176,7 @@ export function normaliseLegacySubwoofers(frontSubsCfg, rearSubsCfg, roomDims, s
     if (qty === 0 || !cfg.model) return [];
 
     const model = String(cfg.model).trim();
-    const subWidth = getCabinetWidthM(model);
+    const subWidth = getCabinetWidthM(model, cfg.orientation);
     const depthM = getCabinetDepthM(model);
     const halfD = depthM / 2;
     const halfW = subWidth / 2;
@@ -223,6 +241,8 @@ export function normaliseLegacySubwoofers(frontSubsCfg, rearSubsCfg, roomDims, s
         enabled: true,
         position: { x: finalX, y: finalY },
         bottomHeightM,
+        orientation: validOrientation(cfg.orientation) ? cfg.orientation : "vertical",
+        orientationAuthority: "instance",
         rotationDeg: group === "front" ? 0 : 180,
         positionSource,
         legacyGroup: group,
@@ -269,9 +289,9 @@ export function bassInputAdapter(instances, orientationMeta) {
       const pos = inst.position || {};
       const group = inst.legacyGroup || null;
       const role = group === "front" ? `SUBF${i + 1}` : group === "rear" ? `SUBR${i + 1}` : `SUB${i + 1}`;
-      // Resolve group-facing orientation from CFG metadata (orientation stays
-      // in CFG; only used here for deriveCentreZ/getCabinetHeightM).
-      const orientation = group === "front" ? frontOrientation : group === "rear" ? rearOrientation : null;
+      // Installed orientation is canonical after hydration. CFG is only a
+      // legacy fallback for callers that have no instance orientation.
+      const orientation = inst.orientation ?? (group === "front" ? frontOrientation : group === "rear" ? rearOrientation : null) ?? "vertical";
 
       // Derive centre Z from bottomHeightM + cabinet height / 2
       const centreZ = deriveCentreZ(inst, orientation);

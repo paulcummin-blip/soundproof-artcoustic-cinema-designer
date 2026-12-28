@@ -14,6 +14,7 @@ import {
   generateStableId,
   getCabinetWidthM,
   getCabinetDepthM,
+  canonicalSubwooferOrientations,
 } from "./subwooferInstanceMigration";
 import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 import { defaultBottomHeightM } from "@/components/utils/subwooferMounting";
@@ -174,7 +175,7 @@ export function applyCountChange(instances, group, newCount, cfg, roomDims) {
   const afterReEnable = instances.map((inst) => {
     if (inst?.legacyGroup === group && inst.enabled === false && reEnabled < slotsToFill) {
       reEnabled++;
-      return { ...inst, enabled: true, model };
+      return { ...inst, enabled: true, model, orientation: cfg?.orientation ?? inst.orientation ?? "vertical", orientationAuthority: "instance" };
     }
     return inst;
   });
@@ -198,6 +199,8 @@ export function applyCountChange(instances, group, newCount, cfg, roomDims) {
       model,
       enabled: true,
       position: presetPosition({ model, rotationDeg }, cfg, group, widthM, lengthM, count, totalEnabled),
+      orientation: cfg?.orientation ?? "vertical",
+      orientationAuthority: "instance",
       bottomHeightM,
       rotationDeg,
       positionSource: "default",
@@ -353,10 +356,12 @@ export function mirrorInstancesToCfg(instances, currentFrontCfg, currentRearCfg)
       y: Number(inst.position?.y) || 0,
     }));
     const bottomHeightM = Number(groupInstances[0]?.bottomHeightM);
+    const orientations = new Set(groupInstances.map(inst => inst.orientation ?? "vertical"));
     return {
       ...(currentCfg || {}),
       model,
       count: groupInstances.length,
+      orientation: orientations.size === 1 ? [...orientations][0] : null,
       positions,
       bottomHeightM: Number.isFinite(bottomHeightM) ? bottomHeightM : (currentCfg?.bottomHeightM ?? 0.05),
     };

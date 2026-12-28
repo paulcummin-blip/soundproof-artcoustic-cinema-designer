@@ -6,6 +6,8 @@
 // INPUT: plain JS values from appState + local state
 // OUTPUT: flat object that matches entities/Project.json
 
+import { canonicalSubwooferOrientations } from "@/components/utils/subwooferInstanceMigration";
+import { mirrorInstancesToCfg } from "@/components/utils/subwooferInstanceCompatibility";
 import { readPersistedScreenPlaneM } from "@/components/utils/screenPlanePersistence";
 import { migrateP12Mode } from "@/components/utils/p12ModeAuthority";
 import { normaliseViewingPriority } from "@/components/utils/viewingPriorityAuthority";
@@ -169,6 +171,9 @@ export function serializeProject(input = {}) {
     roomOrientation = "length_front",
   } = input;
 
+  const canonicalSubs = canonicalSubwooferOrientations(subwooferInstances, frontSubsCfg, rearSubsCfg, true);
+  const mirroredSubs = Array.isArray(canonicalSubs) ? mirrorInstancesToCfg(canonicalSubs, frontSubsCfg, rearSubsCfg) : null;
+
   // Effective (view) room dims — what every geometry consumer reads.
   const effectiveWidthM =
     Number(roomDims?.widthM) ||
@@ -323,7 +328,7 @@ export function serializeProject(input = {}) {
     room_elements: asArray(roomElements),
     subwoofers: asArray(subwoofers),
     // Stage 1: Persist canonical subwoofer instances.
-    subwooferInstances: Array.isArray(subwooferInstances) ? subwooferInstances : [],
+    subwooferInstances: Array.isArray(canonicalSubs) ? canonicalSubs : [],
 
     // Sub configs must be objects to match Project schema.
     // Normalise shape so all paths (SubwooferSelector, AppStateProvider, DB restore)
@@ -334,7 +339,7 @@ export function serializeProject(input = {}) {
         count: Number(frontSubsCfg.count) || 0,
         positions: Array.isArray(frontSubsCfg.positions) ? frontSubsCfg.positions : [],
         tuning: Array.isArray(frontSubsCfg.tuning) ? frontSubsCfg.tuning : [],
-        orientation: frontSubsCfg.orientation || "vertical",
+        orientation: mirroredSubs?.front?.orientation ?? frontSubsCfg.orientation ?? "vertical",
         bottomHeightM: Number.isFinite(Number(frontSubsCfg.bottomHeightM))
           ? Number(frontSubsCfg.bottomHeightM)
           : undefined,
@@ -346,7 +351,7 @@ export function serializeProject(input = {}) {
         count: Number(rearSubsCfg.count) || 0,
         positions: Array.isArray(rearSubsCfg.positions) ? rearSubsCfg.positions : [],
         tuning: Array.isArray(rearSubsCfg.tuning) ? rearSubsCfg.tuning : [],
-        orientation: rearSubsCfg.orientation || "vertical",
+        orientation: mirroredSubs?.rear?.orientation ?? rearSubsCfg.orientation ?? "vertical",
         bottomHeightM: Number.isFinite(Number(rearSubsCfg.bottomHeightM))
           ? Number(rearSubsCfg.bottomHeightM)
           : undefined,

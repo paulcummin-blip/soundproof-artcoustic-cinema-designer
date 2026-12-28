@@ -60,7 +60,7 @@ export function buildActiveInventory({ subwooferInstances, frontSubsCfg, rearSub
         id: String(instance.id || `sub-${index + 1}`),
         model: instance.model,
         group,
-        orientation: cfg?.orientation ?? instance.orientation ?? null,
+        orientation: instance.orientation ?? cfg?.orientation ?? null,
         bottomHeightM: bottom,
       };
     });

@@ -35,6 +35,7 @@ import {
   INSTANCE_STATUS,
   MIGRATION_STATE,
 } from "@/components/utils/subwooferInstanceCompatibility";
+import { canonicalSubwooferOrientations } from "@/components/utils/subwooferInstanceMigration";
 import { subwooferModelKey } from "@/components/utils/subwooferDisplayLabel";
 import { resolveGroupModelDisplay } from "@/components/utils/subwooferDrawingAuthority";
 import { applyGroupModelSelection } from "@/components/utils/subwooferModelSelection";
@@ -114,6 +115,7 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
   // 4. write both CFG mirrors
   // 5. transition runtime_migrated -> none (never persisted here)
   const commitInstances = useCallback((nextInstances, cfgOverrides) => {
+    nextInstances = canonicalSubwooferOrientations(nextInstances, frontSubsCfg, rearSubsCfg);
     if (typeof appState?.setSubwooferInstances === "function") {
       appState.setSubwooferInstances(nextInstances);
     }
@@ -211,34 +213,18 @@ export function useSubwooferCompatibilityActions(appState, frontSubsCfg, rearSub
     commitArrangementChange(next, { rear: { placementMode: mode, isManual: false } });
   }, [hasCanonical, instances, rearSubsCfg, appState?.roomDims, commitArrangementChange]);
 
-  // --- Orientation handlers: orientation stays in CFG, not on instances ---
-  // Triggers the genuine-edit migration transition without touching instances
-  // or adding orientation to the canonical schema.
+  // Update canonical cabinet orientation; the compatibility configuration
+  // is only the mirror. Preserve positions, bottom heights and product IDs.
   const setFrontOrientation = useCallback((orientation) => {
-    if (!hasCanonical) return;
-    if (typeof appState?.setFrontSubsCfg === "function") {
-      appState.setFrontSubsCfg((prev) => ({ ...prev, orientation }));
-    }
-    if (
-      appState?.subwooferInstanceMigrationState === MIGRATION_STATE.RUNTIME_MIGRATED &&
-      typeof appState?.setSubwooferInstanceMigrationState === "function"
-    ) {
-      appState.setSubwooferInstanceMigrationState(MIGRATION_STATE.NONE);
-    }
-  }, [hasCanonical, appState]);
-
+    if (!hasCanonical || !["horizontal", "vertical"].includes(orientation)) return;
+    commitInstances(instances.map(inst => inst.legacyGroup === "front"
+      ? { ...inst, orientation, orientationAuthority: "instance" } : inst));
+  }, [hasCanonical, instances, commitInstances]);
   const setRearOrientation = useCallback((orientation) => {
-    if (!hasCanonical) return;
-    if (typeof appState?.setRearSubsCfg === "function") {
-      appState.setRearSubsCfg((prev) => ({ ...prev, orientation }));
-    }
-    if (
-      appState?.subwooferInstanceMigrationState === MIGRATION_STATE.RUNTIME_MIGRATED &&
-      typeof appState?.setSubwooferInstanceMigrationState === "function"
-    ) {
-      appState.setSubwooferInstanceMigrationState(MIGRATION_STATE.NONE);
-    }
-  }, [hasCanonical, appState]);
+    if (!hasCanonical || !["horizontal", "vertical"].includes(orientation)) return;
+    commitInstances(instances.map(inst => inst.legacyGroup === "rear"
+      ? { ...inst, orientation, orientationAuthority: "instance" } : inst));
+  }, [hasCanonical, instances, commitInstances]);
 
   // --- Stable-ID handlers: act on a single instance by exact id ---
   const patchInstance = useCallback((id, patch) => {

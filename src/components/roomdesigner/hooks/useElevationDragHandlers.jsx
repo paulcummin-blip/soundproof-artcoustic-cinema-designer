@@ -130,7 +130,7 @@ export function useElevationDragHandlers({
       if (axis === 'z' && Number.isFinite(Number(moved.z))) {
         // Convert centre z to bottomHeightM using the instance's own model
         // and the front group orientation. Never store centre z in position.
-        const meta = getSpeakerModelMeta(inst.model, frontOrientation) || {};
+        const meta = getSpeakerModelMeta(inst.model, inst.orientation ?? frontOrientation) || {};
         const subH = Number(meta.heightM);
         const resolvedH = Number.isFinite(subH) && subH > 0 ? subH : 0.50;
         patch.bottomHeightM = Math.max(0, Number(moved.z) - resolvedH / 2);

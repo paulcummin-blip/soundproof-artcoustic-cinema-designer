@@ -213,7 +213,7 @@ export function buildQuantityApplyInstances({
         position: { x: Number(coord.x), y: Number(coord.y) },
         enabled: true,
         rotationDeg: rotationForGroup(group),
-        orientation: groupOrientationForGroup(group, defaults) ?? matched.orientation ?? null,
+        orientation: matched.orientation ?? groupOrientationForGroup(group, defaults) ?? null,
       });
     } else {
       const id = generateStableId(existingIds, group);
