@@ -25,6 +25,10 @@
 // exceptional side-wall threshold is validated separately.
 // ---------------------------------------------------------------------------
 
+import useCurrentDesign from './useCurrentDesign';
+import {compareDesigns} from './currentDesignAdvice';
+import {prepareStandardGuideArrangement} from '../seatingGuide/discoveryApply';
+import {buildStage1PreviewFromQualification, normalisePreviewsForDisplay} from './stage1ResponseRecovery';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { inspectLayoutApplication, recordSubwooferLayoutOutcome } from "@/components/systemHealth/subwooferLayoutDiagnostics";
 import {
@@ -181,7 +185,8 @@ function Stage1Card({
       <div className="flex min-h-[44px] items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
-            {LAYOUT_TITLES[option.quantity]}
+            {option.isCurrent && <span className="block text-[12px] text-[#3F6B52]">Your Current Design</span>}
+            {LAYOUT_TITLES[option.quantity] || String(option.quantity)+' Subwoofers'}
           </div>
           {option.familyLabel && (
             <div className="text-[11px] text-[#8A7B6A] truncate">{option.familyLabel}</div>
@@ -231,6 +236,7 @@ function Stage1Card({
           />
         </Stage1HoverEnlarge>
       </div>
+      {option.comparison && <p className="mt-3 text-[12px] text-[#625143]">{option.comparison.text}</p>}
       <div className="mt-auto flex items-center gap-2 pt-6">
         {isSelected && !isApplied ? (
           <>
@@ -246,7 +252,7 @@ function Stage1Card({
         ) : (
           <button type="button" onClick={() => onSelect(optionKey)} disabled={isApplied || !option.ready}
             className="w-full rounded-md border border-[#D9D5CE] px-3 py-2 text-[12px] font-medium text-[#1B1A1A] hover:bg-[#F3F1EC] disabled:opacity-50">
-            {isApplied ? "Current layout" : "Select"}
+            {isApplied ? "Current layout" : option.isCurrent ? "Keep this layout" : "Select"}
           </button>
         )}
       </div>
@@ -273,6 +279,7 @@ function splitCoordsByPlacement(coords) {
 }
 
 export default function Stage1LayoutCards({
+  designState,
   projectId,
   versionId,
   options,
@@ -288,7 +295,7 @@ export default function Stage1LayoutCards({
   waitingReason,
   stage1CandidateCount,
   stage1Progress,
-  stage1Previews,
+  stage1Previews: basePreviews,
 }) {
   const [kept, setKept] = useState(null);
   const [selectedKey, setSelectedKey] = useState(null);
@@ -304,15 +311,36 @@ export default function Stage1LayoutCards({
     );
   });
 
+  const baseOptions=useMemo(()=>Array.isArray(options)?options:[],[options]);
+  const {current,geometry,pending,failed}=useCurrentDesign(designState,
+    status==="complete" ? basePreviews?.comparisonContext : null,baseOptions,projectId,versionId);
+  const comparison=useMemo(()=>compareDesigns(current,baseOptions,seatingPositions),[current,baseOptions,seatingPositions]);
+  const orderedOptions=comparison.ordered;
+  const stage1Previews=useMemo(()=>current ? {
+    ...normalisePreviewsForDisplay(orderedOptions.map(buildStage1PreviewFromQualification)),
+    repairs:basePreviews?.repairs,
+  }:basePreviews,[basePreviews,current,orderedOptions]);
   const previewMap = useMemo(() => new Map(
     (stage1Previews?.previews || []).map(preview => [preview.evidenceKey, preview])
   ), [stage1Previews]);
 
-  const isApplied = (option) => arrangementMatchesStage1Option(subwooferInstances, option, roomDims);
+  const isApplied = (option) => current ? !!option?.isCurrent && !current.planned :
+    !pending && !failed && arrangementMatchesStage1Option(subwooferInstances, option, roomDims);
 
   const handleConfirmApply = (option) => {
     setApplyError(null);
     if (!option?.ready) return;
+    if (option.isCurrent) {
+      if (!option.planned || option !== current || !geometry?.centres) return;
+      try {
+        const next=prepareStandardGuideArrangement({sources:geometry.centres},subwooferInstances,roomDims);
+        if (!next.valid) {setApplyError(next.reason);return;}
+        commitInstances(next.instances,{front:{placementMode:'manual',isManual:true},rear:{placementMode:'manual',isManual:true}});
+      } catch (error) {setApplyError(error.message || 'The guide layout could not be applied.');return;}
+      setSelectedKey(null);
+      onApplied?.();
+      return;
+    }
     const products = [...new Set([frontSubsCfg?.model, rearSubsCfg?.model].filter(Boolean))];
     const scope = {
       projectId, versionId,
@@ -403,16 +431,7 @@ export default function Stage1LayoutCards({
   const discovering = status === "discovering";
   const waiting = status === "waiting";
 
-  const orderedOptions = useMemo(
-    () => (Array.isArray(options) ? options : []),
-    [options],
-  );
-  const preferredQuantity = useMemo(
-    () => !discovering && !waiting && status !== "unavailable"
-      ? preferredComparisonQuantity(buildComparisonModel(orderedOptions, seatingPositions))
-      : null,
-    [orderedOptions, seatingPositions, discovering, waiting, status],
-  );
+  const preferredKey = pending || failed || discovering || waiting || status==="unavailable" ? null : comparison.preferredKey;
   // Stated only when at least one arrangement actually qualified as Recommended;
   // when none qualifies the existing best-available guidance speaks instead.
   const hasRecommendedLocations = !discovering && !waiting && status !== "unavailable"
@@ -421,9 +440,9 @@ export default function Stage1LayoutCards({
   // ── Completed selection: compact summary vs full comparison (view state only) ──
   const signature = useMemo(() => instancesSignature(subwooferInstances), [subwooferInstances]);
   const live = useMemo(() => {
-    const applied = orderedOptions.find((o) => o && arrangementMatchesStage1Option(subwooferInstances, o, roomDims));
+    const applied = current ? (current.planned ? null : current) : pending || failed ? null : orderedOptions.find((o) => o && arrangementMatchesStage1Option(subwooferInstances, o, roomDims));
     return applied ? buildSelectionSnapshot(applied, stage1CandidateCount, signature) : null;
-  }, [orderedOptions, subwooferInstances, roomDims, stage1CandidateCount, signature]);
+  }, [current,pending,failed,orderedOptions, subwooferInstances, roomDims, stage1CandidateCount, signature]);
   useEffect(() => {
     setKept((prev) => (live || (prev && prev.signature !== signature ? null : prev)));
   }, [live, signature]);
@@ -458,7 +477,7 @@ export default function Stage1LayoutCards({
         </h4>
         <CollapsibleRegion open={showFull} instant={presentation.instant}>
         {/* Only a state that needs saying is stated; a ready set speaks for itself. */}
-        {(status === "unavailable" || waiting || discovering || hasRecommendedLocations) && (
+        {(status === "unavailable" || waiting || discovering || current || pending || failed || hasRecommendedLocations) && (
           <p className="mt-1 text-[12px] text-[#625143]" data-stage1-status-message={discovering ? "calculating" : hasRecommendedLocations ? "ready" : undefined}>
             {status === "unavailable"
               ? (waitingReason || "Saved placement evidence could not be verified.")
@@ -466,9 +485,13 @@ export default function Stage1LayoutCards({
                 ? "Enter room dimensions and seating to discover layouts."
                 : discovering
                   ? "ADI is calculating the best subwoofer locations for this room and your chosen seating layout."
+                  : pending ? "Assessing your current layout against the same seats and room."
+                  : failed ? "Your current layout could not be assessed. The layouts below are ADI search results only."
+                  : current ? comparison.advice
                   : "ADI has identified the recommended subwoofer locations for this room and your chosen seating layout."}
           </p>
         )}
+        {current && <p className="mt-1 text-[11px] text-[#625143]">{current.planned ? 'Your starting layout comes from the Bass Seating Guide. ' : ''}All layouts show predicted bass after the same ADI optimisation, before product selection and calibration.</p>}
         {discovering && <Stage1SearchStatus progress={stage1Progress} />}
         {Number.isFinite(stage1CandidateCount) && stage1CandidateCount > 0 && !discovering && (
           <p className="mt-1.5 text-[12px] text-[#625143]">
@@ -525,17 +548,17 @@ export default function Stage1LayoutCards({
           return (
             <Stage1Card
               key={option?.evidenceKey || index}
-              quantity={[1,2,4][index]}
+              quantity={option?.quantity ?? [1,2,4][index]}
               seatingPositions={seatingPositions}
               rspPosition={rspPosition}
-              repair={stage1Previews?.repairs?.[option?.quantity]}
+              repair={option?.isCurrent ? undefined : stage1Previews?.repairs?.[option?.quantity]}
               option={option}
               optionKey={key}
               roomDims={roomDims}
               responsePreview={option ? previewMap.get(option.evidenceKey) || null : null}
               responseYMin={stage1Previews?.yMin}
               responseYMax={stage1Previews?.yMax}
-              isRecommended={option?.ready === true && option.quantity === preferredQuantity}
+              isRecommended={option?.ready === true && option.evidenceKey === preferredKey}
               isSelected={selectedKey === key}
               onSelect={key => {
                 setSelectedKey(key);
@@ -555,9 +578,9 @@ export default function Stage1LayoutCards({
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
-          <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} />
-          <Stage1AssessmentSummary options={orderedOptions} seatingPositions={seatingPositions} />
-          <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} />
+          <Stage1ComparisonTable designPreferredKey={preferredKey} options={orderedOptions} seatingPositions={seatingPositions} />
+          {!current && !pending && !failed && <Stage1AssessmentSummary options={orderedOptions} seatingPositions={seatingPositions} />}
+          <Stage1DetailedAnalysis searchOnly={!!current} options={baseOptions} seatingPositions={seatingPositions} />
         </>
       )}
       </div>

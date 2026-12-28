@@ -337,6 +337,7 @@ export default function BassDesignAssistant({
       >
         <fieldset disabled={readOnly} className="min-w-0">
         <Stage1LayoutCards
+          designState={appState}
           projectId={bdaProjectId || recProjectId}
           versionId={bdaVersionId || recVersionId}
           seatingPositions={seatingPositions}

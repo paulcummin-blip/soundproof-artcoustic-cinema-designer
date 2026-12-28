@@ -49,11 +49,11 @@ function MetricCell({ cell, supporting, preferred }) {
   );
 }
 
-export default function Stage1ComparisonTable({ options, seatingPositions }) {
+export default function Stage1ComparisonTable({ options, seatingPositions, designPreferredKey }) {
   const model = buildComparisonModel(options, seatingPositions);
   if (!model.columns.length) return null;
   const preferred = preferredComparisonQuantity(model);
-  const preferredKey = preferred == null ? null : model.columns.find(c => c.quantity === preferred)?.key;
+  const preferredKey = designPreferredKey !== undefined ? designPreferredKey : preferred == null ? null : model.columns.find(c => c.quantity === preferred)?.key;
   return (
     <div className="overflow-x-auto" data-stage1-comparison="true">
       <table className="w-full border-collapse text-left">
@@ -64,7 +64,10 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
             </th>
             {model.columns.map((c) => (
               <th key={c.key} scope="col" className={`px-4 py-3 text-[12px] font-semibold text-[#1B1A1A] ${c.key === preferredKey ? "bg-[#E6EFE7] text-[#213428]" : ""}`}>
-                {LAYOUT_TITLES[c.quantity] || `${c.quantity} Subwoofers`}{c.key === preferredKey && <span className="block mt-1 text-[10px] font-medium text-[#3F6B52]">ADI recommendation</span>}
+                {options.find(o=>o?.evidenceKey===c.key)?.isCurrent && <span className="block text-[11px] text-[#3F6B52]">Your Current Design</span>}
+                {LAYOUT_TITLES[c.quantity] || `${c.quantity} Subwoofers`}
+                {options.some(o=>o?.isCurrent) && <span className="block font-normal text-[11px]">{options.find(o=>o?.evidenceKey===c.key)?.familyLabel}</span>}
+                {c.key === preferredKey && <span className="block mt-1 text-[10px] font-medium text-[#3F6B52]">ADI recommendation</span>}
               </th>
             ))}
           </tr>

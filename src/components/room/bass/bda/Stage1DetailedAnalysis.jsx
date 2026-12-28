@@ -20,7 +20,7 @@ import Stage1ImprovementComparison from "./Stage1ImprovementComparison";
 import Stage1MethodologyOnDemand from "./Stage1MethodologyOnDemand";
 import { buildSuitabilityModel, buildScreeningModel } from "./stage1DetailedAnalysisModel";
 
-export default function Stage1DetailedAnalysis({ options, seatingPositions }) {
+export default function Stage1DetailedAnalysis({ options, seatingPositions, searchOnly }) {
   const list = (options || []).filter(Boolean);
   if (!list.length) return null;
   const suitability = buildSuitabilityModel(list, seatingPositions);
@@ -29,7 +29,7 @@ export default function Stage1DetailedAnalysis({ options, seatingPositions }) {
     <details className="group border-t border-[#E7E4DF] pt-3" data-stage1-detailed-analysis="true">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-[12px] font-medium text-[#625143] hover:text-[#213428] [&::-webkit-details-marker]:hidden">
         <span className="inline-block text-[10px] transition-transform group-open:rotate-90">▸</span>
-        Detailed acoustic analysis
+        Detailed acoustic analysis{searchOnly ? " · ADI search results" : ""}
       </summary>
       <div className="mt-5 space-y-6">
         <Stage1SuitabilityStrip model={suitability} />
