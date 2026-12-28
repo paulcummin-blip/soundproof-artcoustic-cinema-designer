@@ -62,13 +62,23 @@ export function assessCancellation(curve, reference, includeEvidence=false) {
     // on BOTH sides (3 dB), but assess severity relative to the stronger
     // capped flank so a sloping or asymmetric trough cannot disappear.
     const shoulder=Math.min(reference,Math.max(left,right));
-    const limit=Math.min(shoulder-6,Math.min(left,right)-3);
+    const limit=shoulder-6;
     // The highest response in the entire window sets its sustained depth.
     if(curve[i].spl>limit+EPS||curve[j].spl>limit+EPS||curve[(i+j)>>1].spl>limit+EPS)continue;
     let highest=-Infinity;
     for(let k=i;k<=j;k++){highest=Math.max(highest,curve[k].spl);if(highest>limit+EPS)break;}
     const depth=shoulder-highest;
     if(highest>limit+EPS||depth+EPS<6)continue;
+    // Consecutive modal dips can depress a shoulder's full average. Check
+    // that a sustained local recovery exists on each side, rather than
+    // treating the neighbouring dip as evidence there is no trough.
+    const recovered=(start,end,average)=>{
+      if(average>=highest+3-EPS)return true;
+      const count=Math.min(end-start,8); // >= 1/12 octave at 96 points/octave
+      for(let k=start;k+count<=end;k++)if((prefix[k+count]-prefix[k])/count>=highest+3-EPS)return true;
+      return false;
+    };
+    if(!recovered(a,b,left)||!recovered(c,d,right))continue;
     const record=(band,octaves)=>{
       const severeRule=octaves+EPS>=1/2&&depth+EPS>=8?8:octaves+EPS>=1/6&&depth+EPS>=10?10:null;
       const caution=octaves+EPS>=1/3&&depth+EPS>=6;
