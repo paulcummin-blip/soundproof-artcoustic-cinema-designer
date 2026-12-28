@@ -14,7 +14,7 @@
 //   - For Artcoustic LCR speakers, speaker.position.z is the acoustic centre
 //     (tweeter is at cabinet midpoint).
 // ─────────────────────────────────────────────────────────────────────────────
-import { formatActivePreciseLength } from "@/components/utils/activeProjectLength";
+import { formatActiveLength } from "@/components/utils/activeProjectLength";
 
 const DEFAULT_EAR_HEIGHT_M = 1.2;
 const DEFAULT_SCREEN_BOTTOM_M = 0;
@@ -39,10 +39,11 @@ function clamp(value, min, max) {
  * @returns {string}
  */
 export function formatHeightM(value) {
+  if (value == null) return "—";
   const n = Number(value);
   if (!Number.isFinite(n)) return "—";
-  // Presentation only: the height is stated in the project's measurement unit.
-  return formatActivePreciseLength(n);
+  // Presentation only: whole cm/mm, two decimal metres. No geometry changes.
+  return formatActiveLength(n);
 }
 
 /**
