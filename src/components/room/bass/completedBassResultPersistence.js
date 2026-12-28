@@ -440,6 +440,9 @@ export function compactCompletedBassContract(contract, { graphPayloadTimings = n
     requestedP18ExtensionHz: Number.isFinite(contract.selectedP18RequiredExtensionHz) ? contract.selectedP18RequiredExtensionHz : null,
     assessmentEnvelope: buildAssessmentEnvelope(contract),
     metricPublication: contract.metricPublication || null,
+    // Keep the tiny exact source evidence with the same verified fingerprint.
+    // Never derive alignment from the saved raw DSP controls on reopen.
+    roomResponse: contract.roomResponse?.sourceLayout ? {sourceLayout:contract.roomResponse.sourceLayout} : undefined,
     provenance: contract.provenance || {},
     graphPayload,
     bassResult,

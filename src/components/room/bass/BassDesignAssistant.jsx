@@ -440,9 +440,7 @@ export default function BassDesignAssistant({
                     {/* P20 individual seat-consistency results — directly below the
                         strip: the headline and its seat grades are one presentation. */}
                     <P20SeatStrip />
-                    <VerifiedSubwooferDelays
-                      authority={hasResults&&!isCalculating&&!isPlacementPreview?shared?.completedBassAuthority:null}
-                      fingerprint={shared?.cacheKey} instances={subwooferInstances} roomDims={roomDims} showPending />
+
                   </>
                 ) : (
                   <ModelsRequiredNotice />
@@ -467,6 +465,9 @@ export default function BassDesignAssistant({
                 ))}
               </div>
             </Suspense>
+            {productsReady&&<VerifiedSubwooferDelays
+              authority={hasResults&&!isCalculating&&!isPlacementPreview?shared?.completedBassAuthority:null}
+              fingerprint={shared?.cacheKey} instances={subwooferInstances} roomDims={roomDims} showPending />}
 
             {/* Optimisation detail, calibration settings, crossover and
                 integration: available on demand, beneath the graph. ADI runs

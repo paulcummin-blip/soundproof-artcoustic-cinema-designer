@@ -11,6 +11,6 @@ export default function VerifiedSubwooferDelays({authority,fingerprint,instances
       <thead><tr className="border-b text-left"><th className="py-1">Subwoofer</th><th className="py-1">Location</th><th className="py-1 text-right">Delay (ms)</th><th className="py-1 text-right">Equivalent (cm)</th></tr></thead>
       <tbody>{rows.map(r=><tr key={r.id} className="border-b" data-subwoofer-id={r.id}><td className="py-1.5">{r.label}</td><td>{r.location}</td><td className="text-right">{r.ms.toFixed(2)}</td><td className="text-right">{r.cm.toFixed(1)}</td></tr>)}</tbody>
     </table>
-    <p className="text-xs text-muted-foreground" style={print?{fontSize:'7.5pt'}:undefined}>Verified design delays; the distance column is the equivalent extra sound travel, not speaker distance. Enter either setting as supported by the processor, and verify during commissioning.</p>
+    <p className="text-xs text-muted-foreground" style={print?{fontSize:'7.5pt'}:undefined}>Individual time alignment is crucial to achieving these results. Choose an AV amplifier or DSP processor that supports independent delay for every subwoofer. The equivalent distance is the extra sound travel represented by the delay, not the measured speaker distance. Verify the alignment during commissioning.</p>
   </section>;
 }
