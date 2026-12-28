@@ -379,8 +379,11 @@ test("SEAT-16C preserves exact individual delay evidence through completed contr
     {id:"rear-2",x:3.9,y:5.86,z:.43,modelKey:"sub3-12",delayMs:0.742}
   ]};
   contract.roomResponse={sourceLayout};
+  contract.provenance.primarySeatIds=[SEAT_1,SEAT_2];
+  contract.finalOptimisedBassResponse.referenceEq=contract.finalOptimisedBassResponse.postEqRspCurve;
+  contract.finalOptimisedBassResponse.p19TargetIdentity="house-curve-target";
   const compact=compactCompletedBassContract(contract);
   const hydrated=resolvePersistedBassAuthority("envelope-regression",buildHydratedPersistedWrapper(buildRecord(JSON.parse(JSON.stringify(compact)))));
-  assert.equal(hydrated.authoritative,true);
+  assert.equal(hydrated.authoritative,true, JSON.stringify(validateAssessmentEnvelopeAuthority(compact)));
   assert.deepEqual(hydrated.contract.roomResponse.sourceLayout,sourceLayout);
 });
