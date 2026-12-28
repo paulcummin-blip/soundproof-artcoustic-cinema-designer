@@ -105,6 +105,7 @@ export async function buildReportDesignIntentAttempt({
    */
   reuseVerified = false,
   prepareOnly = false,
+  onSpendSnapshot = null,
   /**
    * Temporary skip exclusions for this generation only. A skipped question's
    * previously saved answer is NOT deleted — it remains for future generations.
@@ -140,6 +141,8 @@ export async function buildReportDesignIntentAttempt({
       DESIGN_INTENT_REFUSAL.NO_EVIDENCE,
     );
   }
+
+  onSpendSnapshot?.(snapshot, project);
 
   // ── THE PROJECT LIBRARY'S CONCEPT VISUALS, for the writer's experience context ──
   // Read with the DESIGNER'S OWN session, never the service role, so the same

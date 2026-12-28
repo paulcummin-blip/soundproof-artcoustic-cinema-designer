@@ -85,6 +85,7 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
       reasoning_dropped: result.provider?.reasoning_dropped === true,
       duration_ms: result.provider?.duration_ms ?? null,
       provider_response_id: result.provider?.response_id ?? null,
+      explicit_no_breakpoints: true,
       // COST-01: numbers only, never prompt or customer text. Missing fields
       // remain unknown rather than being misreported as zero usage.
       request_prompt_chars: String(request.prompt ?? '').length,

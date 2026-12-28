@@ -1,3 +1,4 @@
+import { observeDocumentSpend, proposalSpendIdentity, runtimeForSpend } from '../../shared/guardian/documentSpend.js';
 import { draftReviewMessage } from '../../shared/proposalWriter/draftReviewMessage.js';
 import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { writingBrief, unsafeLine } from '../../shared/clientBrief.js';
@@ -621,7 +622,11 @@ export default async function(req) {
     // contract is reported as a failed generation and nothing is saved.
     const generatedAt = new Date().toISOString();
     await reportOperationProgress(base44, { operation_id: request_id, stage: 'writing_proposal' });
-    const attempt = await runProposalCopyGeneration({
+    const writer = premiumWriter(Deno.env.get('OPENAI_API_KEY'));
+    const attempt = await observeDocumentSpend(base44, writer, {
+      documentType: 'client_proposal', identity: ['create', request_id], stage: 'proposal_generation',
+      projectId: project_id, versionId: requestVersionId, accountId: effectiveAccountId, runtimeEnvironment,
+    }, () => runProposalCopyGeneration({
       automaticRedraft: true,
       editorialReview: true,
       proposal,
@@ -632,7 +637,7 @@ export default async function(req) {
       user,
       now: generatedAt,
       readEvidence: async () => suppliedSnapshots,
-      invokeLLM: premiumWriter(Deno.env.get('OPENAI_API_KEY')),
+      invokeLLM: writer,
       // The designer's own seating or layout alternatives, read from the images
       // they marked as options. They are a BRIEF for the writer, never published
       // copy: the writer's own prose is what the document prints.
@@ -648,7 +653,7 @@ export default async function(req) {
       // The Optional Design Notes the dealer approved in the wizard (already length and
       // privacy checked above), handed to the writer directly as professional context.
       designRationale: rationale,
-    });
+    }));
 
     if (!attempt.ok) {
       // A refusal read nothing, sent nothing and wrote nothing: the reason is the

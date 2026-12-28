@@ -32,7 +32,7 @@ export const MONITOR_LIMITS = Object.freeze({
   controlCheckEvery: 10,
 });
 
-export function createGuardianMonitor({ store, now = () => Date.now(), random = () => crypto.randomUUID(), assess = assessOccurrence }) {
+export function createGuardianMonitor({ store, now = () => Date.now(), random = () => crypto.randomUUID(), assess = assessOccurrence, monitorSpend = null }) {
   const isoAt = (ms) => new Date(ms).toISOString();
 
   /** Reads made once per run and shared by the occurrences that need them. */
@@ -197,7 +197,11 @@ export function createGuardianMonitor({ store, now = () => Date.now(), random = 
       };
       let stopped = null;
       let broke = false;
-      try { stopped = await work(progress); } catch { broke = true; }
+      let cost = null;
+      try {
+        stopped = await work(progress);
+        if (!stopped && monitorSpend) cost = await monitorSpend(async () => evaluateMonitorRun(await readControl()).allowed);
+      } catch { broke = true; }
 
       const outcome = broke ? 'failed' : stopped === 'guardian_paused' ? 'paused' : stopped ? 'blocked' : 'completed';
       const { assessed, skipped, failed, ...position } = progress;
@@ -213,7 +217,7 @@ export function createGuardianMonitor({ store, now = () => Date.now(), random = 
         failed_assessments: (state.failed_assessments || 0) + failed,
         last_run: { assessed, skipped, failed, duration_ms: now() - startedMs },
       });
-      return { outcome: kept ? outcome : 'lease_lost', assessed, skipped, failed };
+      return { outcome: kept ? outcome : 'lease_lost', assessed, skipped, failed, ...(cost ? { document_spend: cost } : {}) };
     },
 
     /** Guardian's own condition, derived from its records and the clock. */

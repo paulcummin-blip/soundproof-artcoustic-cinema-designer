@@ -86,6 +86,8 @@ export function normalizeFailureMechanism({
   page_path = '',
   validation_codes = [],
 } = {}) {
+  // A financial threshold is specific to a document, not a shared outage.
+  if (component === 'document_cost' && error_code === 'DOCUMENT_API_COST_EXCEEDED' && /^costdoc:[a-f0-9]{64}$/.test(detail)) return error_code + ':' + detail.slice(8);
   // HTTP 429 rate limit: the strongest evidence. When the HTTP status is
   // explicitly 429, the mechanism is the rate limit regardless of the
   // error code (DATA_REQUEST_FAILED, PROJECT_LOAD_FAILED, etc.).

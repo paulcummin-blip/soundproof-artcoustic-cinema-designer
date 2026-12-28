@@ -8,6 +8,7 @@ export function assessOccurrence(row = {}) {
     rule, finding, evidence, unknown, next,
     ...(correction ? { correction: correction[1].toLowerCase() === 'yes' ? 'Attempt recorded' : 'No attempt recorded' } : {})
   });
+  if (code === 'DOCUMENT_API_COST_EXCEEDED') return result('document_cost','Recorded writer spend exceeded the 50p document limit.', 'Aggregated token costs at a stated exchange reference exceeded the threshold.', 'The exact invoice cost and any missing usage remain unverified.', 'Compare the provider usage, prompt size, review and retry counts; do not alter engineering evidence.');
   // Older activity failures inherited a blocked flag from the generic
   // authentication code. Keep the alert, but distinguish inference from observation.
   if (code === 'AUTHENTICATION_CONTEXT_FAILED' && row.operation === 'recordAccountAccess' &&
