@@ -36,6 +36,7 @@ import { computeIncidentFingerprint } from './incidentFingerprint.js';
 import { FAILURE_TYPE } from './incidentMessages.js';
 import { classifyCause, determineUserImpact, readOperationDiagnostics } from './incidentDiagnostics.js';
 import { normalizeFailureMechanism, computeNotificationGroupKey } from './notificationGroupKey.js';
+import { FREQUENT, matchingRecurrences } from './recurrence.js';
 import {
   NOTIFICATION_ACTION,
   determineNotificationAction,
@@ -63,14 +64,31 @@ function determineSeverity(failureType) {
     case FAILURE_TYPE.UNEXPECTED_ERROR:
     case FAILURE_TYPE.PROVIDER_FAILED:
       return 'critical';
+    // Retryable and never published: alerts only when it recurs (see escalatesOnRecurrence).
     case FAILURE_TYPE.DRAFT_REJECTED:
-      return 'high';
     case FAILURE_TYPE.SECTION_MAPPING_FAILED:
       return 'medium';
     case FAILURE_TYPE.WRITER_REFUSAL:
       return 'low';
     default:
       return 'medium';
+  }
+}
+
+// The only failures held back from an immediate alert that a repeat must still raise.
+const escalatesOnRecurrence = ({ severity, error_code }) =>
+  severity === 'medium' && (error_code === 'UNHANDLED_REJECTION' || error_code === 'DRAFT_REJECTED');
+
+/** Matching failures in this group inside the window. Unreadable history never escalates. */
+async function countRecurrences(serviceClient, group, occurrence, now) {
+  try {
+    const found = await serviceClient.asServiceRole.entities.IncidentOccurrence.filter(
+      { incident_id: group.id }, '-timestamp', 200);
+    const rows = Array.isArray(found) ? found : found?.items || [];
+    return matchingRecurrences(occurrence, rows, now, group.resolved_at);
+  } catch (err) {
+    console.error(`[incidentRecorder] could not count recurrences: ${err?.message || err}`);
+    return 1;
   }
 }
 
@@ -375,10 +393,28 @@ async function recordIncidentOccurrence(serviceClient, details) {
   // 6. Re-read the group to get current state for notification decision.
   const currentGroup = await serviceClient.asServiceRole.entities.SystemHealthIncident.get(group.id);
 
+  // A repeated non-critical failure becomes alertable. The occurrence keeps its own severity.
+  let alertSeverity = severity;
+  let recurrenceNote = null;
+  if (escalatesOnRecurrence({ severity, error_code })) {
+    const count = await countRecurrences(serviceClient, currentGroup, {
+      occurrence_id: occurrenceId, runtime_environment: env, component, operation, error_code,
+      http_status: http_status || null, error_detail, diagnostic_summary, page_path, account_id,
+    }, now.getTime());
+    if (count >= FREQUENT) {
+      alertSeverity = 'high';
+      recurrenceNote = `Recurring: ${count} matching occurrences within 7 days.`;
+      if (SEVERITY_RANK[alertSeverity] > SEVERITY_RANK[currentGroup.highest_severity || severity]) {
+        await serviceClient.asServiceRole.entities.SystemHealthIncident.updateMany(
+          { id: group.id }, { $set: { highest_severity: alertSeverity } });
+      }
+    }
+  }
+
   // 7. Determine notification action.
   const action = determineNotificationAction(
     currentGroup,
-    { severity, runtime_environment: env, account_id },
+    { severity: alertSeverity, runtime_environment: env, account_id },
     now.getTime(),
   );
 
@@ -390,6 +426,24 @@ async function recordIncidentOccurrence(serviceClient, details) {
       created,
       occurrence_id: occurrenceId,
       notification_status: currentGroup.notification_status || 'skipped',
+    };
+  }
+
+  // An occurrence that will not be emailed never claims a notification slot.
+  if (!ALERT_SEVERITIES.has(alertSeverity) && (action !== NOTIFICATION_ACTION.REMINDER || alertSeverity === 'low')) {
+    if ((currentGroup.notification_status || 'pending') === 'pending') {
+      await serviceClient.asServiceRole.entities.SystemHealthIncident.updateMany(
+        { id: group.id },
+        { $set: { notification_status: 'skipped', notification_error: `Severity ${alertSeverity} does not warrant an alert` } },
+      );
+    }
+    return {
+      recorded: true,
+      reference: group.incident_reference,
+      incident_id: group.id,
+      created,
+      occurrence_id: occurrenceId,
+      notification_status: 'skipped',
     };
   }
 
@@ -436,8 +490,8 @@ async function recordIncidentOccurrence(serviceClient, details) {
   // 10. Send the alert email (fail-open).
   const notificationResult = await sendAlertNotification(serviceClient, {
     reference: group.incident_reference,
-    component, operation, severity,
-    diagnosticSummary: [runtime_environment && `Environment: ${runtime_environment}.`, diagnostic_summary, page_path && `Page: ${page_path}.`, error_detail && `Detail: ${error_detail}`, account_id && `Account ID: ${account_id}.`, project_id && `Project ID: ${project_id}.`, version_id && `Version ID: ${version_id}.`].filter(Boolean).join(' '),
+    component, operation, severity: alertSeverity,
+    diagnosticSummary: [recurrenceNote, runtime_environment && `Environment: ${runtime_environment}.`, diagnostic_summary, page_path && `Page: ${page_path}.`, error_detail && `Detail: ${error_detail}`, account_id && `Account ID: ${account_id}.`, project_id && `Project ID: ${project_id}.`, version_id && `Version ID: ${version_id}.`].filter(Boolean).join(' '),
     identity,
     user_blocked, workaround_available, cause_classification,
     environment: env, failure_mechanism: failureMechanism, error_code, action,

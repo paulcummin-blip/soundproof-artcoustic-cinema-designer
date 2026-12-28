@@ -94,6 +94,10 @@ export function clientFailureSeverity(operation, code, context = {}) {
     if (poll && (code === 'DATA_REQUEST_FAILED' || code === 'DATA_REQUEST_STALLED')) return 'low';
     if (operation === 'activity:recordAccountAccess' && code === 'DATA_REQUEST_FAILED') return 'low';
   }
+  // A rejection nothing handled says neither what was interrupted nor that anyone was
+  // affected. Unknown impact is medium: recorded, and alerted only if it recurs.
+  if (code === 'UNHANDLED_REJECTION' && context.userBlocked !== true &&
+      (operation === 'async-action' || operation === 'background:shared-project-list')) return 'medium';
   const isRequestFailure = code === 'DATA_REQUEST_FAILED' || code === 'DATA_REQUEST_STALLED';
   return isRequestFailure && isOptionalClientOperation(operation) ? 'low' : 'high';
 }

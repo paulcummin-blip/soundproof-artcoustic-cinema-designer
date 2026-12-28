@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getSharedListState, loadSharedSummaries, subscribeSharedProjects } from "@/components/state/sharedProjectStore";
 
 import { waitForDepartingEditingRelease } from "@/components/roomdesigner/useEditingControl";
+import { describeRejection, reportClientFailure } from "@/components/systemHealth/clientExperienceMonitor";
 
 // Current shared-project list outcome: idle | ok | unavailable | denied, plus
 // whether any projects still shown were only verified on an earlier retrieval.
@@ -17,6 +18,13 @@ export default function useSharedListState(enabled) {
       if (active && getSharedListState().epoch === epoch) return loadSharedSummaries();
     }).finally(() => {
       if (active && getSharedListState().epoch === epoch) setCheckedEpoch(epoch);
+    }).catch(error => {
+      // The loader reports its own unavailable or denied states. This keeps the
+      // evidence of anything unexpected instead of leaving it unhandled.
+      reportClientFailure({
+        code: "UNHANDLED_REJECTION", operation: "background:shared-project-list",
+        error, detail: describeRejection(error),
+      });
     });
     return () => { active = false; };
   }, [enabled, epoch]);
