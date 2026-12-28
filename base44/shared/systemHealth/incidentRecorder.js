@@ -430,7 +430,9 @@ async function recordIncidentOccurrence(serviceClient, details) {
   }
 
   // An occurrence that will not be emailed never claims a notification slot.
-  if (!ALERT_SEVERITIES.has(alertSeverity) && (action !== NOTIFICATION_ACTION.REMINDER || alertSeverity === 'low')) {
+  // Nor does an isolated rejection or draft become a reminder of an older alert.
+  if (!ALERT_SEVERITIES.has(alertSeverity) && (action !== NOTIFICATION_ACTION.REMINDER ||
+      alertSeverity === 'low' || escalatesOnRecurrence({ severity: alertSeverity, error_code }))) {
     if ((currentGroup.notification_status || 'pending') === 'pending') {
       await serviceClient.asServiceRole.entities.SystemHealthIncident.updateMany(
         { id: group.id },

@@ -1518,6 +1518,16 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 - One authority: `src/components/hooks/useScreenSizeReposition.js`.
 - **Enforced by** `test/screen01a-reposition.test.mjs`.
 
+## 27. Actionable health notifications (GUARDIAN-03, 28 December 2026)
+
+- A rejection nothing handled and a rejected proposal draft are recorded with unknown or
+  retryable impact and do not email alone. They escalate at three matching occurrences in
+  seven days, the same rule Guardian uses. Recent activity never establishes a cause.
+- Confirmed dealer blockage, engineering integrity, data loss and security failures keep
+  their immediate alerts. An occurrence that sends no email claims no notification slot.
+- **Enforced by** `base44/shared/systemHealth/recurrence.js`, `incidentRecorder.js` and
+  `test/guardian03-actionable-notifications.test.mjs`.
+
 ## 22. Client Proposal Method page (REPORT-06D, 26 December 2026)
 
 - "What makes great cinema sound?" (section identifier, METHOD, heading, two-column introduction, Spatial Resolution, Dynamic Range, Timbre Matching and A considered approach) occupies ONE complete A4 page in every Client Proposal that carries it. The following section starts on a fresh page.
