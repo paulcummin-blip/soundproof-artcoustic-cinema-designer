@@ -21,7 +21,7 @@ const physicalKey = (roomDims, physicsOptions, sources) => sources?.length ? JSO
 const choices = layout => `${layout.location}|${layout.front ?? ''}|${layout.rear ?? ''}`;
 const defaultPick = quantity => quantity === 4 ? {location:'both',front:'quarter',rear:'quarter'}
   : {location:'front',front:quantity === 1 ? 'centre' : 'quarter'};
-const quantityOrder = quantity => [quantity,...QUANTITIES.filter(q=>q!==quantity)];
+
 
 function knownSources(instances) {
   const sources = bassInputAdapter(instances);
@@ -41,6 +41,12 @@ function installedAlternatives(state, roomDims) {
       if (!base.some(i=>i.enabled!==false && i.legacyGroup===wall)) return [null];
       return installedWallPlacementOptions(base,wall,roomDims).options.map(([mode])=>mode);
     };
+    const baseSources = knownSources(base);
+    const baseFront = installedWallPlacementOptions(base,'front',roomDims).selected;
+    const baseRear = installedWallPlacementOptions(base,'rear',roomDims).selected;
+    // Prioritise the exact result of a quantity/location button press, including
+    // retained custom positions, rather than guessing a new preset.
+    if (baseSources) all.push({quantity,location,front:baseFront,rear:baseRear,sources:baseSources,preferred:true});
     for (const front of modes('front')) for (const rear of modes('rear')) {
       let next = base;
       if (front) next = applyPlacementPreset(next,'front',{placementMode:front},roomDims);
@@ -86,8 +92,8 @@ export function buildPlacementGuideCatalog(state, physicsOptions) {
   }
   const current = knownSources(state.subwooferInstances);
   if (!current) return null; // Unknown product: no reference geometry substitution.
-  const alternatives = installedAlternatives(state,roomDims).map(({quantity,location,front,rear,sources})=>entry(quantity,{location,front,rear},sources));
-  return {preliminary:false,current:entry(current.length,null,current),entries:alternatives};
+  const alternatives = installedAlternatives(state,roomDims).map(({quantity,location,front,rear,sources,preferred})=>({...entry(quantity,{location,front,rear},sources),preferred}));
+  return {preliminary:false,current:entry(current.length,{location: state.subwooferInstances.some(i=>i.enabled!==false&&i.legacyGroup==='front') ? (state.subwooferInstances.some(i=>i.enabled!==false&&i.legacyGroup==='rear')?'both':'front') : 'rear'},current),entries:alternatives};
 }
 
 export function resolvePlacementGuide(catalog, quantity, picks) {
@@ -98,8 +104,19 @@ export function resolvePlacementGuide(catalog, quantity, picks) {
   const current = catalog.preliminary ? (options.find(e=>pick&&matchesLayout(e.layout,pick)) ||
     options.find(e=>matchesLayout(e.layout,defaultPick(selectedQuantity))) || options[0]) : catalog.current;
   const layouts = catalog.preliminary ? {quantity,options:options.map(e=>e.layout),current:current?.layout || defaultPick(quantity)} : null;
-  // Active field first, then the remaining same-quantity choices, then all other
-  // feasible quantities. Field service deduplicates exact physical identities.
-  const ordered = quantityOrder(selectedQuantity).flatMap(q=>catalog.entries.filter(e=>e.quantity===q));
+  // Active field first, then likely immediate quantity changes and adjacent
+  // wall choices, then the rest. No variant is discarded or ranked acoustically.
+  const currentLocation = current?.layout?.location;
+  const quick = QUANTITIES.filter(q=>q!==selectedQuantity).flatMap(q=>{
+    const choices=catalog.entries.filter(e=>e.quantity===q);
+    const saved=picks?.[q];
+    if (catalog.preliminary) return [choices.find(e=>saved&&matchesLayout(e.layout,saved)) ||
+      choices.find(e=>matchesLayout(e.layout,defaultPick(q))) || choices[0]];
+    // Quantity buttons preserve location when possible; four always uses both.
+    return [choices.find(e=>e.preferred&&e.layout.location===(q===4?'both':q===1&&currentLocation==='both'?'front':currentLocation)) ||
+      choices.find(e=>e.preferred) || choices[0]];
+  }).filter(Boolean);
+  const same=catalog.entries.filter(e=>e.quantity===selectedQuantity);
+  const ordered=[...quick,...same.filter(e=>e.preferred),...same,...catalog.entries];
   return {current,keys:[...new Set([current?.key,...ordered.map(e=>e.key)].filter(Boolean))],layouts};
 }

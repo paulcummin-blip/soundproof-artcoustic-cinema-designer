@@ -18,6 +18,7 @@ test('all 39 offered preliminary layouts available without a single seat, RSP or
   assert.deepEqual([1,2,4].map(q=>c.entries.filter(e=>e.quantity===q).length),[8,22,9]);
   for(const q of [1,2,4]) {
     const r=resolvePlacementGuide(c,q,{});assert.equal(r.keys.length,39);
+    assert.deepEqual(new Set(r.keys.slice(0,3).map(k=>c.entries.find(e=>e.key===k).quantity)),new Set([1,2,4]));
     assert.equal(r.current.quantity,q);assert.ok(r.current.sources.every(s=>s.tuning.delayMs===0&&s.tuning.gainDb===0&&s.tuning.polarity===0));
     for(const choice of r.layouts.options) assert.deepEqual(resolvePlacementGuide(c,q,{[q]:choice}).current.layout,choice);
   }

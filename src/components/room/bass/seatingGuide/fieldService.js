@@ -10,6 +10,7 @@ const fields = new Map();
 const jobs = new Map();
 const seatDepths = new Map();
 const failed = new Set();
+const keyVersions = new Map();
 let wanted = [];
 let background = [];
 let seatTask = null;
@@ -18,11 +19,11 @@ let version = 0;
 let taskId = 0;
 
 export const subscribeFields = listener => { listeners.add(listener); return () => listeners.delete(listener); };
-export const fieldVersion = () => version;
+export const fieldVersion = key => keyVersions.get(key) ?? 0;
 export const getField = key => fields.get(key);
 export const fieldFailed = key => failed.has(key);
 export const getSeatDepth = (key, position) => seatDepths.get(`${key}|${JSON.stringify(position)}`);
-const emit = () => { version += 1; listeners.forEach(listener => listener()); };
+const emit = key => { keyVersions.set(key, ++version); bounded(keyVersions, 512); listeners.forEach(listener => listener()); };
 const bounded = (map, limit) => { while (map.size > limit) map.delete(map.keys().next().value); };
 
 function createWorker() {
@@ -33,13 +34,13 @@ function createWorker() {
     if (!task || data.id !== task.id) return;
     slot.task = null;
     if (data.values) task.done(data.values);
-    else { failed.add(task.setupKey); jobs.delete(task.setupKey); emit(); }
+    else { failed.add(task.setupKey); jobs.delete(task.setupKey); emit(task.setupKey); }
     pump();
   };
   slot.worker.onerror = () => {
     const task = slot.task;
     slot.task = null;
-    if (task) { failed.add(task.setupKey); jobs.delete(task.setupKey); emit(); }
+    if (task) { failed.add(task.setupKey); jobs.delete(task.setupKey); emit(task.setupKey); }
     slot.worker.terminate();
     workers = workers.filter(other => other !== slot);
   };
@@ -70,7 +71,7 @@ function fieldTask(setupKey) {
     job.pass += 1;
     job.next = 0;
     if (job.pass >= job.plan.passes.length) jobs.delete(setupKey);
-    emit();
+    emit(setupKey);
   }};
 }
 
@@ -115,7 +116,7 @@ export function checkSeats(setupKey, positions) {
   seatTask = {setupKey, points: missing, done: values => {
     values.forEach((value, i) => seatDepths.set(`${setupKey}|${JSON.stringify(missing[i])}`, value));
     bounded(seatDepths, SEAT_LIMIT);
-    emit();
+    emit(setupKey);
   }};
   pump();
 }

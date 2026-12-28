@@ -7,8 +7,9 @@ import {usePlacementGuideModel} from './usePlacementGuidePreparation';
 // ahead of time. The field depends on placement, not seating or ADI tuning.
 export default function useBassSeatingGuide(enabled,state,seats,range,movingSub) {
   const {current,preliminary,quantity,update}=usePlacementGuideModel(state);
-  useSyncExternalStore(subscribeFields,fieldVersion,fieldVersion);
   const key=enabled&&!movingSub?current?.key:null;
+  const readVersion=()=>fieldVersion(key);
+  useSyncExternalStore(subscribeFields,readVersion,readVersion);
   const field=key?getField(key):null;
   const positions=key?(seats||[]).map(listenerPosition):[];
   const seatKey=JSON.stringify(positions);

@@ -54,13 +54,15 @@ export function prepareExactRoomPreviewTransferEvaluator({
     sources.every(source => tuningKey(source) === tuningKey(sources[0]));
   let field = prepared;
   if (summed && prepared.nSources > 1) {
+    if (!summedField) {
     const coupling = new Float64Array(prepared.nModes);
     for (let source = 0; source < prepared.nSources; source++) {
       for (let mode = 0; mode < prepared.nModes; mode++) {
         coupling[mode] += prepared.sourceModeCoupling[source * prepared.nModes + mode];
       }
     }
-    summedField ||= { ...prepared, nSources: 1, sourceModeCoupling: coupling };
+    summedField = { ...prepared, nSources: 1, sourceModeCoupling: coupling };
+    }
     field = summedField;
   }
   const batch = evaluateReceiversFromPreparedField(field, listeners.map(listener => ({
