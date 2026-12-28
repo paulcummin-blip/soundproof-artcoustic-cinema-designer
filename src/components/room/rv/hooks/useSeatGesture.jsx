@@ -65,7 +65,6 @@ export function useSeatGesture({ handleMouseDown, handleMouseMove, handleMouseUp
       handlersRef.current.handleMouseDown?.({
         preventDefault() {}, stopPropagation() {},
         clientX: pending.startX, clientY: pending.startY,
-        seatScope: 'row',
         pointerId: pending.pointerId, pointerType: pending.pointerType,
         button: 0, buttons: moveEvent.buttons, isPrimary: true,
         target: pending.target, currentTarget: pending.target,

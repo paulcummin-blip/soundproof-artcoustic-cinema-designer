@@ -1507,7 +1507,7 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 
 ## 25. Direct movement of seats and subwoofers (SEAT-10K, 27 December 2026)
 
-- Dragging any seat, selected or not, with the Guide on or off, moves its whole row and preserves seat spacing and alignment. Seats are never repositioned individually; selecting one is for the HUD and performance assessment only. A released row, and every other row, holds its position through later rebuilds (SEAT-10N, 28 December 2026).
+- Dragging any seat moves all seats together, preserving seat spacing and relative row positions. Neither seats nor rows move independently by dragging. Selecting a seat is for the HUD and performance assessment only. The Bass Seating Guide is a visual overlay and never alters seating interaction, positioning rules or controls (SEAT-10Q, 28 December 2026; supersedes SEAT-10K and SEAT-10N seat movement).
 - In Front Elevation a vertical drag changes only the held subwoofer's height. Horizontal pairing remains, and Side Elevation still adjusts the group's height.
 - **Enforced by** `test/seat10k-interaction.test.mjs`.
 

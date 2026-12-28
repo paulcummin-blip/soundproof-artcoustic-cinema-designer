@@ -275,14 +275,11 @@ export function useMouseDownHandler({
         // against these frozen values — never against live (already-updated) seat y.
         if (seatDragStartRef) {
           const seats = Array.isArray(seatingPositions) ? seatingPositions : [];
-          const row = seats.find(s => s.id === id)?.rowNumber ?? 1;
-          const moving = e.seatScope === 'row' ? seats.filter(s => (s.rowNumber ?? 1) === row) : seats;
           seatDragStartRef.current = {
             seatId: id,
-            scope: e.seatScope,
             startCursorY: cursorRoom.y,
             baselineYById: Object.fromEntries(
-              moving.map(s => [s.id, Number(s.y ?? s.position?.y ?? 0)])
+              seats.map(s => [s.id, Number(s.y ?? s.position?.y ?? 0)])
             ),
           };
         }

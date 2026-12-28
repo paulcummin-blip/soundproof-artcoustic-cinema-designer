@@ -1,4 +1,4 @@
-// SEAT-10N: whole-row seat moves. SEAT-10K: independent subwoofer heights.
+// SEAT-10Q: whole-block seat moves. SEAT-10K: independent subwoofer heights.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +7,6 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { useSeatGesture } from '@/components/room/rv/hooks/useSeatGesture';
 import { useMouseDownHandler } from '@/components/room/rv/hooks/useMouseDownHandler';
 import { useSeatDragHandler } from '@/components/room/rv/hooks/useSeatDragHandler';
-import { useSeatingRebuild } from '@/components/hooks/useSeatingRebuild';
 import { useElevationDragHandlers } from '@/components/roomdesigner/hooks/useElevationDragHandlers';
 
 const read = path => fs.readFileSync(path, 'utf8');
@@ -55,35 +54,13 @@ function drag({ selectFirst }) {
   return draft.current.map(s => Number(s.y.toFixed(3)));
 }
 
-test('selected and unselected seats both move the whole row, never another row', () => {
-  for (const selectFirst of [true, false]) assert.deepEqual(drag({ selectFirst }), [3.4, 3.4, 3.4, 3.4, 4.8, 4.8, 4.8, 4.8]);
-  assert.doesNotMatch(read('src/components/room/rv/hooks/useSeatGesture.jsx'), /guideActive|'single'/);
+test('dragging any seat, selected or not, moves all seats and keeps row spacing', () => {
+  for (const selectFirst of [true, false]) assert.deepEqual(drag({ selectFirst }), [3.4, 3.4, 3.4, 3.4, 5.2, 5.2, 5.2, 5.2]);
 });
 
-// After Reset Room, a change to the stored row position rebuilds the layout.
-test('a released row holds every row in place through a rebuild', () => {
-  for (const movedRow of [1, 2]) {
-    const appState = {
-      isHydrated: true, isProjectHydrationReady: true, activeVersionId: 'v', seatingPositions: two(),
-      seatingBlockOffset: 3, rowCentersM: [3, 4.8], mlpY_m: 3, roomResetEpoch: 1, rspMode: 'auto_from_screen',
-      screen: { visibleWidthInches: 100 }, screenFrontPlaneM: 0.1,
-      setSeatingPositions: next => { appState.seatingPositions = typeof next === 'function' ? next(appState.seatingPositions) : next; },
-      setRowCentersM: next => { appState.rowCentersM = next; },
-    };
-    globalThis.window = { location: { pathname: '/', search: '' }, addEventListener() {}, removeEventListener() {} };
-    const update = mount(() => useSeatingRebuild({
-      appState, resolvedProjectId: 'p', loadState: { phase: 'loaded' }, seatingConfigEpoch: 0,
-      seatingLoadedEpochRef: { current: 0 }, didUserRequestResetRef: { current: false },
-      _seatsPerRowByRow: [4, 4], _seatSpacing: 0.6, _rowSpacingM: 1.8, seatingArrangementBasis: 'front',
-      stableDimensions: { width: 4.5, length: 6 },
-    }));
-    const moved = two().map(s => ({ ...s, y: s.rowNumber === movedRow ? s.y + 0.4 : s.y, positionSource: 'user' }));
-    const expected = moved.map(s => Number(s.y.toFixed(3)));
-    appState.setSeatingPositions(moved);
-    appState.seatingBlockOffset = moved[0].y;
-    appState.rowCentersM = [moved[0].y, moved[4].y];
-    update();
-    assert.deepEqual(appState.seatingPositions.map(s => Number(s.y.toFixed(3))), expected);
+test('seat movement has no Bass Seating Guide branch', () => {
+  for (const file of ['rv/hooks/useSeatGesture.jsx', 'rv/hooks/useMouseDownHandler.jsx', 'rv/hooks/useSeatDragHandler.jsx', 'RoomVisualisation.jsx']) {
+    assert.doesNotMatch(read(`src/components/room/${file}`), /guideActive|seatScope|onGuideSeatCommit/);
   }
 });
 

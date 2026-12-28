@@ -2293,7 +2293,6 @@ function RoomDesignerWithState() {
                   screen={_screen}
                   onSetSpeakers={setSpeakers}
                   onSetSeatingPositions={appState?.setSeatingPositions}
-                  onGuideSeatCommit={() => { seatingLoadedEpochRef.current = seatingConfigEpoch; }}
                   onSetFrontSubs={appState?.setFrontSubsCfg} onSetRearSubs={appState?.setRearSubsCfg}
                   onScreenPlaneYChange={(y) => _setScreen?.((prev) => ({ ...prev, screenPlaneY_m: y }))}
                   overlays={overlaysForRendering}

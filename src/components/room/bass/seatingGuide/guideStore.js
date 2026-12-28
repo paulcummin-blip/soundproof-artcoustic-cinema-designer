@@ -5,7 +5,7 @@ import { useActiveProjectId } from '@/components/state/project-session';
 // Overlays menu, the plan and the Seating Layout panel. A per-project browser
 // preference only: never part of a saved design, report or engineering result.
 const STORAGE_KEY = 'b44_bass_guide_settings_v1';
-const DEFAULTS = Object.freeze({ enabled: false, quantity: 2, range: 'standard' });
+const DEFAULTS = Object.freeze({ enabled: false, quantity: 2, range: 'focus' });
 const listeners = new Set();
 let all = null;
 
