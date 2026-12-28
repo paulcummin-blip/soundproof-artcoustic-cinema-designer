@@ -81,9 +81,15 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
       reasoning: result.provider ? result.provider.reasoning_effort : PREMIUM_WRITER.reasoning,
       reasoning_dropped: result.provider?.reasoning_dropped === true,
       duration_ms: result.provider?.duration_ms ?? null,
+      provider_response_id: result.provider?.response_id ?? null,
+      // COST-01: numbers only, never prompt or customer text. Missing fields
+      // remain unknown rather than being misreported as zero usage.
+      request_prompt_chars: String(request.prompt ?? '').length,
       usage: usage ? {
         input_tokens: usage.input_tokens ?? null,
         output_tokens: usage.output_tokens ?? null,
+        cached_input_tokens: usage.input_tokens_details?.cached_tokens ?? null,
+        cache_write_tokens: usage.input_tokens_details?.cache_write_tokens ?? null,
         reasoning_tokens: usage.output_tokens_details?.reasoning_tokens ?? null,
       } : null,
       failure: null,
