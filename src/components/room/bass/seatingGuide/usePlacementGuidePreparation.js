@@ -2,6 +2,7 @@ import {useEffect,useMemo} from 'react';
 import {useOptionalSharedBassResults} from '@/components/room/bass/bassResultsStore';
 import {useGuideSettings,publishGuideLayouts} from './guideStore';
 import {buildPlacementGuideCatalog,resolvePlacementGuide} from './placementGuideCatalog';
+import {watchDiscovery} from './discoveryService';
 import {wantFields} from './fieldService';
 
 // Only physical inputs are watched. Neither ADI tuning nor seats/RSP can
@@ -27,6 +28,8 @@ export default function PlacementGuidePreparation({state}) {
   const {current,keys,layouts}=usePlacementGuideModel(state);
   const key=current?.key ?? null;
   const all=JSON.stringify(keys);
+  const discoveryKeys=JSON.stringify([...keys].sort());
+  useEffect(()=>watchDiscovery(JSON.parse(discoveryKeys)),[discoveryKeys]);
   const layoutJson=layouts?JSON.stringify(layouts):null;
   const visible=Boolean(state?.showRoomModesOverlay);
   useEffect(()=>{publishGuideLayouts(layoutJson);},[layoutJson]);

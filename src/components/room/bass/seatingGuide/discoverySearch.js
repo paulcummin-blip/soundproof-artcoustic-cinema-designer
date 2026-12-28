@@ -102,7 +102,10 @@ export function discover({standards,roomDims,physicsOptions,z},report=()=>{}) {
     return {zone,sources:list,field};
   }
   const standardKeys=new Set(standards.map(s=>identity(s.sources)));
-  const standard=standards.map(s=>({...full(s.sources,s.field),layout:s.layout})).sort(rankAreas)[0];
+  const standard=standards.map((s,i)=>{
+    if(!s.field?.complete) report({phase:'baseline',index:i+1,total:standards.length});
+    return {...full(s.sources,s.field),layout:s.layout};
+  }).sort(rankAreas)[0];
   if(!standard) throw Error('No comparison available');
   const candidates=positions(roomDims);
   const screen=makeScreen(roomDims,physicsOptions,candidates,z,report);
