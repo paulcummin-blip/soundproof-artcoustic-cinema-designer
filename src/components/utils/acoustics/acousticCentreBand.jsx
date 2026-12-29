@@ -121,7 +121,9 @@ export function calculateLcrAcousticCentreBand({
   const conflict = earHeight > imageMiddleThirdTopM + 1e-9;
   const maxHeightM = imageMiddleThirdTopM;
   const minHeightM = conflict ? imageMiddleThirdBottomM : Math.min(maxHeightM, Math.max(earHeight, imageMiddleThirdBottomM));
-  const idealHeightM = conflict ? maxHeightM : (minHeightM + maxHeightM) / 2;
+  const midpoint = (minHeightM + maxHeightM) / 2;
+  const lowCm = Math.ceil(minHeightM*100-1e-8), highCm = Math.floor(maxHeightM*100+1e-8);
+  const idealHeightM = conflict ? (lowCm <= highCm ? highCm/100 : maxHeightM) : midpoint;
   let status;
   if (conflict) {
     status = "review";
