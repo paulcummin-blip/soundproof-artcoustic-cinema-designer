@@ -63,6 +63,15 @@ test('invalid metadata stays unknown, milliseconds take priority, no unsafe stri
   assert.equal(d.reset_requests,undefined);
   assert.equal(readWriterLimit({status:429,headers:{get(){throw Error('test')}}},null).reason,'unknown');
 });
+test('a wait suggested only in the error is numeric and never overrides a header',()=>{
+  const p={error:{code:'rate_limit_exceeded',message:'Private context. Please try again in 2.25s.'}};
+  const info=readWriterLimit({status:429},p);
+  assert.equal(info.retry_after_ms,2250);
+  assert.equal(info.retry_source,'provider_hint');
+  assert.doesNotMatch(JSON.stringify(info),/Private context/);
+  assert.equal(readWriterLimit({status:429,headers:new Headers({'retry-after':'8'})},p).retry_after_ms,8000);
+  assert.equal(readWriterLimit({status:429},{error:{...p.error,code:'insufficient_quota'}}).retry_after_ms,null);
+});
 test('limits stay local to the failed writer and clear on a new call',async()=>{
   let n=0;
   const a=reportWriter('sk-test-key',async()=>({ok:false,status:++n===1?429:503,json:async()=>null}));
