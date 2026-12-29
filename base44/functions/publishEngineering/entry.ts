@@ -1,5 +1,5 @@
-import { SUBWOOFER_BASS_CAPABILITIES } from "../../../src/components/data/subwooferBassCapabilities.js";
-import { normaliseModelKey } from "../../../src/components/utils/modelKeyNormaliser.js";
+import { SUBWOOFER_BASS_CAPABILITIES } from "../../shared/subwooferBassCapabilities.js";
+import { normaliseModelKey } from "../../shared/modelKeyNormaliser.js";
 import { retainForSelection, selectVerifiedPublication } from '../../shared/ownedPublicationSelection.js';
 import { PUBLICATION_CONTRACT_VERSION, buildAtomicParameterIndex, auditPublicationContract } from '../../shared/engineeringPublicationContract.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';

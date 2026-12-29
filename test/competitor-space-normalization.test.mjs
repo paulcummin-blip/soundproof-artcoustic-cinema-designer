@@ -119,7 +119,7 @@ test('independent fields take precedence over legacy field', () => {
 const read = p => fs.readFileSync(p, 'utf8');
 const strip = s => s.replace(/^import .*;\s*$/gm, '').replace(/^export default .*;\s*$/gm, '').replace(/\bexport /g, '');
 const ctx = vm.createContext({ normalizeCompetitor, competitorMetaForComparison, console: { log() {}, warn() {} }, React: { useMemo: f => f() }, logRp22SplDiagnostic() {}, SUBWOOFER_BASS_CAPABILITIES: Object.fromEntries(['sub1-12', 'sub2-12', 'sub3-12', 'sub4-12'].map(k => [k, { frequencyResponseCurve: [] }])) });
-for (const p of ['src/components/data/speakerData.jsx', 'src/components/utils/modelKeyNormaliser.js', 'src/components/models/speakers/registry.jsx', 'src/components/utils/spl/speakerSplMeta.js', 'src/components/utils/spl/centralSplEngine.jsx', 'src/components/report/technical/roomParameterLevelAuthority.js', 'src/components/utils/rp22/resolveRp22DesignValue.js', 'src/components/hooks/useAllSeatSplMetrics.jsx']) vm.runInContext(strip(read(p)), ctx);
+for (const p of ['src/components/data/speakerData.jsx', 'base44/shared/modelKeyNormaliser.js', 'src/components/models/speakers/registry.jsx', 'src/components/utils/spl/speakerSplMeta.js', 'src/components/utils/spl/centralSplEngine.jsx', 'src/components/report/technical/roomParameterLevelAuthority.js', 'src/components/utils/rp22/resolveRp22DesignValue.js', 'src/components/hooks/useAllSeatSplMetrics.jsx']) vm.runInContext(strip(read(p)), ctx);
 const page = read('src/pages/SPLCalculator.jsx');
 vm.runInContext(page.slice(page.indexOf('function numeric('), page.indexOf('function Rp22Pill(')), ctx);
 vm.runInContext(page.slice(page.indexOf('function firstValue('), page.indexOf('function SpeakerRow(')), ctx);

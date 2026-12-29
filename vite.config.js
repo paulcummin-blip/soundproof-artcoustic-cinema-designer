@@ -46,6 +46,7 @@ export default defineConfig(({ command }) => ({
 // remains intact. This is the same browser bundling used by production.
 function publicSharedEntries() {
   const entries = new Set([
+    "subwooferBassCapabilities", "modelKeyNormaliser",
     "briefRelevance", "noAiCommentaryAuthority", "narrativePriorityAuthority", "canonicalParameterWeights",
     "reportEvidenceFingerprint", "pinnedReportEvidenceParity", "seatingBoundaryPrinciple",
     "strengthImportance", "strengthStories", "strengthStoryEvidence",
