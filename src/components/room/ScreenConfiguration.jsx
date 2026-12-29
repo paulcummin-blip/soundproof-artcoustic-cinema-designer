@@ -20,7 +20,7 @@ import LengthField from "@/components/units/LengthField";
 import useMeasurementUnit from "@/components/hooks/useMeasurementUnit";
 import DisplayTypeSelector from "./DisplayTypeSelector";
 import { DISPLAY_TYPE_PROJECTOR, isTvDisplay } from "@/components/models/screen/displayTypeAuthority";
-import { resolveScreenFrameGeometry } from "@/components/models/screen/screenFrameGeometry";
+import { resolveScreenFrameGeometry, screenFrameClearances } from "@/components/models/screen/screenFrameGeometry";
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
 
 export default function ScreenConfiguration(props) {
@@ -366,7 +366,7 @@ export default function ScreenConfiguration(props) {
         </div>
 
         <ScreenSizeRecommendations screen={screenData} rows={seatingRowsLive} planeM={screenFrontPlaneM}
-          room={dimensions} onApply={onScreenChange} disabled={disabled || liveDrag?.active} />
+          room={dimensions} formatLength={fmt} onApply={onScreenChange} disabled={disabled || liveDrag?.active} />
 
         {/* MANUAL OVERRIDE — quiet toggle row */}
         <div>
@@ -604,14 +604,8 @@ export default function ScreenConfiguration(props) {
                 // position the elevation drawing places the top of the frame at.
                 const totalHeight = screenFrame.frameTopM;
 
-                const widthClearance = roomWidth - screenWidth;
-                const heightClearance = roomHeight - totalHeight;
-
-                const widthWarning = widthClearance < 0;
-                const widthCaution = !widthWarning && widthClearance < 0.40;
-
-                const heightWarning = heightClearance < 0;
-                const heightCaution = !heightWarning && heightClearance < 0.20;
+                const { widthClearance, heightClearance, widthWarning, widthCaution,
+                  heightWarning, heightCaution } = screenFrameClearances(screenFrame, roomWidth, roomHeight);
 
                 const hasAnyAlert = widthWarning || widthCaution || heightWarning || heightCaution;
 

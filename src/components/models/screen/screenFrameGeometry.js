@@ -87,3 +87,16 @@ export function screenFrameRoomFit(geometry, roomHeightM) {
     fits: ceilingOverflowM <= 0 && floorOverflowM <= 0,
   };
 }
+/** Existing Screen Setup installation cautions, shared with candidate previews.
+ * A caution is advisory; only actual physical overflow is a failed fit. */
+export function screenFrameClearances(geometry, roomWidthM, roomHeightM) {
+  const widthClearance = Number(roomWidthM) - geometry.overallWidthM;
+  const heightClearance = Number(roomHeightM) - geometry.frameTopM;
+  const widthWarning = widthClearance < 0;
+  const heightWarning = heightClearance < 0;
+  return {
+    widthClearance, heightClearance, widthWarning, heightWarning,
+    widthCaution: !widthWarning && widthClearance < 0.40,
+    heightCaution: !heightWarning && heightClearance < 0.20,
+  };
+}

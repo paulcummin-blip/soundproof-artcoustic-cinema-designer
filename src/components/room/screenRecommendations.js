@@ -1,6 +1,6 @@
 // Pure SCREEN-01 candidate assessment using the existing screen and RP23 authorities.
 import { WIDTH_PRESETS } from "@/components/data/screenSizes";
-import { resolveScreenFrameGeometry, screenFrameRoomFit } from "@/components/models/screen/screenFrameGeometry";
+import { resolveScreenFrameGeometry, screenFrameRoomFit, screenFrameClearances } from "@/components/models/screen/screenFrameGeometry";
 import { applyManualOverrideToScreen, computeManualDimensions, TV_PRESET_DIAGONAL_INCHES, TV_PRESET_KEY_TO_INCHES } from "@/components/models/screen/resolveEffectiveScreen";
 import { isTvDisplay, savedDiagonalInches } from "@/components/models/screen/displayTypeAuthority";
 import { rp23DisplayAngleDeg, rp23LevelForAngleDeg } from "@/components/utils/viewingAngleUtils";
@@ -75,7 +75,7 @@ function evaluate(screen, rows, planeM, room, current) {
   const referenceAngle=2*Math.atan(frame.viewableWidthM/2/(center-planeM))*180/Math.PI;
   const inches=frame.viewableWidthM/.0254;
   const tv=isTvDisplay(screen);
-  return {screen,frame,rows:metrics.rows,levels,fits,current,referenceAngle,targetDelta:Math.abs(referenceAngle-57.5),
+  return {screen,frame,clearances:screenFrameClearances(frame,width,height),rows:metrics.rows,levels,fits,current,referenceAngle,targetDelta:Math.abs(referenceAngle-57.5),
     label:tv ? Math.round(savedDiagonalInches(screen))+'″ TV' : Number(inches.toFixed(1))+'″',
     widthInches:inches,valid:metrics.rows.every(r=>r.valid)&&Number.isFinite(referenceAngle)&&center>planeM};
 }
