@@ -102,7 +102,9 @@ export async function documentTranslation({ body, access, user, source, store, w
         planBatches,referenceOnly,readParts:async(key,count)=>Array(count).fill(null)});
       const repeat=await simulate(false);
       const comparison=await simulate(true);
-      return {repeat:repeat.cost, similar:comparison.cost, existing:Boolean(await latest())};
+      const cold = await translationPlan({master,store,user:null,locale,revision,terms,identities,
+        planBatches,readParts:async(key,count)=>Array(count).fill(null)});
+      return {repeat:repeat.cost, similar:comparison.cost, cold:cold.cost, existing:Boolean(await latest())};
     }
     case 'revision': {
       const [row] = await readTranslationHistory(store, master, locale, body.revision_id);

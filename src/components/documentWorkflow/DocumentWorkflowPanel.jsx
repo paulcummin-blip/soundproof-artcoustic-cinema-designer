@@ -369,7 +369,7 @@ export default function DocumentWorkflowPanel({
         </div>
       )}
       {user?.role === 'admin' && <p className="text-xs text-[#625143]">
-        Typical English API cost per single design · Technical Report 26p · Client Proposal 26p · 50p limit each. Opening a saved PDF is free.
+        Example English API cost for one design · Technical Report 26p · Client Proposal 26p · 50p limit each. Opening a saved PDF is free.
       </p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <DocumentCard

@@ -67,7 +67,7 @@ function failureCode(result) {
  */
 export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 'Premium writer', authorship = true } = {}) {
   const calls = [];
-  const write = async (request) => {
+  const execute = async (request) => {
     const schema = request.response_json_schema || null;
     rememberWriterLimit(write, null);
     const prompt = (authorship ? `${request.prompt}\n\n${DESIGNER_AUTHORSHIP_RULE}` : request.prompt) + (schema ? '' : COPY_NOTE);
@@ -125,6 +125,15 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
     }
     return schema ? output : String(output.text || '');
   };
+  // Parallel work on a single document must see the preceding request's usage.
+  let tail = Promise.resolve();
+  const write = request => {
+    if (!write.reserveBudget) return execute(request);
+    const next = tail.then(() => execute(request));
+    tail = next.then(() => undefined, () => undefined);
+    return next;
+  };
+  write.waitForUsage = () => tail;
   write.identity = PREMIUM_WRITER;
   write.calls = calls;
   return write;

@@ -88,6 +88,7 @@ export async function observeDocumentSpend(base44, writer, metadata, work) {
   }
   try { result = await work(); return result; }
   finally {
+    if (guard) await writer.waitForUsage?.();
     if (writer.calls?.length) {
       try {
         const m = typeof metadata === 'function' ? metadata(result) : metadata;

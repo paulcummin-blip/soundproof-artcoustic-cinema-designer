@@ -5,7 +5,13 @@ import { validateTranslation } from './validateTranslation.js';
 import { digest } from './documentSource.js';
 
 const withoutMarkers = s => s.replace(/\[\[\/?\d+\/?\]\]/g,'').replace(/\s+/g,' ').trim();
-const isStandard = text => STANDARD_ENGLISH.has(withoutMarkers(text));
+// These are print templates. Only an identical complete heading can be reused.
+// No number, rating or product is ever substituted into a prior translation.
+const heading = /^(?:(?:Row|Seat|ROW) [1-9]\d?(?: - Seat [1-9]\d?)?|RP22 Parameter (?:[1-9]|1\d|2[01])|L[1-4] (?:Yes|No|N\/A)|(?:Below|no lower than) L[1-4]|Level [1-4] design assumption|(?:Does not achieve Level 1|Level 4 is assigned by Sound Proof for this parameter\.)|ASDR · Weight \d{1,2} · (?:Room contribution|Contribution) -?\d{1,3} points|Level [1-4] for (?:the speaker configuration|the angle between adjacent surround loudspeakers|level matching between the (?:screen channels|surround loudspeakers)|dynamic capability for the screen channels|LFE capability at the reference position|response variance across the (?:screen|surround and overhead) channels|bass extension in the room|bass consistency between seats)\.)$/;
+const isStandard = text => {
+  const plain = withoutMarkers(text);
+  return STANDARD_ENGLISH.has(plain) || heading.test(plain);
+};
 const read = async (store, filter) => {
   const page = await store.AdiTranslationRevision.filter(filter, '-created_date', 12);
   const rows = Array.isArray(page) ? page : page?.items;

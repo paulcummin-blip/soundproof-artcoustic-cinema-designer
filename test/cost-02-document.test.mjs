@@ -162,3 +162,26 @@ test('holds carry no dealer data and have no client read or write access',()=>{
  assert.deepEqual(Object.keys(schema.properties),['document_key','active']);
  for(const key of ['create','read','update','delete']) assert.equal(schema.rls[key].user_condition.role,'__service_role_only__');
 });
+
+test('parallel parts of the same writer share the full cost of preceding calls',async()=>{
+  const {run,spend,paid,hold}=fixture();
+  const results=await run(w=>Promise.allSettled(Array.from({length:7},()=>ask(w))));
+  assert.ok(results.some(r=>r.status==='rejected'));
+  assert.ok(paid.length>1&&paid.length<7);
+  assert.equal(hold.rows.length,1);
+  assert.equal(hold.rows[0].active,false);
+  assert.equal(spend.rows[0].calls.length,paid.length);
+  assert.ok(estimateDocumentSpend(spend.rows).estimated_pence<=50);
+});
+
+test('only exact approved print labels can transfer, never similar figures or free text', async()=>{
+  const {approvedPassages}=await import('../base44/shared/international/documentTranslation/reuse.js');
+  const row={id:'record',document_id:'report',account_id:'account',master_locale:'en-GB',document_type:'technical',
+    project_id:'original',actor_id:'owner',locale:'da',glossary_revision:'one',status:'approved',approved_at:'today',
+    master_revision:'accepted',source_revision:'1',master_sections:{a:'Row 1 - Seat 2',b:'Row 1 - Seat 2 for client',c:'RP22 Parameter 3',d:'Seat 3'},
+    sections:{a:'Række 1 - Plads 2',b:'Række 1 - Plads 2 til kunde',c:'RP22-parameter 3',d:'Plads 4'}};
+  const items=['Row 1 - Seat 2','Row 2 - Seat 2','Row 1 - Seat 2 for client','RP22 Parameter 3','Seat 3'].map((english,id)=>({id,english}));
+  const matches=await approvedPassages({store:{AdiTranslationRevision:{filter:async()=>[row]}},master:{accountId:'account',type:'technical',projectId:'new'},
+    locale:'da',revision:'one',terms:{},identities:[],user:{id:'owner'},items,referenceOnly:true});
+  assert.deepEqual(matches,{0:'Række 1 - Plads 2',3:'RP22-parameter 3'});
+});

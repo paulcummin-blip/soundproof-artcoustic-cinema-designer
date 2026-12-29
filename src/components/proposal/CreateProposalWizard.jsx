@@ -1060,7 +1060,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
             />
           </div>
           <p className="text-sm text-[#8A8477] mb-4 leading-relaxed">
-            {user?.role === 'admin' && <span className="block">Estimated API cost for a typical single design 26p · 50p limit per document.</span>}
+            {user?.role === 'admin' && <span className="block">Example English API cost for one design 26p · 50p limit per document.</span>}
             Generate to create the proposal and open the editor. A complete first draft will be
             written from the current Technical Report data for the selected versions.
           </p>
