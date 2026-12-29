@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDocumentSpend, monitorDocumentSpend, reportSpendIdentity, proposalSpendIdentity, observeDocumentSpend } from '../base44/shared/guardian/documentSpend.js';
+import { readFileSync } from "node:fs";
+import { runtimeForSpend, estimateDocumentSpend, monitorDocumentSpend, reportSpendIdentity, proposalSpendIdentity, observeDocumentSpend } from '../base44/shared/guardian/documentSpend.js';
 import { normalizeFailureMechanism } from '../base44/shared/systemHealth/notificationGroupKey.js';
 const call = (i,o,id,c=0,w=0,r=0) => ({requested_model:'gpt-6.3-astra',returned_model:'gpt-6.3-astra',provider_response_id:id,explicit_no_breakpoints:true,usage:{input_tokens:i,output_tokens:o,cached_input_tokens:c,cache_write_tokens:w,reasoning_tokens:r}});
 const estimate = (...calls) => estimateDocumentSpend([{calls}]);
@@ -58,4 +59,16 @@ test('combined report stages and corrections cross threshold, distinct document 
   assert.equal((await monitorDocumentSpend(store)).alerted,0);assert.equal(attempts.length,3);
   assert.notEqual(normalizeFailureMechanism({component:'document_cost',error_code:'DOCUMENT_API_COST_EXCEEDED',detail:'costdoc:'+key}),normalizeFailureMechanism({component:'document_cost',error_code:'DOCUMENT_API_COST_EXCEEDED',detail:'costdoc:'+key2}));
 });
-
+test('Technical Report usage and incidents follow the same environment for initial, rewrite and commentary paths',()=>{
+  const classify=origin=>runtimeForSpend({headers:new Headers(origin?{origin}: {})});
+  assert.equal(classify('https://preview-sandbox.example.invalid'),'preview');
+  assert.equal(classify('https://app.example.invalid'),'production');
+  assert.equal(classify(null),'production');
+  for(const name of ['generateReportDesignIntent','generateReportProductCommentary']){
+    const source=readFileSync(new URL('../base44/functions/'+name+'/entry.ts',import.meta.url),'utf8');
+    assert.ok(source.includes('const reportEnvironment = runtimeForSpend(req);'));
+    assert.ok(source.includes('runtimeEnvironment: reportEnvironment'));
+    assert.ok(source.includes('runtime_environment: reportEnvironment'));
+    if(name==='generateReportDesignIntent')assert.equal(source.split('writer: coreInput.invokeLLM, reportEnvironment });').length-1,2);
+  }
+});

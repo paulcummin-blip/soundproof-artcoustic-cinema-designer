@@ -27,10 +27,12 @@ export default async function(req) {
     }
     const accountId = accessContext.user?.account_id || accessContext.account?.id || null;
     const writer = premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Product commentary writer', authorship: false });
+    // Use one environment for usage and failure records. Report actions have no client environment selector.
+    const reportEnvironment = runtimeForSpend(req);
     let spendSnapshot = null, spendProject = null;
     const result = await observeDocumentSpend(base44, writer, () => ({
       documentType: 'technical_report', identity: reportSpendIdentity(spendSnapshot), stage: 'product_commentary',
-      projectId: project_id, versionId: version_id, accountId: spendProject?.account_id || accountId, runtimeEnvironment: runtimeForSpend(req, body),
+      projectId: project_id, versionId: version_id, accountId: spendProject?.account_id || accountId, runtimeEnvironment: reportEnvironment,
     }), async () => writeProductCommentary({
       onSpendSnapshot: (snapshot, project) => { spendSnapshot = snapshot; spendProject = project; },
       entities: await sharedReportNarrativeAccess(base44, user, body, true),
@@ -46,7 +48,7 @@ export default async function(req) {
     const rules = (result.refusals || []).map((row) => `${row.subject}:${row.rule}${row.trigger ? ` ("${row.trigger}")` : ''}${row.correction ? ` [correction ${row.correction}]` : ''}`).join(', ');
     if (result.outcome === 'failed' || rules) {
       await recordSystemIncident(base44, {
-        component: 'report_generation', operation: 'generateReportProductCommentary', error_code: 'REPORT_PRODUCT_COMMENTARY_OMITTED',
+        runtime_environment: reportEnvironment, component: 'report_generation', operation: 'generateReportProductCommentary', error_code: 'REPORT_PRODUCT_COMMENTARY_OMITTED',
         severity: 'low', account_id: accountId, project_id, version_id,
         diagnostic_summary: `Optional product explanations not used; the report kept its own wording. ${rules ? `Rules: ${rules}.` : `Reason: ${result.reason}.`}`,
         error_detail: result.reason || null, test_run_id: null, grouping_scope: result.reason || 'refused_wording',

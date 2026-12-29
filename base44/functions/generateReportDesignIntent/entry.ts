@@ -68,12 +68,12 @@ function buildNarrativeFailureDiagnostic(attempt) {
  * correction attempt and result) for an administrator. Fail-open: a recording
  * failure never blocks the response to the dealer.
  */
-async function recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId, versionId, writer }) {
+async function recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId, versionId, writer, reportEnvironment }) {
   try {
     const accountId = accessContext?.user?.account_id || accessContext?.account?.id || null;
     const isValidation = attempt.reason === 'validation_failed' || attempt.reason === 'accepted_text_missing';
     await recordSystemIncident(base44, {
-      component: 'report_generation',
+      runtime_environment: reportEnvironment, component: 'report_generation',
       operation: 'generateReportDesignIntent',
       error_code: 'REPORT_NARRATIVE_FAILED',
       severity: isValidation ? 'high' : 'medium',
@@ -139,11 +139,13 @@ export default async function(req) {
       : [];
 
     const writer = reportWriter(Deno.env.get('OPENAI_API_KEY'));
+    // Use one environment for usage and failure records. Report actions have no client environment selector.
+    const reportEnvironment = runtimeForSpend(req);
     let spendSnapshot = null, spendProject = null;
     const observe = work => observeDocumentSpend(base44, writer, () => ({
       documentType: 'technical_report', identity: reportSpendIdentity(spendSnapshot), stage: generate_only ? 'narrative_regenerate' : 'narrative',
       projectId: project_id, versionId: version_id, accountId: spendProject?.account_id || accessContext.user?.account_id || accessContext.account?.id,
-      runtimeEnvironment: runtimeForSpend(req, body),
+      runtimeEnvironment: reportEnvironment,
     }), work);
     const coreInput = {
       onSpendSnapshot: (snapshot, project) => { spendSnapshot = snapshot; spendProject = project; },
@@ -204,7 +206,7 @@ export default async function(req) {
         // The writer intentionally unavailable to this login is an expected state,
         // not a failure: nothing was attempted, so no incident is raised.
         if (!expectedUnavailable) {
-          await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id, writer: coreInput.invokeLLM });
+          await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id, writer: coreInput.invokeLLM, reportEnvironment });
         }
         return Response.json({
           ok: false,
@@ -290,7 +292,7 @@ export default async function(req) {
       if (!writerUnavailabilityIsExpected({
         attempt, flag: outcome.flag, writerAccountId: coreInput.writerAccountId, isMasterAdmin: coreInput.isMasterAdmin,
       })) {
-        await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id, writer: coreInput.invokeLLM });
+        await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id, writer: coreInput.invokeLLM, reportEnvironment });
       }
 
       return Response.json({
