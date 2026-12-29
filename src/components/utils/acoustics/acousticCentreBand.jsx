@@ -90,7 +90,7 @@ export function calculateLcrAcousticCentreBand({
     ? Number(seatedEarHeightM)
     : DEFAULT_EAR_HEIGHT_M;
 
-  const currentZ = Number.isFinite(Number(currentAcousticCentreM))
+  const currentZ = currentAcousticCentreM != null && Number.isFinite(Number(currentAcousticCentreM))
     ? Number(currentAcousticCentreM)
     : null;
 
@@ -116,18 +116,16 @@ export function calculateLcrAcousticCentreBand({
   const imageMiddleThirdBottomM = screenBottom + imageHeight / 3;
   const imageMiddleThirdTopM = screenBottom + (imageHeight * 2) / 3;
 
-  // The recommended range must be at least at ear height, and within the image middle third.
-  const earGuidanceMinM = earHeight;
-  const minHeightM = Math.max(earGuidanceMinM, imageMiddleThirdBottomM);
+  // RP22 5.5.3 supplies the screen zone. Ear level is an ideal (2.1).
+  // The midpoint and fallback are Sound Proof design choices.
+  const conflict = earHeight > imageMiddleThirdTopM + 1e-9;
   const maxHeightM = imageMiddleThirdTopM;
-
-  // Ideal: midpoint of the RP22 Recommended Zone.
-  // Scales automatically with screen size — no ear-height assumption.
-  const idealHeightM = (minHeightM + maxHeightM) / 2;
-
-  // ── Status ───────────────────────────────────────────────────────────────
+  const minHeightM = conflict ? imageMiddleThirdBottomM : Math.min(maxHeightM, Math.max(earHeight, imageMiddleThirdBottomM));
+  const idealHeightM = conflict ? maxHeightM : (minHeightM + maxHeightM) / 2;
   let status;
-  if (currentZ === null) {
+  if (conflict) {
+    status = "review";
+  } else if (currentZ === null) {
     status = "unknown";
   } else if (currentZ < minHeightM) {
     status = "below";
@@ -142,8 +140,11 @@ export function calculateLcrAcousticCentreBand({
   const bandStr = `${formatHeightM(minHeightM)} – ${formatHeightM(maxHeightM)}`;
 
   switch (status) {
+    case "review":
+      explanationText = "The middle third of the image is below seated ear height. Review the screen position.";
+      break;
     case "ideal":
-      explanationText = `Acoustic centre at ${formatHeightM(currentZ)} is within the recommended band (${bandStr}). Aligned with screen middle third and seated ear level.`;
+      explanationText = `Acoustic centre at ${formatHeightM(currentZ)} is within the recommended band (${bandStr}). Within the middle third of the image at or above seated ear height.`;
       break;
     case "below":
       explanationText = `Acoustic centre at ${formatHeightM(currentZ)} is below the recommended band (${bandStr}). Consider raising the speaker or screen.`;
@@ -159,6 +160,7 @@ export function calculateLcrAcousticCentreBand({
 
   return {
     isValid: true,
+    earHeightM: earHeight, conflict,
     screenTopM,
     imageMiddleThirdBottomM,
     imageMiddleThirdTopM,
@@ -169,4 +171,11 @@ export function calculateLcrAcousticCentreBand({
     status,
     explanationText,
   };
+}
+export function formatLcrCm(m) {
+  return Number.isFinite(m) ? Math.round(m*100 + 1e-9) + " cm" : "—";
+}
+export function lcrRangeCm(low, high) {
+  const a=Math.ceil(low*100-1e-8), b=Math.floor(high*100+1e-8);
+  return a>b ? "No whole cm fits" : a===b ? a+" cm" : a+"–"+b+" cm";
 }

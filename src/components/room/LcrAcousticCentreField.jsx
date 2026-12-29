@@ -16,7 +16,7 @@
  * the project's own and is written once, on release, by the existing commit.
  */
 import React from "react";
-import StepperInput from "@/components/ui/LengthStepper";
+import StepperInput from "@/components/ui/StepperInput";
 import {
   beginSpeakerHighlight,
   settleSpeakerHighlight,
@@ -44,6 +44,7 @@ export default function LcrAcousticCentreField({
     <StepperInput
       // The live height while the speaker moves, the stored value otherwise.
       value={liveZ ?? (Number(valueM) || 0)}
+      lengthUnit="cm"
       ordinaryLengthDisplay
       step={step}
       min={minM}
@@ -55,7 +56,7 @@ export default function LcrAcousticCentreField({
       // fields behave.
       onFocus={() => beginSpeakerHighlight(roles)}
       onBlur={() => settleSpeakerHighlight()}
-      onChange={onChange}
+      onChange={m => onChange(Math.round(m * 100) / 100)}
     />
   );
 }

@@ -28,7 +28,8 @@ import { getMlpSeat } from '@/components/utils/spl/centralSplEngine';
 import LcrSplCard from '@/components/speakers/LcrSplCard';
 import CrossoverControls from '@/components/room/CrossoverControls';
 import { useProjectCrossover } from '@/components/room/useProjectCrossover';
-import { calculateLcrAcousticCentreBand, formatHeightM } from '@/components/utils/acoustics/acousticCentreBand';
+import { resolveEffectiveViewableDimsM } from '@/components/models/screen/resolveEffectiveScreen';
+import { calculateLcrAcousticCentreBand, formatLcrCm as formatHeightM } from '@/components/utils/acoustics/acousticCentreBand';
 import { calculateTvFrontStageHeightGuidance } from '@/components/utils/acoustics/tvFrontStageHeightGuidance';
 import { P12_MODE_RECOMMENDED } from '@/components/utils/p12ModeAuthority';
 import { Switch } from '@/components/ui/switch';
@@ -62,7 +63,8 @@ import { resolveCanonicalRsp } from '@/components/room/placement/initialSpeakerP
 
 // Existing guidance statuses, summarised when the height section is collapsed.
 const HEIGHT_STATUS = {
-  ideal: { label: 'Ideal', color: '#2d7a4f' },
+  review: { label: 'Review screen height', color: '#b45309' },
+  ideal: { label: 'Within range', color: '#2d7a4f' },
   below: { label: 'Below range', color: '#b45309' },
   above: { label: 'Above range', color: '#b45309' },
 };
@@ -253,7 +255,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
   const aspectRatio = String(screen?.aspectRatio || '16:9');
   const [arW, arH] = aspectRatio.split(':').map(Number);
   const screenRatio = (arW && arH) ? arW / arH : 16 / 9;
-  const screenHeightM = Number.isFinite(visibleWidthInches) && visibleWidthInches > 0 ? (visibleWidthInches * 0.0254) / screenRatio : null;
+  const screenHeightM = screen?.manualSize?.enabled ? resolveEffectiveViewableDimsM(screen).heightM : Number.isFinite(visibleWidthInches) && visibleWidthInches > 0 ? (visibleWidthInches * 0.0254) / screenRatio : null;
   const defaultLcrHeightM = Number.isFinite(screenBottomM) && Number.isFinite(screenHeightM)
     ? screenBottomM + screenHeightM / 2
     : roomH * 0.5;
@@ -416,14 +418,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
       const speakerHeightM = modelMeta?.heightM || null;
 
       const screenBottom = Number(screen?.heightFromFloorM);
-      const visWidthIn = Number(screen?.visibleWidthInches);
-      const arStr = String(screen?.aspectRatio || '16:9');
-      const [arW2, arH2] = arStr.split(':').map(Number);
-      const ratio = (arW2 && arH2) ? arW2 / arH2 : 16 / 9;
-      const viewableHeightM = (Number.isFinite(visWidthIn) && visWidthIn > 0)
-        ? (visWidthIn * 0.0254) / ratio
-        : null;
-
+      const viewableHeightM = screenHeightM;
       const currentAcousticCentreM = Number.isFinite(Number(lcrHeightInputValue))
         ? Number(lcrHeightInputValue)
         : null;
@@ -444,8 +439,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
     lcrModel,
     frontStageMode,
     screen?.heightFromFloorM,
-    screen?.visibleWidthInches,
-    screen?.aspectRatio,
+    screenHeightM,
     lcrHeightInputValue,
     mlpPoint?.z,
   ]);
@@ -955,10 +949,10 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
               <div className="flex items-center justify-between gap-2">
                 <Label className="text-xs text-[#625143]">
                   {frontStageMode === 'center_only'
-                    ? 'Centre soundbar height (to middle of speaker)'
+                    ? 'Soundbar acoustic centre above floor (cm)'
                     : frontStageMode === FRONT_STAGE_DUAL_CENTRE
-                      ? 'Centre speakers height from floor (to middle of speaker)'
-                      : 'LCR height from floor (to middle of speaker)'}
+                      ? 'Centre speakers’ acoustic centres above floor (cm)'
+                      : 'LCR acoustic centre above finished floor (cm)'}
                 </Label>
                 <span className="text-[11px] text-[#625143] whitespace-nowrap">
                   {lcrHeightManual ? 'Manual' : `Auto: ${formatHeightM(recommendedLcrHeightM)}`}
@@ -968,7 +962,7 @@ export default function LCRPanel({ setSpeakers, dimensions, lcrAimMode, onChange
                 <div className="space-y-3">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <Label className="text-[11px] text-[#625143]">Left / Right height from floor (to middle of speaker)</Label>
+                      <Label className="text-[11px] text-[#625143]">Left and right acoustic centres above floor (cm)</Label>
                       <span className="text-[11px] text-[#625143] whitespace-nowrap">
                         {lcrLRHeightManual ? 'Manual' : `Auto: ${formatHeightM(tvVerticalCentreM)}`}
                       </span>

@@ -4,11 +4,12 @@
 // Recommended / Suggested range / Current / Status in a clean, scannable layout.
 
 import React from 'react';
-import { formatHeightM } from '@/components/utils/acoustics/acousticCentreBand';
+import { formatLcrCm as formatHeightM, lcrRangeCm } from '@/components/utils/acoustics/acousticCentreBand';
 import useMeasurementUnit from '@/components/hooks/useMeasurementUnit';
 
 const STATUS_META = {
-  ideal: { label: 'Ideal', color: '#2d7a4f' },
+  review: { label: 'Review screen height', color: '#b45309' },
+  ideal: { label: 'Within range', color: '#2d7a4f' },
   below: { label: 'Below range', color: '#b45309' },
   above: { label: 'Above range', color: '#b45309' },
   unknown: { label: 'Unknown', color: '#6b7280' },
@@ -46,7 +47,7 @@ export default function LcrAcousticCentreGuidanceCard({ guidance }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {/* Recommended — visually prominent */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <span style={{ fontSize: 11, color: '#888' }}>Recommended</span>
+          <span style={{ fontSize: 11, color: '#888' }}>{guidance.conflict ? 'Closest to ear height' : 'Sound Proof recommendation'}</span>
           <span style={{ fontSize: 15, fontWeight: 700, color: '#213428' }}>{formatHeightM(idealHeightM)}</span>
         </div>
 
@@ -64,7 +65,8 @@ export default function LcrAcousticCentreGuidanceCard({ guidance }) {
           <Row label="Current" value={currentAcousticCentreM !== null ? formatHeightM(currentAcousticCentreM) : '—'} />
         ) : (
           <>
-            <Row label="Suggested range" value={`${formatHeightM(minHeightM)} – ${formatHeightM(maxHeightM)}`} />
+            <Row label={guidance.conflict ? "Image middle third" : "Suggested range"} value={lcrRangeCm(minHeightM,maxHeightM)} />
+            <Row label="Seated ear height" value={formatHeightM(guidance.earHeightM)} />
             <Row label="Current" value={currentAcousticCentreM !== null ? formatHeightM(currentAcousticCentreM) : '—'} />
           </>
         )}
@@ -73,7 +75,7 @@ export default function LcrAcousticCentreGuidanceCard({ guidance }) {
           <span style={{ fontSize: 11, color: '#888' }}>Status</span>
           <span style={{ fontSize: 12, fontWeight: 700, color: meta.color }}>{meta.label}</span>
         </div>
-        {!mode && <div style={{ fontSize: 10, color: '#625143', lineHeight: 1.4 }}>RP22 §5.5.3 (middle third of image) and §2.1 (listener level). Design guidance, not a compliance limit.</div>}
+        {!mode && <div style={{ fontSize: 10, color: '#625143', lineHeight: 1.4 }}>RP22 recommends the middle third of the visible image (§5.5.3), ideally at or just above seated ear height (§2.1). {guidance.conflict ? 'This zone is below ear height. Consider raising the screen.' : 'Sound Proof suggests the midpoint of the part at or above ear height.'}</div>}
       </div>
     </div>
   );
