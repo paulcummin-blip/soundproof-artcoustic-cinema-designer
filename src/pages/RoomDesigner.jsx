@@ -518,7 +518,7 @@ function RoomDesignerWithState() {
     // changes. On cold reopen, the saved user-placed seats/centres are authority.
     const fixedAdi = isFixedScreenSeating(fixedScreenSeatsRef, appState,
       stableDimensions.length, stableDimensions.width, seatingConfigEpoch);
-    const restoredFixed = !screenWidthChanged && appState?.isProjectHydrationReady &&
+    const restoredFixed = !screenRepositionRef.current && appState?.isProjectHydrationReady &&
       Array.isArray(appState?.seatingPositions) && appState.seatingPositions.length > 0 &&
       appState.seatingPositions.every(s => s.positionSource === "user") &&
       seatingConfigEpoch === seatingLoadedEpochRef.current && !didUserRequestResetRef.current;
@@ -1657,6 +1657,7 @@ function RoomDesignerWithState() {
     }
     
     // Set reset flag so reconciliation effects run
+    fixedScreenSeatsRef.current = null;
     didUserRequestResetRef.current = true;
     
     // Clear flag after effects complete
