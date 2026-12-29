@@ -1,3 +1,4 @@
+import { writerIncidentFields } from '../../shared/adiWriter/writerLimitDiagnostics.js';
 import { writerImage } from '../../shared/privatePhotoRead.js';
 import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { reportWriter } from '../../shared/reportDesignIntent/reportWriter.js';
@@ -66,7 +67,7 @@ function buildNarrativeFailureDiagnostic(attempt) {
  * correction attempt and result) for an administrator. Fail-open: a recording
  * failure never blocks the response to the dealer.
  */
-async function recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId, versionId }) {
+async function recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId, versionId, writer }) {
   try {
     const accountId = accessContext?.user?.account_id || accessContext?.account?.id || null;
     const isValidation = attempt.reason === 'validation_failed' || attempt.reason === 'accepted_text_missing';
@@ -78,7 +79,7 @@ async function recordNarrativeFailureIncident(base44, { attempt, accessContext, 
       account_id: accountId,
       project_id: projectId || null,
       version_id: versionId || null,
-      diagnostic_summary: buildNarrativeFailureDiagnostic(attempt),
+      ...writerIncidentFields(writer, buildNarrativeFailureDiagnostic(attempt)),
       error_detail: attempt.detail || attempt.reason || null,
       test_run_id: null,
       grouping_scope: [attempt.reason || 'unknown', attempt.detail || 'none'].join('::'),
@@ -194,7 +195,7 @@ export default async function(req) {
         // The writer intentionally unavailable to this login is an expected state,
         // not a failure: nothing was attempted, so no incident is raised.
         if (!expectedUnavailable) {
-          await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id });
+          await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id, writer: coreInput.invokeLLM });
         }
         return Response.json({
           ok: false,
@@ -280,7 +281,7 @@ export default async function(req) {
       if (!writerUnavailabilityIsExpected({
         attempt, flag: outcome.flag, writerAccountId: coreInput.writerAccountId, isMasterAdmin: coreInput.isMasterAdmin,
       })) {
-        await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id });
+        await recordNarrativeFailureIncident(base44, { attempt, accessContext, projectId: project_id, versionId: version_id, writer: coreInput.invokeLLM });
       }
 
       return Response.json({
