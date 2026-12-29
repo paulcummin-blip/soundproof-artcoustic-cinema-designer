@@ -118,3 +118,31 @@ test('Editorial faults stay out of circulation',async()=>{
   await assert.rejects(a.prepare());
   assert.deepEqual(store.AdiLanguageBatch.rows[0].entries,{});
 });
+
+test('Setup above 50p is separate, private work above 50p stops before any charge',async()=>{
+  const {STANDARD_ENGLISH}=await import('../base44/shared/international/documentTranslation/standardEnglish.js');
+  const {a,shared,priv}=scenario();
+  const pack=arr=>Object.fromEntries(arr.map((s,i)=>['s'+String(i+1).padStart(4,'0'),s]));
+  const large=pack([...STANDARD_ENGLISH]);
+  const quote=await a.run('open',{passages:large},true);
+  assert.ok(quote.cost.library.estimated_pence>50);
+  assert.ok(quote.cost.estimated_pence<50);
+  assert.equal(quote.cost.limit_pence,50);
+  const privateOnly=pack(['Technical Report',...Array.from({length:15},(_,n)=>('Private brief for this project '+n+'. ').repeat(70))]);
+  const blocked=await a.run('open',{passages:privateOnly});
+  assert.ok(blocked.cost.estimated_pence>50);
+  const payload={passages:privateOnly,plan:blocked.plan};
+  await assert.rejects(a.run('prepare_language',payload),/50p/);
+  await assert.rejects(a.run('translate',{...payload,batch:0}));
+  assert.equal(shared.requests.length+priv.requests.length,0);
+});
+test('Only the requested wording is prepared, and a dealer edit cannot replace a shared label',async()=>{
+  const {a,b,shared}=scenario();
+  await a.prepare();
+  assert.deepEqual(shared.requests[0].items.map(i=>i.english),['Technical Report','About Sound Proof']);
+  const original=await a.finish();
+  await a.run('edit',{revision_id:original.id,changes:{s0001:'Teknisk dokument'}});
+  assert.equal((await a.run('export')).sections.s0001,'Teknisk dokument');
+  assert.equal((await b.finish()).sections.s0001,'Teknisk rapport');
+  assert.equal(shared.requests.length,2);
+});
