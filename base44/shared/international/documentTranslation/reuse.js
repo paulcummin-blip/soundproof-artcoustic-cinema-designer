@@ -72,23 +72,30 @@ export function forecast(batches) {
 // independent captions, never split or reorder prose. The original IDs restore
 // the printed order. Accept a change only if it removes an entire round trip.
 export function compactBatches(groups, pack) {
-  if (groups.length < 2 || groups.length > 4) return groups;
-  const positions=new Map(groups.flat().map((item,index)=>[item.id,index]));
+  const items=groups.flat();
+  if (groups.length<3 || items.length>80) return groups;
+  const size=batch=>batch.reduce((n,item)=>n+item.english.length,0);
+  if (size(items)>8000) return groups;
   const short=i=>i.english.length<=60 && !/[.!?]$/.test(i.english.trim());
-  const candidate=pack(groups.flat().filter(i=>!short(i)));
-  if (candidate.length>=groups.length) return groups;
-  const captions=groups.flat().filter(short).sort((a,b)=>b.english.length-a.english.length);
-  for(const item of captions) {
-    // The original splitter accepted at most this many items and characters.
-    // Check the completed groups again against that splitter below.
-    const targets=candidate.filter(group=>group.length<40 && group.reduce((n,p)=>n+p.english.length,item.english.length)<=4000);
-    const best=targets.sort((a,b)=>a.length-b.length)[0];
-    if(best) best.push(item);
-    else candidate.push([item]);
-    if(candidate.length>=groups.length) return groups;
+  const prose=items.filter(i=>!short(i));
+  const captions=items.filter(short).sort((a,b)=>b.english.length-a.english.length);
+  // Try each boundary in the prose. Fill spare space with the longest captions
+  // first, then restore document order within each of the two requests.
+  const splits=Array.from({length:prose.length+1},(_,i)=>i);
+  const distance=i=>Math.abs(size(prose.slice(0,i))-size(prose.slice(i)));
+  for(const split of splits.sort((a,b)=>distance(a)-distance(b))) {
+    const pair=[prose.slice(0,split),prose.slice(split)];
+    if(pair.some(b=>b.length>40 || size(b)>4000)) continue;
+    for(const item of captions) {
+      const options=pair.filter(b=>b.length<40 && size(b)+item.english.length<=4000);
+      if(!options.length) break;
+      options.sort((a,b)=>size(a)-size(b))[0].push(item);
+    }
+    if(pair[0].length+pair[1].length!==items.length) continue;
+    const result=pair.map(batch=>items.filter(item=>batch.includes(item)));
+    if(result.every(batch=>pack(batch).length===1)) return result;
   }
-  if(candidate.some(group=>pack(group).length!==1)) return groups;
-  return candidate.map(batch=>batch.sort((a,b)=>positions.get(a.id)-positions.get(b.id)));
+  return groups;
 }
 
 export async function translationPlan({master, store, user, locale, revision, terms, identities, planBatches, readParts, referenceOnly=false}) {
