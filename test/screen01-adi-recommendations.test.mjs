@@ -53,7 +53,7 @@ test('avoid L2 even when another profile has additional L4; mixed and unavoidabl
 test('current optimum, height ceiling, width wall and no feasible dimensions',()=>{
  const opt=check('already optimal',[4.77],[4],{screen:{...base,visibleWidthInches:210}});
  assert.equal(opt.optimal,true); assert.ok(opt.options[0].current);
- check('height fit',[4.77],[3],{dimensions:{...room,height:2.6}});
+ check('height fit',[4.77],[3],{dimensions:{...room,height:2.35}});
  check('width fit',[4.77],[3],{dimensions:{...room,width:4.5}});
  const impossible=calc([4.77],{dimensions:{...room,width:1}}); assert.equal(impossible.options.length,0);
 });
