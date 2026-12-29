@@ -17,6 +17,7 @@
  * answer, or an answer from another model, is a failure with a safe reason code,
  * and the caller keeps whatever wording was already accepted.
  */
+import { rememberWriterLimit } from './writerLimitDiagnostics.js';
 import { callOpenAiProvider } from './openAiProvider.js';
 import { DESIGNER_AUTHORSHIP_RULE } from '../adiLanguage/designerAuthorship.js';
 
@@ -66,7 +67,9 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
   const calls = [];
   const write = async (request) => {
     const schema = request.response_json_schema || null;
+    rememberWriterLimit(write, null);
     const result = await callOpenAiProvider({
+      onLimit: info => rememberWriterLimit(write, info),
       apiKey, fetchImpl, model: PREMIUM_WRITER.model, reasoningEffort: PREMIUM_WRITER.reasoning,
       prompt: (authorship ? `${request.prompt}\n\n${DESIGNER_AUTHORSHIP_RULE}` : request.prompt) + (schema ? '' : COPY_NOTE),
       imageUrls: request.file_urls, store: false,
