@@ -16,7 +16,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerVocabulary.js': '53b036a5ffa43d63c12fdebac504562345ce40852869fc365f0321db46e792b5',
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
-  'base44/shared/proposalWriter/writerDesignStageRules.js': 'e30ac66d8280c3f1686b8d6e6acadab9ba4a6963ff53cc6fa81b4a0b1428088d',
+  'base44/shared/proposalWriter/writerDesignStageRules.js': '0fba4ec3430e38c4aacecffaab362a3a814534a61f5de4a7083de79f6f94ecc2',
   'base44/shared/proposalWriter/writerContractSchema.js': 'a268528360647b10031535afb9014cbeb7e8581bcd1cde801dda9ea977a7aaba',
   'base44/shared/proposalWriter/writerMultiCabinetRules.js': '3712df21bd72353af0a9d8ab75a1efa20755856d65229887a1f8dc5bad29b172',
   'base44/shared/proposalGeneration/generationStatuses.js': '2273b2e8408a426eeb137d9ae2f34c428a8e934dc0529134e9889aae75103b28',

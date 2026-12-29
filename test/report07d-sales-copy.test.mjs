@@ -117,8 +117,10 @@ test('Guard against accidental inversion in conditional Technical Report sentenc
  assert.equal(neutralTechnicalCopy({sections:[{section:'dynamic_range',text:sentence}]},{valid:false,violations:failures}),null);
 });
 test('A failed factual repair stays blocked even when the section cites a bass result',async()=>{
- const {attempt}=await single(original,{changes:[{section:'dynamic_range',text:'This eliminates all room modes.'}]});
- assert.equal(attempt.valid,false);
+ for(const text of ['This eliminates all room modes.','The subwoofers deliver 199 dBC.']){
+  const {attempt}=await single(original,{changes:[{section:'dynamic_range',text}]});
+  assert.equal(attempt.valid,false);
+ }
 });
 test('Safe omission preserves paragraphs in the rest of the section',async()=>{
  const first='The screen speakers give voices a clear position in the picture.';

@@ -115,12 +115,14 @@ export async function repairSalesCopy({input,raw,validation,startedAt,invokeLLM,
         section:{type:'string'},text:{type:'string'}},required:['section','text']}}},required:['changes']};
       const reply=await invokeLLM({prompt,model:req.model,timeout_ms:Math.min(left,60000),response_json_schema:schema});
       const changes=(typeof reply==='string'?JSON.parse(reply):reply)?.changes;
-      if(Array.isArray(changes)&&changes.length===wanted.length){
+      if(!Array.isArray(changes)||changes.length!==wanted.length)return audit;
+      {
         const patch=new Map(edits);
         for(const row of hits.keys()){
           if(edits.get(row))continue;
           const entry=changes.find(c=>c?.section===row.section);
-          if(typeof entry?.text==='string'&&!entry.claim_ids&&!/\d/.test(entry.text))patch.set(row,entry.text.trim());
+          if(typeof entry?.text!=='string'||Object.keys(entry).some(k=>!['text','section'].includes(k))||/\d/.test(entry.text))return audit;
+          patch.set(row,entry.text.trim());
         }
         tried=check(patch,'rewrite');
         if(tried?.succeeded)return tried;
