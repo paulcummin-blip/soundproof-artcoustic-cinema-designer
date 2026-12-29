@@ -109,3 +109,20 @@ test('Positive audible benefits remain eligible and euphemistic negatives are de
  assert.equal(salesShortfall('The bass gives film scores weight without overpowering dialogue.'),false);
  for(const s of [softened,'The side surrounds have a lower output ceiling.','The rear seats lack impact.','The speakers do not meet the target.'])assert.ok(salesShortfall(s),s);
 });
+
+test('Guard against accidental inversion in conditional Technical Report sentences',async()=>{
+ const {neutralTechnicalCopy}=await import('../base44/shared/proposalWriter/documentPassageRepair.js');
+ const sentence='The front speakers do not fall short of the required output.';
+ const failures=[{section:'dynamic_range',sentence,code:'design_stage_commentary',detail:'design_stage_commentary:design_shortfall'}];
+ assert.equal(neutralTechnicalCopy({sections:[{section:'dynamic_range',text:sentence}]},{valid:false,violations:failures}),null);
+});
+test('A failed factual repair stays blocked even when the section cites a bass result',async()=>{
+ const {attempt}=await single(original,{changes:[{section:'dynamic_range',text:'This eliminates all room modes.'}]});
+ assert.equal(attempt.valid,false);
+});
+test('Safe omission preserves paragraphs in the rest of the section',async()=>{
+ const first='The screen speakers give voices a clear position in the picture.';
+ const {attempt}=await single([first,original,positive].join('\n\n'));
+ assert.equal(attempt.valid,true);
+ assert.equal(dynamic(attempt.record.correction.correction_output).text,first+'\n\n'+positive);
+});

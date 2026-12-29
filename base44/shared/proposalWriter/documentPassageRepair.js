@@ -39,6 +39,7 @@ export function neutralTechnicalCopy(raw,validation) {
     let text=row.text;
     for(const sentence of targets){
       if(!/\b(?:speakers?|surrounds?|channels?|subwoofers?|output|system)\b/i.test(sentence))return null;
+      if(/\b(?:not|never|would|could|may|might|can|will|should|won['’]t|don['’]t|doesn['’]t|if|unless|no)\b/i.test(sentence))return null;
       const next=sentence.replace(/\b(fall|falls) short of (?=(?:the|their|its|a) (?:\w+ ){0,5}(?:output|level|target|requirement|peak)\b)/i,
         (_,verb)=>verb.toLowerCase()==='falls'?'does not reach ':'do not reach ');
       if(next===sentence)return null;
@@ -61,7 +62,16 @@ function omit(row,targets){
        /^(?:this|these|those|that|it|they|so|however|instead|but|which|as a result|even so)\b/i.test(next))return null;
   }
   if(left.some(s=>/\b(?:all|every|whole|throughout|across the room|without strain|reference level|headroom|any seat|full peaks|entire|unlimited|no matter)\b/i.test(s)))return null;
-  return left.join(' ');
+  // Keep the writer's paragraph breaks between surviving sentences.
+  let text=row.text;
+  for(const s of targets){
+    const offset=text.indexOf(s);
+    if(offset<0||offset!==text.lastIndexOf(s))return null;
+    const before=text.slice(0,offset),after=text.slice(offset+s.length);
+    const separator=/\n/.test(before.match(/\s*$/)[0]+after.match(/^\s*/)[0])?'\n\n':' ';
+    text=(before.trimEnd()+separator+after.trimStart()).trim();
+  }
+  return text;
 }
 
 function positiveAim(input,row) {
@@ -97,7 +107,7 @@ export async function repairSalesCopy({input,raw,validation,startedAt,invokeLLM,
   if(left>=20000){
     try{
       const req=buildWriterProviderRequest({input,model});
-      const wanted=[...hits.keys()].map(row=>({section:row.section,claim_ids:row.claim_ids}));
+      const wanted=[...hits.keys()].filter(row=>!edits.get(row)).map(row=>({section:row.section,claim_ids:row.claim_ids}));
       const prompt=[req.prompt.split('=== WHAT TO RETURN ===')[0],
         'SALES PASSAGE ONLY. Return the following sections only, each once, as changes with section and text. Use only the listed citations for each section. Do not return a document or change any citations. Choose one supported design decision or listening aim. Omit any weak result and any claim that would need it as a qualification. No new facts, numbers, comparisons, promises, grades or speaker capabilities.',
         JSON.stringify(wanted)].join('\n');
@@ -105,18 +115,21 @@ export async function repairSalesCopy({input,raw,validation,startedAt,invokeLLM,
         section:{type:'string'},text:{type:'string'}},required:['section','text']}}},required:['changes']};
       const reply=await invokeLLM({prompt,model:req.model,timeout_ms:Math.min(left,60000),response_json_schema:schema});
       const changes=(typeof reply==='string'?JSON.parse(reply):reply)?.changes;
-      if(Array.isArray(changes)&&changes.length===hits.size){
-        const patch=new Map();
+      if(Array.isArray(changes)&&changes.length===wanted.length){
+        const patch=new Map(edits);
         for(const row of hits.keys()){
+          if(edits.get(row))continue;
           const entry=changes.find(c=>c?.section===row.section);
           if(typeof entry?.text==='string'&&!entry.claim_ids&&!/\d/.test(entry.text))patch.set(row,entry.text.trim());
         }
         tried=check(patch,'rewrite');
         if(tried?.succeeded)return tried;
       }
-    }catch{audit.correction_provider_error='Targeted rewrite unavailable';}
+    }catch{return {...audit,correction_provider_error:'Targeted rewrite unavailable'};}
   }
   for(const row of hits.keys())if(!edits.get(row))edits.set(row,positiveAim(input,row));
+  // Never paper over a failed engineering check or a provider refusal.
+  if(tried?.correction_validation?.violations?.some(v=>!editorial(v)))return tried;
   const fallback=check(edits,'verified_aim');
   return fallback?.succeeded?{...fallback,prior_validation:tried?.correction_validation}:tried||clean||audit;
 }
