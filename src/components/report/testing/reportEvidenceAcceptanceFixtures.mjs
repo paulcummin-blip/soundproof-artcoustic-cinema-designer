@@ -189,6 +189,7 @@ export const VERSION = (id = 'v4', published = FINGERPRINT) => ({
 });
 
 export const fakeEntities = (rows) => ({
+  ProjectAnalysisCache: { filter: async () => [] },
   ReportSnapshot: { filter: async (query) => ({ items: rows.filter((item) =>
     Object.entries(query).every(([key, value]) => item[key] === value)) }) },
 });

@@ -1,12 +1,12 @@
 /**
  * Project Library — the readiness banner a dealer reads.
  *
- * The banner states one report per version — the Project Report — in plain
+ * The banner states one report per version — the Technical Report — in plain
  * words, and every word it can show is dealer-safe: no internal state name, no
  * fingerprint or evidence vocabulary, and no retired report name.
  *
  *   TEST 1  Every word the banner can show is dealer-safe
- *   TEST 2  One report row per version, named as the Project Report
+ *   TEST 2  One report row per version, named as the Technical Report
  *   TEST 3  The banner's verdict is the gate's verdict, never a second opinion
  *   TEST 4  A blocked version offers exactly one report action, on its own version
  *
@@ -72,10 +72,10 @@ test('TEST 1 — every word the banner can show is dealer-safe', () => {
   for (const [name, readiness] of FIXTURES) {
     const words = dealerWords(readiness);
     expect(words, name).not.toMatch(/stale|incomplete|missing|fingerprint|evidence|authority|parity|schema/i);
-    expect(words, name).not.toMatch(/Visual Report|Technical Report/);
+    expect(words, name).not.toMatch(/Visual Report|Project Report/);
   }
 
-  // The banner's own copy states the Project Report and nothing else.
+  // The banner's own copy states the Technical Report and nothing else.
   const copy = [
     LIBRARY_READY_DETAIL,
     LIBRARY_UPDATES_NEEDED_DETAIL,
@@ -86,13 +86,13 @@ test('TEST 1 — every word the banner can show is dealer-safe', () => {
     ...Object.values(LIBRARY_READINESS_HEADLINE),
     ...Object.values(LIBRARY_READINESS_ACTION),
   ].join(' | ');
-  expect(copy).not.toMatch(/Visual Report|Technical Report/);
-  expect(copy).toMatch(/Project Report/);
+  expect(copy).not.toMatch(/Visual Report|Project Report/);
+  expect(copy).toMatch(/Technical Report/);
 });
 
 /* ── TEST 2 — one report row per version ──────────────────────────────── */
 
-test('TEST 2 — one report row per version, named as the Project Report', () => {
+test('TEST 2 — one report row per version, named as the Technical Report', () => {
   const readiness = readinessFor(
     [row('v1', 'Level 4 version', READINESS_STATE.CURRENT), row('v2', 'Original Design', READINESS_STATE.MISSING)],
     { versions: [{ id: 'v1' }, { id: 'v2' }] },
@@ -101,10 +101,11 @@ test('TEST 2 — one report row per version, named as the Project Report', () =>
   expect(readiness.checklist.map((entry) => entry.versionName)).toEqual(['Level 4 version', 'Original Design']);
   readiness.checklist.forEach((entry) => {
     expect(entry.cells).toHaveLength(1);
-    expect(entry.cells[0].label).toBe('Project Report');
-    // One line per version: ready for proposal, or the one job outstanding.
-    expect(entry.line).toBe(entry.ready ? LIBRARY_READINESS_HEADLINE.READY : 'Update needed');
+    expect(entry.cells[0].label).toBe('Technical Report');
   });
+  expect(readiness.checklist.map((entry) => entry.line)).toEqual([
+    LIBRARY_READINESS_HEADLINE.READY, 'Not generated',
+  ]);
 });
 
 /* ── TEST 3 — one authority ───────────────────────────────────────────── */

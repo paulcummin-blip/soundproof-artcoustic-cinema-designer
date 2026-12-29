@@ -1,7 +1,7 @@
 // The consolidated Technical Report reads published results, never a raw bass contract.
 import './_alias-register.mjs';
 import assert from 'node:assert/strict';
-import { selectClientBassPerformance } from '../src/components/report/client/selectClientBassPerformance.js';
+const { selectClientBassPerformance } = await import('../src/components/report/client/selectClientBassPerformance.js');
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }

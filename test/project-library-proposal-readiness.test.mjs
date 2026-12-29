@@ -1,19 +1,19 @@
 /**
  * Project Library — the readiness banner and the version report rows.
  *
- * ONE report per design version: the Project Report. Every version states one
+ * ONE report per design version: the Technical Report. Every version states one
  * live row for it, read from the same authority the Proposal Centre gates
  * generation with, and the row reads as one of three words:
  *
- *   Ready          the version has a current, proposal-ready Project Report
+ *   Ready          the version has a current, proposal-ready Technical Report
  *   Update needed  the report exists but the design has moved past it
- *   Not generated  no Project Report has been saved for the version
+ *   Not generated  no Technical Report has been saved for the version
  *
  * Issued PDFs stay historical: they are never a live report row, they never
  * satisfy readiness, and they never block it. The retired Visual and Technical
  * Reports are inert in the same way.
  *
- *   TEST 1  One live report row per version, and it is the Project Report
+ *   TEST 1  One live report row per version, and it is the Technical Report
  *   TEST 2  The three states read as the designer's words
  *   TEST 3  The verdict and its headline follow the gate's own rows
  *   TEST 4  The one action is the job that is actually outstanding
@@ -47,7 +47,7 @@ const SECTION = read('src/components/library/ProjectLibraryReportsSection.jsx');
 
 const cell = (state) => buildReadinessCell({ state, generatedAt: '2026-10-04T17:11:05.564Z' });
 
-/** One version's row, with its Project Report in the state under test. */
+/** One version's row, with its Technical Report in the state under test. */
 const versionRow = ({ id = 'v1', name = 'Level 4 version', project = READINESS_STATE.CURRENT, extraCells = {} } = {}) => resolveVersionReadinessRow({
   versionId: id,
   versionName: name,
@@ -59,7 +59,7 @@ const readinessFor = (rows, versions = []) => buildLibraryProposalReadiness({ ro
 
 /* ── TEST 1 — one live report row per version ─────────────────────────── */
 
-test('TEST 1 — every version states ONE live report row, and it is the Project Report', () => {
+test('TEST 1 — every version states ONE live report row, and it is the Technical Report', () => {
   const versions = [
     { id: 'v1', version_name: 'Level 4 version', version_number: 1 },
     { id: 'v2', version_name: 'Original Design', version_number: 2 },
@@ -69,11 +69,11 @@ test('TEST 1 — every version states ONE live report row, and it is the Project
     versionRow({ id: 'v2', name: 'Original Design' }),
   ], versions);
 
-  expect(LIBRARY_READINESS_CELLS.map((entry) => entry.label)).toEqual(['Project Report']);
+  expect(LIBRARY_READINESS_CELLS.map((entry) => entry.label)).toEqual(['Technical Report']);
   expect(readiness.checklist).toHaveLength(2);
   readiness.checklist.forEach((entry) => {
     expect(entry.cells).toHaveLength(1);
-    expect(entry.cells[0].label).toBe('Project Report');
+    expect(entry.cells[0].label).toBe('Technical Report');
     expect(entry.cells[0].source).toBe('project');
   });
   // The list reads in the order the version sections are shown.
@@ -156,7 +156,7 @@ test('TEST 4 — the action offered is the job that is outstanding', () => {
 /* ── TEST 5 — one live report type, issued PDFs apart ─────────────────── */
 
 test('TEST 5 — the Library states ONE live report type and keeps issued PDFs historical', () => {
-  // The live rows are the Project Report and nothing else.
+  // The live rows are the Technical Report and nothing else.
   expect(SECTION).toContain('const REPORT_TYPES = [PROPOSAL_SOURCE_REPORT.PROJECT];');
   // Issued PDFs are their own historical list, rendered apart from the live rows.
   expect(SECTION).toContain('ExportedDocumentRow');
@@ -177,7 +177,7 @@ test('TEST 6 — old Visual and Technical assets neither satisfy readiness nor b
   expect(withRetiredCurrent.ready).toBe(false);
   expect(withRetiredCurrent.checklist[0].cells[0].status).toBe(LIBRARY_CHECKLIST_STATUS.NOT_GENERATED);
 
-  // And retired cells cannot block a version whose Project Report is current.
+  // And retired cells cannot block a version whose Technical Report is current.
   const withRetiredMissing = readinessFor([versionRow({
     project: READINESS_STATE.CURRENT,
     extraCells: { visual: cell(READINESS_STATE.MISSING), technical: cell(READINESS_STATE.STALE) },
@@ -186,8 +186,8 @@ test('TEST 6 — old Visual and Technical assets neither satisfy readiness nor b
   expect(withRetiredMissing.verdict).toBe(LIBRARY_VERDICT.READY);
   expect(withRetiredMissing.showChecklist).toBe(false);
 
-  // The banner's own block message names the Project Report only.
+  // The banner's own block message names the Technical Report only.
   const blocked = readinessFor([versionRow({ project: READINESS_STATE.MISSING })]);
-  expect(blocked.detail).not.toMatch(/Visual Report|Technical Report/);
-  expect(blocked.checklist[0].cells[0].label).toBe('Project Report');
+  expect(blocked.detail).not.toMatch(/Visual Report|Project Report/);
+  expect(blocked.checklist[0].cells[0].label).toBe('Technical Report');
 });

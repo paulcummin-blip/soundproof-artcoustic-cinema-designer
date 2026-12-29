@@ -4,7 +4,7 @@
  * The defect this guards: the Version Readiness card read Current while the lower
  * generate gate refused the SAME version —
  *
- *   "Original Design: stale Project Report. The design changed after it was
+ *   "Original Design: stale Technical Report. The design changed after it was
  *    generated. Regenerate it before creating a proposal."
  *
  * The card (and the Generate button, and the wizard's own guard) applied the
@@ -169,10 +169,10 @@ test('TEST 1 — a wording-only publication move is not refused', async () => {
 });
 
 // ── TEST 2 — a changed Display authority requires refreshed report evidence ──
-test('TEST 2 — a projector-to-TV authority change is refused until the Project Report is updated', async () => {
+test('TEST 2 — a projector-to-TV authority change is refused until the Technical Report is updated', async () => {
   await assert.rejects(
     () => readProposalReportEvidence(entities(cacheRecord({ displayChanged: true })), PROJECT_ID, [VERSION]),
-    /stale Project Report/,
+    /stale Technical Report/,
     'old Screen evidence must not survive into a proposal whose current authority says TV',
   );
 });
@@ -182,7 +182,7 @@ test('TEST 3 — a real physical change is still refused, in the same sentence',
   await assert.rejects(
     () => readProposalReportEvidence(entities(cacheRecord({ designChanged: true })), PROJECT_ID, [VERSION]),
     (error) => {
-      assert.match(error.message, /Level 4 version: stale Project Report\./);
+      assert.match(error.message, /Level 4 version: stale Technical Report\./);
       assert.match(error.message, /The design changed after it was generated\./);
       assert.match(error.message, /Regenerate it before creating a proposal\./);
       return true;
@@ -195,7 +195,7 @@ test('TEST 3 — a real physical change is still refused, in the same sentence',
 test('TEST 3 — no comparison, no exemption', async () => {
   await assert.rejects(
     () => readProposalReportEvidence(entities(null), PROJECT_ID, [VERSION]),
-    /stale Project Report/,
+    /stale Technical Report/,
     'a version with no publication history keeps the strict verdict',
   );
   assert.equal(
@@ -237,7 +237,7 @@ test('TEST 4 — stale: the warning states the same reason the gate is blocked b
   assert.equal(row.project.state, READINESS_STATE.STALE);
   assert.equal(row.project.status, 'Update needed', 'the top card reads Update needed');
   assert.equal(gate.ready, false, 'the Generate guard is blocked');
-  assert.equal(gate.message, 'Level 4 version needs an updated Project Report.', 'the one blocking sentence');
+  assert.equal(gate.message, 'Level 4 version needs an updated Technical Report.', 'the one blocking sentence');
   assert.deepEqual(
     gate.blockedVersions.map((entry) => entry.reason),
     [gate.message],
@@ -295,7 +295,7 @@ test('TEST 7 — the two publications are read exactly as the readiness card rea
   // never excuses a report.
   await assert.rejects(
     () => readProposalReportEvidence(callerEntities, PROJECT_ID, [VERSION]),
-    /stale Project Report/,
+    /stale Technical Report/,
   );
 
   // Both callers pass the authority door, and the reader uses the one shared cache
@@ -319,7 +319,7 @@ test('TEST 6 — the wizard states one readiness verdict and clears the refused 
     'a refused attempt cannot outlive the verdict that produced it',
   );
   assert.equal(
-    WIZARD.includes('stale Project Report'),
+    WIZARD.includes('stale Technical Report'),
     false,
     'the wizard states no staleness of its own — it never invents one',
   );
