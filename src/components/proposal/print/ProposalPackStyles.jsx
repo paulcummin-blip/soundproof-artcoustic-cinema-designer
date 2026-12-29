@@ -880,7 +880,6 @@ ${proposalPackPageBreakCss()}
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-cinema {
         background-color:#f3f0eb !important;
         color:#393834;
-        --glance-height:62mm;
         --glance-space:6mm;
         print-color-adjust:exact; -webkit-print-color-adjust:exact;
       }
@@ -899,21 +898,18 @@ ${proposalPackPageBreakCss()}
         color:#592632 !important;margin:5mm 0 2mm !important;
       }
       .proposal-print-portal .pp-cinema-photo { margin:0 0 var(--glance-space); break-inside:avoid; }
-      .proposal-print-portal .pp-cinema-photo > div {
-        height:var(--glance-height);overflow:hidden;
+      .proposal-print-portal :is(.pp-cinema-photo > div, .pp-cinema-view) {
+        width:var(--glance-media-width, 100%);max-width:100%;margin:0 auto;
       }
-      body.proposal-export-mode .proposal-print-portal .pp-cinema-photo img {
-        display:block;width:100% !important;height:100% !important;max-height:none !important;
-        object-fit:cover !important;object-position:center;
+      .proposal-print-portal .pp-cinema-photo > div { overflow:hidden; }
+      body.proposal-export-mode .proposal-print-portal :is(.pp-cinema-photo, .pp-cinema-view) img {
+        display:block;width:100% !important;height:auto !important;max-height:none !important;object-fit:contain !important;
       }
       .proposal-print-portal .pp-cinema-photo figcaption {
-        text-align:right;font-weight:400;margin:1.5mm 0 0;line-height:1.3;color:#705746;
+        text-align:center;font-weight:400;margin:1.5mm 0 0;line-height:1.3;color:#705746;
       }
       .proposal-print-portal .pp-cinema-room[hidden] { display:none !important; }
       .proposal-print-portal .pp-cinema-room { margin:0 0 var(--glance-space); break-inside:avoid; }
-      body.proposal-export-mode .proposal-print-portal .pp-cinema-view img {
-        display:block;width:100% !important;height:auto !important;max-height:none !important;object-fit:contain !important;
-      }
       body.proposal-export-mode .proposal-print-portal .pp-cinema .pp-cinema-list {
         width:100%;border-top:1px solid #967b69;border-collapse:collapse; margin:0;
       }

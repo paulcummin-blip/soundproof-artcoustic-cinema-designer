@@ -8,6 +8,7 @@ import { reserveMediaUnit, isMediaUnit } from '@/components/proposal/export/comp
 import { classifyPillarComposition } from '@/components/proposal/export/composition/pillarCompositionAuthority';
 import { normalizeGalleryPage } from '@/components/proposal/print/galleryPageComposition';
 import { fitHighlightsSection } from '@/components/proposal/export/composition/highlightsFitting';
+import { fitCinemaOverview } from '@/components/proposal/export/composition/cinemaOverviewFitting';
 
 /** The one sentence a summary that cannot fit one sheet is stopped with. */
 const HIGHLIGHTS_OVERFLOW = 'The complete Key Performance Highlights section cannot fit one A4 sheet. Export stopped rather than splitting the table or setting it in a smaller type.';
@@ -28,16 +29,8 @@ export function composeProposalFrames(pages) {
   pages.forEach((original, frameIndex) => {
     original.dataset.paginationFrame ||= String(frameIndex);
     naturalFrame(original);
-    // Keep the overview on one sheet. Only the photo frame and spacing yield;
-    // the drawing stays full-width and every equipment row keeps its type size.
     if (original.matches?.('.pp-cinema')) {
-      original.querySelectorAll('figcaption').forEach(node => node.style.setProperty('overflow-wrap', 'anywhere', 'important'));
-      for (const height of [56, 50, 44, 38, 32]) {
-        if (pageMeasurement(original).fits) break;
-        original.style.setProperty('--glance-height', `${height}mm`);
-        original.style.setProperty('--glance-space', height >= 50 ? '5mm' : '4mm');
-      }
-      if (!pageMeasurement(original).fits) throw new Error('Your Cinema at a Glance cannot fit one A4 page with the complete drawing, photograph and equipment schedule.');
+      if (!fitCinemaOverview(original, pageMeasurement)) throw new Error('Your Cinema at a Glance cannot fit one A4 page with the complete drawing, photograph and equipment schedule.');
       completed.push(original);
       return;
     }
