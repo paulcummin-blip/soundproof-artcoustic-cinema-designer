@@ -7,9 +7,9 @@ const editorial = v => v.code === 'design_stage_commentary' &&
 
 // The full draft and the authority behind it stay local. A repair can only
 // supply prose, never change the option, evidence, sections or citations.
-function locate(raw, validation) {
+function locate(raw, validation, permitted=editorial) {
   const failures=validation?.violations;
-  if(validation?.valid!==false || !failures?.length || !failures.every(editorial)) return null;
+  if(validation?.valid!==false || !failures?.length || !failures.every(permitted)) return null;
   const draft=typeof raw==='string'?parseWriterOutput(raw).output:raw;
   if(!Array.isArray(draft?.sections))return null;
   const hits=new Map();
@@ -31,16 +31,28 @@ function substitute({draft,hits},replacements){
 
 // This is an equivalent technical statement, never a deletion. Keep the
 // original group, target, value and seat. Decline ambiguous comparisons.
-export function neutralTechnicalCopy(raw,validation) {
-  const plan=locate(raw,validation);
+const assessmentScope = v => v.code==='scope_mismatch' &&
+  v.detail==='p19_is_assessed_at_the_reference_seating_position_not_across_the_seats';
+export function neutralTechnicalCopy(raw,validation,input) {
+  const plan=locate(raw,validation,v=>editorial(v)||assessmentScope(v));
   if(!plan)return null;
   const edits=new Map();
   for(const [row,targets] of plan.hits){
     let text=row.text;
     for(const sentence of targets){
+      // Fix only a statement of where the assessment occurs. Never move a
+      // result or a performance claim from a group to the reference seat.
+      if(validation.violations.some(v=>assessmentScope(v)&&v.section===row.section&&v.sentence===sentence)){
+        if(!input?.design_intent_scope || !input.allowed_claims?.some(c=>c.area==='p19' &&
+          c.prediction_status==='published' && Array.isArray(row.claim_ids) && row.claim_ids.includes(c.claim_id)))return null;
+        const scope=/^((?:The )?(?:P19 bass response|Bass response|P19) is assessed) (?:across|at|for) (?:all|the primary|the secondary|the) seats\.$/i;
+        if(!scope.test(sentence))return null;
+        text=text.replace(sentence,()=>sentence.replace(scope,'$1 at the reference seating position.'));
+        continue;
+      }
       if(!/\b(?:speakers?|surrounds?|channels?|subwoofers?|output|system)\b/i.test(sentence))return null;
       if(/\b(?:not|never|would|could|may|might|can|will|should|won['’]t|don['’]t|doesn['’]t|if|unless|no)\b/i.test(sentence))return null;
-      const next=sentence.replace(/\b(fall|falls) short of (?=(?:the|their|its|a) (?:\w+ ){0,5}(?:output|level|target|requirement|peak)\b)/i,
+      const next=sentence.replace(/\b(fall|falls) short of (?=(?:(?:the|their|its|a) )?(?:\w+ ){0,5}(?:output|level|target|requirement|peak)\b)/i,
         (_,verb)=>verb.toLowerCase()==='falls'?'does not reach ':'do not reach ');
       if(next===sentence)return null;
       text=text.replace(sentence,()=>next);

@@ -40,6 +40,7 @@ export const PRODUCT_COMMENTARY_SCHEMA = Object.freeze({
 });
 
 const RULES = [
+  'Keep it conversational. Where verified dispersion matters, “suits the seating layout” is enough. Skip redundant counts and dimensions. Keep each assessment at its verified seat or seat group. Bass response is assessed at the reference seat only. Discuss seat-to-seat consistency separately.',
   'Write short product selection explanations for the subjects listed. Each is printed directly beneath a result, beside the product names and quantities, so do not repeat any of them unless a sentence is unclear without it.',
   'Write as a British installer explaining this particular choice to a colleague. Start with what these speakers can do here. Use a direct verb and stop when the point is clear. Skip textbook openers such as “Sound level falls with distance”, chains of nouns, and vague endings such as “within reasonable limits”. Do not speculate about amplifier sizing. For screen output, where supported, the point might be that the screen speakers can deliver the brief peaks in a film soundtrack at the reference seat. Use your own words. Read the sentence aloud once and cut the parts nobody would say.',
   'Explain why the specified product suits this cinema, which of its confirmed capabilities matters for this assessment, and what that decision contributes. One or two short sentences, usually 20 to 40 words, never beyond the character limit.',

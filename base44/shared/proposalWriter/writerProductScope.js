@@ -416,7 +416,13 @@ export function productScopeViolations({ input = null, vocabulary = null, text =
     const next = mentions[index + 1];
     const between = next && !next.unlisted ? text.slice(mention.end, next.start) : '';
     const separate = /\b(?:arrays?|speakers?|loudspeakers?|channels?|monitors?|units?|surrounds?|overheads?)\s+(?:and|with|alongside|plus)\s+(?:the\s+)?(?:Artcoustic\s+)?(?:EVOLVE|ARCHITECT|SPITFIRE)?\s*$/i.test(between);
-    const families = roleFamiliesIn(mentionWindow(separate ? text.slice(0, next.start) : text, mention.end));
+    // Only read "wide" as an adjective immediately before an acoustic
+    // characteristic in prose. Never strip a named Front Wide or edit the
+    // schedule, product token, quantity or any other role in the sentence.
+    const prose = mentionWindow(separate ? text.slice(0, next.start) : text, mention.end);
+    const families = roleFamiliesIn(prose.replace(
+      /\bwide(?=[\s-]+(?:(?:horizontal|vertical|angular)[\s-]+)?(?:dispersion|spread|directivity|coverage)\b)/gi,
+      (word, offset) => /\bfront[\s-]+$/i.test(prose.slice(0,offset)) ? word : ' '));
     if (families.size > 0 && scope.families.size > 0 && ![...families].some((family) => scope.families.has(family))) {
       push(mention, sentence, WRITER_REJECTION.EXTRA_PRODUCT, `product_role_not_the_one_the_option_uses:${mention.token}`);
     }

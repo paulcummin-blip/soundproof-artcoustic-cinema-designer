@@ -26,6 +26,8 @@ export async function redraftReviewedCopy({invokeLLM, input, model, fileUrls, vi
     'A previous draft failed review. Do not refer to this review in the document.',
     'Review especially: ' + (affected.join(', ') || 'all sections') + '. Rules: ' + rules.join(', ') + '.',
     input.design_intent_scope ? 'Retain technical limitations in neutral factual terms, including the affected seats.' : 'Use positive evidence only. Omit design shortcomings, even paraphrased. Drop any benefit that depends on a negative qualification.',
+    ...(violations.some(v=>v.detail==='p19_is_assessed_at_the_reference_seating_position_not_across_the_seats')
+      ? ['Separate P19 bass response at the reference seating position from P20 seat-to-seat consistency. Never assign the first result to any group. If the data do not support the statement, leave it out. Retain verified technical limitations.'] : []),
     'Use only supported benefits and allowed citations for each option. Check each named speaker, number, seat group and claim before returning the full response. Preserve every material qualification.',
     'If saved reasons are required, convey the decision and the reason accurately. Leave out comparisons between subwoofer output and its target. Do not introduce any margin or reserve claim.',
     'For tonal consistency distinguish screen from surround speakers and the assessed seats from the whole room. Do not infer better dialogue, identical seats or a match between groups from one result. Omit a conjecture rather than inventing support.',

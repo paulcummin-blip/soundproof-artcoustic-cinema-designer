@@ -525,10 +525,10 @@ export async function runReportDesignIntent({
   // Reuse the existing bounded correction call: one correction, same model,
   // same frozen input, followed by ALL engineering and coverage checks again.
   const neutral = automaticRedraft && !provider.provider_error &&
-    neutralTechnicalCopy(canonicalDraft,validation);
+    neutralTechnicalCopy(canonicalDraft,validation,writerInput);
   if(neutral){
     correction={attempted:true,reason:'neutral_technical_language',initial_validation:validation,
-      initial_output:canonicalDraft,eligible_rule_ids:['design_stage_commentary'],succeeded:false};
+      initial_output:canonicalDraft,eligible_rule_ids:[...new Set(validation.violations.map(v=>v.code))],succeeded:false};
     canonicalDraft=neutral;
     validation=validate({input:writerInput,output:canonicalDraft});
     applyGuards();

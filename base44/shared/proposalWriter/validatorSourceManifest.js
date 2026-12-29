@@ -12,7 +12,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   'base44/shared/proposalWriter/writerPrincipleRegister.js': '14cd7139d5667f70843ea8a604d5282dd2df6372e901818970e4b7d7ff8a0957',
   'base44/shared/proposalWriter/writerEditorialRules.js': '08776775a8a4bdd2f2a167804809d5db51d750c4a01a1ac8ee23830761475324',
   'base44/shared/proposalWriter/writerSalesPolishRules.js': '2e8d0a0c206141d99d9af0c48b24a565002bd7f63497dedffc431b14b4ae8825',
-  'base44/shared/proposalWriter/writerProductScope.js': 'ce13a6255decb71d6edf2b553ba66521e8f3063ef240ac108f0531633906d9b6',
+  'base44/shared/proposalWriter/writerProductScope.js': '6d840410a3fbe9f7a04d765d9e8e82925b541c59a124636d6bee58ef5a5d7183',
   'base44/shared/proposalWriter/writerVocabulary.js': '1b6ed425b7d3e3119af09b14d5eb0da7b4ba3d888c5f88378717c160f3310e78',
   'base44/shared/proposalWriter/writerClausePrecision.js': '92cb1f4cc600bb50c2790e3c1b4b08b5e35b10f8adfefa19a95ff70a895dd092',
   'base44/shared/proposalWriter/writerViolationAudit.js': '4cc361d1c96a101fc29330d740cef2184ae5650fd3cc64e253892d004efdb0b9',
@@ -49,7 +49,7 @@ export const VALIDATOR_SOURCE_MANIFEST = Object.freeze({
   // traced to the exact brief it was read against.
   'base44/shared/proposalWriter/designSummaryBrief.js': '9b300ce91d14fbada0065ccbdf9458b01f4cd7253d5ca687c9f753ddb8e57a95',
   'base44/shared/proposalWriter/writerOptionEvidenceSummary.js': '7b503c07645b7437940de705ec809f4da5ddbccaf0c6d5b7212c516589c79524',
-  'base44/shared/proposalWriter/writerPromptBuilder.js': 'd90d1b29f157373160163993bc64d632c4f640ce27e192a48363a97130c03261',
+  'base44/shared/proposalWriter/writerPromptBuilder.js': '6198ff908f340f8cae09a1cdb6a8388c67bb082cc59d469a687e36fa60222fa1',
   'base44/shared/adiWriter/costControlledWriterPrompt.js': 'e8c93b5f743e9f7208054949d60c3cb307daf0f0a83c879d709f948cd9c17a63',
   'base44/shared/proposalWriter/writerSectionMapping.js': 'bac5d9aeb38eafd09c1ef25e3c5e51fd0c66de1d5eede9cf9e44c151ae2a2e1a',
   'base44/shared/proposalWriter/writerDesignContext.js': '5b2e92085dbd4200135f2e6e1d9398382b36f93f6366ebf553316c76db728ccc',
