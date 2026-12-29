@@ -502,7 +502,10 @@ export function seatScopeInText(text) {
 
 /** The client adjective a sentence uses, or null. */
 export function scopeAdjectiveInText(text) {
-  const match = /\b(Excellent|Great|Good)\b/i.exec(String(text || ''));
+  // "Good use of the room" describes space planning. Skip only that modifier,
+  // so a later seat rating still has to match the evidence for its scope.
+  const layoutUse = /\b(?:excellent|great|good)(?=\s+use\s+of\s+(?:(?:the|your|our|this|its)\s+)?(?:(?:available|floor|wall|usable)\s+)?(?:space|room|footprint|length|width|depth|height|dimensions)\b)/gi;
+  const match = /\b(Excellent|Great|Good)\b/i.exec(String(text || '').replace(layoutUse, ' '));
   if (!match) return null;
   return match[1][0].toUpperCase() + match[1].slice(1).toLowerCase();
 }
