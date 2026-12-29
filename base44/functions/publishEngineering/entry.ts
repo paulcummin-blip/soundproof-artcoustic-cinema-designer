@@ -154,7 +154,7 @@ export default async function(req) {
     }
 
     // Reject an unresolved specified cabinet before any cache/publication write.
-    // The product capability bank is the same one consumed by the cabinet registry.
+    // Both the cabinet registry and this guard use the same backend-safe shared modules.
     const installed = reportSnapshot?.report_project?.subwooferInstances;
     if (Array.isArray(installed) && installed.some(sub => sub?.enabled !== false &&
       !Object.hasOwn(SUBWOOFER_BASS_CAPABILITIES, normaliseModelKey(sub?.model || "")))) {
