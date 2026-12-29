@@ -105,7 +105,6 @@ export const METHOD_PAGE = Object.freeze({
     title: 'A considered approach',
     body: Object.freeze([
       'Every room presents different opportunities and constraints. The right design balances Spatial Resolution, Dynamic Range and Timbre Matching to deliver the best overall experience for the room and its intended use.',
-      'Achieving the highest possible score in every parameter is not always the most appropriate solution.',
     ]),
   }),
 });
