@@ -39,6 +39,15 @@ export function readWriterLimit(response, payload, request) {
       prompt_characters: typeof request?.prompt === 'string' ? request.prompt.length : null,
       image_count: Array.isArray(request?.imageUrls) ? request.imageUrls.length : 0,
     };
+    // Some rate responses give a wait in text only. Extract a duration, never the sentence.
+    if (reason === 'rate_limit' && result.retry_after_ms === null) {
+      const hint = message.match(/\btry again in\s+(\d{1,8}(?:\.\d{1,6})?)\s*(ms|s|seconds?|minutes?|m)\b/i);
+      if (hint) {
+        const unit = hint[2].toLowerCase();
+        result.retry_after_ms = Math.ceil(Number(hint[1]) * (unit === 'ms' ? 1 : unit.startsWith('m') ? 60000 : 1000));
+        result.retry_source = 'provider_hint';
+      }
+    }
     for (const key of ['requests','tokens','project-requests','project-tokens']) {
       for (const metric of ['limit','remaining','reset']) {
         const raw = header('x-ratelimit-' + metric + '-' + key);
