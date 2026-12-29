@@ -15,6 +15,10 @@ const fixed = new Map([...STANDARD_ENGLISH].filter(s=>!excluded.test(s)).map(s=>
 // Finite caption vocabulary only. Never interpolate a value from project input.
 for(let n=1;n<=21;n++){
   const name='RP22 Parameter '+n; fixed.set(name,name);
+  if(n<=12)for(let seat=1;seat<=20;seat++){
+    const caption='Row '+n+' - Seat '+seat;
+    fixed.set(caption,caption);
+  }
   if(n<=12)for(const label of ['Row ','Seat ','ROW ']){
     const text=label+n;fixed.set(text,text);
   }
@@ -97,7 +101,7 @@ export async function writeLibrary({store,locale,revision,terms,type,keys,makeWr
       if(!fixed.has(english)||key!==await keyFor(type,english))fail('Unknown standard wording.');
       const live=past.current.get(key);
       if(replace){
-        if(keys.length!==1||(live?.id||null)!==replace.version)fail('This wording has changed. Reopen the library.');
+        if(keys.length!==1||!live?.text||live.id!==replace.version)fail('This wording has changed. Reopen the library.');
       }else if(live&&!invalid(english,live.text,locale,terms))continue;
       pending.push({key,english});
     }

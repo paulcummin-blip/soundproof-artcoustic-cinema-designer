@@ -124,7 +124,10 @@ export async function documentTranslation({ body, access, user, source, store, w
         items:planBatches(master.sections,identities).flat()});
       if(body.action==='library')return {entries,total,revision};
       const entry=entries.find(e=>e.key===body.key);
-      if(!entry||body.glossary!==revision||entry.version!==body.version)refuse(409,'Reopen the library before editing.');
+      if(!entry?.text||!entry.version||body.glossary!==revision||entry.version!==body.version)refuse(409,'Reopen the library before editing.');
+      if(body.withdraw!==true && (typeof body.text!=='string'||identities.some(name=>name&&
+        normaliseTypography(body.text).toLowerCase().includes(name.toLowerCase())&&!entry.english.toLowerCase().includes(name.toLowerCase()))))
+        refuse(400,'Use only standard wording without names or project details.');
       return writeLibrary({store,locale,revision,terms,type:master.type,keys:[entry],makeWriter:languageWriter,
         replace:{version:body.version,text:body.text,withdraw:body.withdraw===true}});
     }
@@ -147,7 +150,7 @@ export async function documentTranslation({ body, access, user, source, store, w
       if(fresh.missing.length){
         const batch=planBatches(Object.fromEntries(fresh.missing.map(i=>[i.key,i.english])),[])[0];
         await writeLibrary({store,locale,revision,terms,type:master.type,keys:batch.map(i=>({key:i.id,english:i.english})),makeWriter:languageWriter});
-        return state();
+        return {...await state(),refresh_remaining:fresh.missing.length-batch.length};
       }
       if(Object.keys(fresh.links).length!==items.length)refuse(409,'The template has changed. Refresh the English document.');
       const sections={...row.sections,...fresh.matches},review={...row.review};

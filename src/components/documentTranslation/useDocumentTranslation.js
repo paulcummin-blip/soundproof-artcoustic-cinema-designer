@@ -118,7 +118,13 @@ export function useDocumentTranslation(document) {
   });
 
   const change = (label, action, payload) => run(label, async (current) => {
-    const next = await send(action, { revision_id: state.current.id, ...payload });
+    const request = () => send(action, { revision_id: state.current.id, ...payload });
+    let next = await request();
+    while(current() && action==='refresh_library' && Number.isInteger(next.refresh_remaining)){
+      const remaining=next.refresh_remaining;
+      next=await request();
+      if(next.refresh_remaining>=remaining)throw Error('Reopen the translation to check progress.');
+    }
     if (current()) { setState(next); forgetPdf(); }
     return next;
   });
