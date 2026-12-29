@@ -33,17 +33,40 @@ export function moveSeatingToRsp(seats, rspY, reference, roomLengthM) {
  * 57.5° position and moves the seating with it. Only designer edits pass through
  * here: opening a project writes the screen directly and never moves seats.
  */
-export function useScreenSizeReposition({ appState, roomLengthM, roomWidthM, reference }) {
+export function isFixedScreenSeating(ref, appState, roomLengthM, roomWidthM, seatingConfigEpoch) {
+  const f = ref?.current;
+  return !!f && f.version === appState?.activeVersionId &&
+    f.epoch === seatingConfigEpoch && f.roomLengthM === roomLengthM && f.roomWidthM === roomWidthM &&
+    Math.abs(f.widthM - resolveRspScreenWidthM(appState?.screen)) <= .001;
+}
+export function useScreenSizeReposition({ appState, roomLengthM, roomWidthM, reference, fixedScreenSeatsRef, seatingConfigEpoch }) {
   const screenRepositionRef = useRef(false);
 
-  const setScreenGuarded = useCallback((next) => {
+  const setScreenGuarded = useCallback((next, options = {}) => {
     if (appState?.isFrozen?.("screen")) return;
     const current = appState?.screen;
     const merged = typeof next === "function" ? next(current) : next;
-    appState?.setScreen?.(merged);
-
     const screen = applyManualOverrideToScreen(current, merged);
-    if (Math.abs(resolveRspScreenWidthM(screen) - resolveRspScreenWidthM(current)) <= 0.001) return;
+    const widthChanged = Math.abs(resolveRspScreenWidthM(screen) - resolveRspScreenWidthM(current)) > .001;
+    if (options.preserveSeating && widthChanged) {
+      // Applying ADI explicitly establishes the existing seating layout. The
+      // existing user-placement marker is durable; no additional screen state.
+      if (fixedScreenSeatsRef) fixedScreenSeatsRef.current = { version:appState.activeVersionId,
+        epoch:seatingConfigEpoch, roomLengthM, roomWidthM, widthM:resolveRspScreenWidthM(screen) };
+      screenRepositionRef.current = true;
+      const seats = appState.seatingPositions || [];
+      if (seats.some(s => s.positionSource !== "user") && !appState.isFrozen?.("seating"))
+        appState.setSeatingPositions?.(seats.map(s => s.positionSource === "user" ? s : {...s,positionSource:"user"}));
+      appState.setScreen?.(merged);
+      if ((appState.rspMode || "auto_from_screen") === "auto_from_screen") {
+        const rsp = resolveDefaultRsp({screen,screenFrontPlaneM:appState.screenFrontPlaneM,roomWidthM});
+        if (rsp) appState.setMlpY_m?.(Math.round(rsp.y*1000)/1000);
+      }
+      return;
+    }
+    if (widthChanged && fixedScreenSeatsRef) fixedScreenSeatsRef.current = null;
+    appState?.setScreen?.(merged);
+    if (!widthChanged) return;
     const rsp = resolveDefaultRsp({ screen, screenFrontPlaneM: appState.screenFrontPlaneM, roomWidthM });
     if (!rsp) return;
 
@@ -61,7 +84,7 @@ export function useScreenSizeReposition({ appState, roomLengthM, roomWidthM, ref
     appState.setRowCentersM?.(moved.rowCentres);
     // A stored front-row position moves with the layout.
     if (Number(appState.seatingBlockOffset) > 0) appState.setSeatingBlockOffset?.(moved.rowCentres[0]);
-  }, [appState, roomLengthM, roomWidthM, reference]);
+  }, [appState, roomLengthM, roomWidthM, reference, fixedScreenSeatsRef, seatingConfigEpoch]);
 
   return { setScreenGuarded, screenRepositionRef };
 }

@@ -1,6 +1,7 @@
 import { isSharedReadOnly } from "@/components/state/sharedEditAuthority";
 import { useEditingControlState } from "@/components/roomdesigner/useEditingControl";
 import { useEffect, useRef } from "react";
+import { isFixedScreenSeating } from "./useScreenSizeReposition";
 import { buildRowCenters } from "@/components/room/seatingUtils";
 import { resolveSeatPriority, resolveGeneratedSeatPriority } from "@/components/utils/seatPriorityAuthority";
 import { resolveDefaultRsp, isGeneratedLayout, alignGeneratedSeats } from "@/components/room/seating/defaultSeatingAuthority";
@@ -59,6 +60,7 @@ export function useSeatingRebuild({
   seatingLoadedEpochRef,
   didUserRequestResetRef,
   screenRepositionRef,
+  fixedScreenSeatsRef,
   _seatsPerRowByRow,
   _seatingRows,
   _seatsPerRow,
@@ -121,7 +123,8 @@ export function useSeatingRebuild({
     }
     // A designer screen-width change has already moved the RSP and seating as one
     // layout. Adopt that as the new baseline so nothing shifts it a second time.
-    if (screenRepositionRef?.current) {
+    if (screenRepositionRef?.current || (!didUserRequestResetRef.current &&
+      isFixedScreenSeating(fixedScreenSeatsRef, appState, stableDimensions?.length, stableDimensions?.width, seatingConfigEpoch))) {
       screenRepositionRef.current = false;
       seatingLoadedEpochRef.current = seatingConfigEpoch;
       pristineDefaultProjectRef.current = null;

@@ -63,7 +63,7 @@ import { useEditingControl } from "@/components/roomdesigner/useEditingControl";
 import { useSpeakerSystemStore } from "@/components/hooks/useSpeakerSystemStore";
 import { useSpeakerReconciliation } from "@/components/hooks/useSpeakerReconciliation";
 import { useSeatingRebuild } from "@/components/hooks/useSeatingRebuild";
-import { useSeatingCentreline } from "@/components/hooks/useSeatingCentreline"; import { useScreenSizeReposition } from "@/components/hooks/useScreenSizeReposition";
+import { useSeatingCentreline } from "@/components/hooks/useSeatingCentreline"; import { useScreenSizeReposition, isFixedScreenSeating } from "@/components/hooks/useScreenSizeReposition";
 import { useSubwooferSync } from "@/components/hooks/useSubwooferSync";
 import { useInRoomDepths } from "@/components/hooks/useInRoomDepths";
 import RoomDesignerHeader from "@/components/roomdesigner/RoomDesignerHeader";
@@ -160,6 +160,7 @@ function RoomDesignerWithState() {
   const isDraggingRef = useRef(false);
   const visualisationRef = React.useRef(null);
   const didUserRequestResetRef = useRef(false);
+  const fixedScreenSeatsRef = useRef(null);
   const lastScreenWidthForMlpRef = useRef(null);
   const lastScreenFrontPlaneForMlpRef = useRef(null);
 
@@ -513,8 +514,15 @@ function RoomDesignerWithState() {
 
     const centers = centersRaw.map((y) => _clampY(y));
 
-    // Store the clamped row centers
-    if (typeof appState?.setRowCentersM === 'function') {
+    // ADI Apply must not rewrite the established row centres when the auto RSP
+    // changes. On cold reopen, the saved user-placed seats/centres are authority.
+    const fixedAdi = isFixedScreenSeating(fixedScreenSeatsRef, appState,
+      stableDimensions.length, stableDimensions.width, seatingConfigEpoch);
+    const restoredFixed = !screenWidthChanged && appState?.isProjectHydrationReady &&
+      Array.isArray(appState?.seatingPositions) && appState.seatingPositions.length > 0 &&
+      appState.seatingPositions.every(s => s.positionSource === "user") &&
+      seatingConfigEpoch === seatingLoadedEpochRef.current && !didUserRequestResetRef.current;
+    if (!fixedAdi && !restoredFixed && typeof appState?.setRowCentersM === 'function') {
       appState.setRowCentersM(centers);
     }
 
@@ -1067,7 +1075,7 @@ function RoomDesignerWithState() {
 
 
   // NEW: Guarded setters for each tab (tab names align with UI below)
-  const { setScreenGuarded, screenRepositionRef } = useScreenSizeReposition({ appState, roomLengthM: stableDimensions.length, roomWidthM: stableDimensions.width, reference: seatingArrangementBasis });
+  const { setScreenGuarded, screenRepositionRef } = useScreenSizeReposition({ appState, roomLengthM: stableDimensions.length, roomWidthM: stableDimensions.width, reference: seatingArrangementBasis, fixedScreenSeatsRef, seatingConfigEpoch });
   const setSeatingPositionsGuarded = useGuardedSetter(appState?.setSeatingPositions, 'seating');
   const setSeatingRowsGuarded = useGuardedSetter(appState?.setSeatingRows, 'seating');
   const setSeatsPerRowGuarded = useGuardedSetter(appState?.setSeatsPerRow, 'seating');
@@ -1518,7 +1526,7 @@ function RoomDesignerWithState() {
     appState, resolvedProjectId, projectIdState, loadState, seatingConfigEpoch,
     seatingLoadedEpochRef, didUserRequestResetRef, _seatsPerRowByRow, _seatingRows,
     _seatsPerRow, _seatSpacing, _rowSpacingM, _mlpBasis, seatingArrangementBasis,
-    stableDimensions, screenRepositionRef,
+    stableDimensions, screenRepositionRef, fixedScreenSeatsRef,
     _rowEarHeights: appState?.rowEarHeights,
   });
 

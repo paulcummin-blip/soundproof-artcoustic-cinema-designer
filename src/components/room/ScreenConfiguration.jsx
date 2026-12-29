@@ -10,7 +10,8 @@ import { normaliseScreenConfig } from "@/components/models/screen/normalise";
 import { WIDTH_PRESETS } from "@/components/data/screenSizes"; // Keep this import, even if not directly used in the final select list
 import { useAppState } from "@/components/AppStateProvider";
 import RoomVisualisation from "./RoomVisualisation";
-import { rp23DisplayAngleDeg, rp23LevelForAngleDeg } from "@/components/utils/viewingAngleUtils";
+import { screenViewingRows, screenViewingMetrics } from "./screenRecommendations";
+import ScreenSizeRecommendations from "./ScreenSizeRecommendations";
 import { subscribeSeatDragLive, getSeatDragLive } from "@/components/state/seatDragLiveStore";
 
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry";
@@ -81,97 +82,11 @@ export default function ScreenConfiguration(props) {
   // the table updates continuously during a seat drag (same live source as the
   // Seating Layout Viewing Angle Analysis) and matches the committed positions
   // on release.
-  const seatingRowsLive = useMemo(() => {
-    if (!Array.isArray(effectiveSeatingPositions) || effectiveSeatingPositions.length === 0) return [];
-
-    const rowsMap = new Map();
-
-    effectiveSeatingPositions.forEach((seat) => {
-      const rowNumber = Number(seat?.rowNumber);
-      const x = Number(seat?.x);
-      const y = Number(seat?.y);
-      const z = Number.isFinite(Number(seat?.z)) ? Number(seat?.z) : 1.2;
-
-      if (!Number.isFinite(rowNumber) || !Number.isFinite(y)) return;
-
-      if (!rowsMap.has(rowNumber)) {
-        rowsMap.set(rowNumber, { rowNumber, seats: [] });
-      }
-
-      rowsMap.get(rowNumber).seats.push({
-        ...seat,
-        x: Number.isFinite(x) ? x : null,
-        y,
-        z,
-      });
-    });
-
-    return Array.from(rowsMap.values())
-      .map((row) => {
-        const sortedSeats = [...row.seats].sort((a, b) => {
-          const ax = Number.isFinite(a.x) ? a.x : Number.POSITIVE_INFINITY;
-          const bx = Number.isFinite(b.x) ? b.x : Number.POSITIVE_INFINITY;
-          return ax - bx;
-        });
-        const centreSeat = sortedSeats[Math.floor(sortedSeats.length / 2)] || null;
-        const rowCentreY = sortedSeats.reduce((sum, seat) => sum + seat.y, 0) / sortedSeats.length;
-        const rowEarHeight = sortedSeats.reduce((sum, seat) => sum + seat.z, 0) / sortedSeats.length;
-
-        return {
-          rowNumber: row.rowNumber,
-          centreSeat,
-          rowCentreY,
-          rowEarHeight,
-        };
-      })
-      .sort((a, b) => a.rowNumber - b.rowNumber);
-  }, [effectiveSeatingPositions]);
-
-  // Compute viewable dimensions
-  const viewableDimensions = useMemo(() => {
-    if (manualSize.enabled) {
-      if (manualSize.mode === "diagonal") {
-        const diagonal = Number(manualSize.diagonalInches) || 100;
-        let aspectW, aspectH;
-        
-        if (manualSize.aspect === "Custom") {
-          aspectW = Number(manualSize.customAspectW) || 16;
-          aspectH = Number(manualSize.customAspectH) || 9;
-        } else {
-          const parts = manualSize.aspect.split(':');
-          aspectW = Number(parts[0]) || 16;
-          aspectH = Number(parts[1]) || 9;
-        }
-        
-        const aspectRatio = aspectW / aspectH;
-        const widthInches = diagonal * (aspectW / Math.sqrt(aspectW ** 2 + aspectH ** 2));
-        const heightInches = widthInches / aspectRatio;
-        
-        return {
-          widthM: widthInches * 0.0254,
-          heightM: heightInches * 0.0254
-        };
-      } else {
-        return {
-          widthM: Number(manualSize.widthM) || 2.54,
-          heightM: Number(manualSize.heightM) || 1.43
-        };
-      }
-    } else {
-      const TV_KEY_TO_INCHES = { tv65: 55.55, tv77: 67.36, tv83: 72.52, tv100: 87.80 };
-      const widthInches = (screenData.tvPresetKey && TV_KEY_TO_INCHES[screenData.tvPresetKey])
-        ? TV_KEY_TO_INCHES[screenData.tvPresetKey]
-        : (Number(screenData.visibleWidthInches) || 100);
-      const aspectRatio = screenData.aspectRatio || "16:9";
-      const [arW, arH] = aspectRatio.split(':').map(Number);
-      const ratio = (arW && arH) ? arW / arH : 16 / 9;
-      
-      const widthM = widthInches * 0.0254;
-      const heightM = widthM / ratio;
-      
-      return { widthM, heightM };
-    }
-  }, [manualSize, screenData.visibleWidthInches, screenData.aspectRatio, screenData.tvPresetKey]);
+  const seatingRowsLive = useMemo(() => screenViewingRows(effectiveSeatingPositions), [effectiveSeatingPositions]);
+  const screenFrame = useMemo(() => resolveScreenFrameGeometry(screenData), [screenData]);
+  const viewableDimensions = useMemo(() => ({
+    widthM: screenFrame.viewableWidthM, heightM: screenFrame.viewableHeightM,
+  }), [screenFrame]);
 
   // Compute required front wall to screen distance based on actual speaker depths
   const requiredFrontWallToScreenM = useMemo(() => {
@@ -199,55 +114,8 @@ export default function ScreenConfiguration(props) {
   }, [placedSpeakers]);
 
   // Live metrics computation - per row, uses VIEWABLE width only
-  const liveMetrics = useMemo(() => {
-    const rows = seatingRowsLive.map((row) => {
-      const sourceSeatY = Number(row.centreSeat?.y);
-      const sourceSeatZ = Number.isFinite(Number(row.centreSeat?.z)) ? Number(row.centreSeat.z) : 1.2;
-      const viewingDistance = Math.max(0, sourceSeatY - screenFrontPlaneM);
-
-      if (!Number.isFinite(sourceSeatY) || viewingDistance <= 0.10) {
-        return {
-          ...row,
-          sourceSeatY,
-          sourceSeatZ,
-          viewingDistance,
-          rawHorizontalAngle: 0,
-          rawVerticalAngle: 0,
-          displayHorizontal: null,
-          displayVertical: null,
-          level: null,
-          valid: false,
-        };
-      }
-
-      const rawHorizontalAngle = 2 * Math.atan((viewableDimensions.widthM / 2) / viewingDistance) * (180 / Math.PI);
-      const rawVerticalAngle = 2 * Math.atan((viewableDimensions.heightM / 2) / viewingDistance) * (180 / Math.PI);
-
-      return {
-        ...row,
-        sourceSeatY,
-        sourceSeatZ,
-        viewingDistance,
-        rawHorizontalAngle,
-        rawVerticalAngle,
-        displayHorizontal: rp23DisplayAngleDeg(rawHorizontalAngle),
-        displayVertical: Math.round(rawVerticalAngle),
-        level: rp23LevelForAngleDeg(rawHorizontalAngle),
-        valid: true,
-      };
-    });
-
-    return {
-      rows,
-      valid: rows.some((row) => row.valid),
-    };
-  }, [seatingRowsLive, screenFrontPlaneM, viewableDimensions]);
-
-  // ONE canonical screen frame, shared with the elevation drawings: the stored
-  // height from floor is the bottom of the VIEWABLE image, so the complete
-  // frame begins one border below it. The reported overall size and the frame's
-  // top position can never disagree with the drawing.
-  const screenFrame = useMemo(() => resolveScreenFrameGeometry(screenData), [screenData]);
+  const liveMetrics = useMemo(() => screenViewingMetrics(seatingRowsLive, screenFrontPlaneM, viewableDimensions),
+    [seatingRowsLive, screenFrontPlaneM, viewableDimensions]);
 
   // Overall dimensions including border — read from the shared frame geometry.
   const overallDimensions = useMemo(() => ({
@@ -496,6 +364,9 @@ export default function ScreenConfiguration(props) {
             </div>
           </div>
         </div>
+
+        <ScreenSizeRecommendations screen={screenData} rows={seatingRowsLive} planeM={screenFrontPlaneM}
+          room={dimensions} onApply={onScreenChange} disabled={disabled || liveDrag?.active} />
 
         {/* MANUAL OVERRIDE — quiet toggle row */}
         <div>
