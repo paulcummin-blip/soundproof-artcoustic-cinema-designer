@@ -121,3 +121,17 @@ test('An invisible spend event cannot receive a zero estimate or be marked revie
  const result=await monitorDocumentSpend({pending:async()=>[{id:'missing',document_key:'x'}],rows:async()=>[],review:async()=>{wrote=true}});
  assert.equal(result.incomplete,1);assert.equal(wrote,false);
 });
+test('A missing earlier reading stays unknown and a proven 50p warning survives Test Data review',async()=>{
+ const {rows,record,base44}=ledger();
+ const parts=[[{...call(0,0,'missing'),usage:null}],[call(21817,1764,'a'),call(22000,1812,'b')],[call(21925,1405,'c')],[call(8239,924,'d')]];
+ for (const calls of parts)await record(calls,{testData:null});
+ await record([call(18831,1585,'e'),call(7539,1525,'f')],{documentType:'client_proposal',testData:null});
+ const result=await reviewTestSpend(base44,devRequest);
+ assert.equal(result.reviewed,5);assert.equal(result.pending,false);
+ const [report,proposal]=result.documents;
+ assert.equal(report.pence,null);assert.equal(report.unknown,1);
+ assert.equal(report.lowerPence.toFixed(2),'64.84');
+ assert.ok(report.over);assert.equal(result.alerted,0);
+ assert.equal(proposal.pence.toFixed(2),'26.26');assert.equal(proposal.over,false);
+ assert.ok(rows.every(row=>row.monitor_state==='reviewed'));
+});

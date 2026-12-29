@@ -69,7 +69,7 @@ export default function GuardianSection() {
                 {review?.blocked && 'Guardian monitoring is unavailable or paused.'}
                 {review?.documents && <p>{review.reviewed} records checked. {review.pending ? 'Further checks pending.' : 'No pending records.'} Test only. No email sent.</p>}
                 {review?.documents?.map((item,i)=><p key={i}>
-                  {item.document === 'technical_report' ? 'Technical Report' : 'Client Proposal'} · {item.calls} calls including retries · {item.pence == null ? 'Incomplete cost' : item.pence.toFixed(2)+'p estimated'}{item.over ? ' · Above 50p' : ''}
+                  {item.document === 'technical_report' ? 'Technical Report' : 'Client Proposal'} · {item.calls} calls including retries · {item.pence == null ? 'At least '+item.lowerPence.toFixed(2)+'p estimated (incomplete usage)' : item.pence.toFixed(2)+'p estimated'}{item.over ? ' · Above 50p' : ''}
                 </p>)}
               </div>
             </div>

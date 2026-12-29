@@ -109,7 +109,7 @@ export async function monitorDocumentSpend(store, { gbpPerUsd = REFERENCE_FX.gbp
   for (const [key, batch] of groups) {
     if (!await allowed()) break;
     const rows = await store.rows(key, batch[0].runtime_environment);
-    if (!rows.length || batch.some(r=>!rows.some(saved=>saved.id===r.id))) { incomplete++; continue; }
+    if (!rows.length || (rows.length < 500 && batch.some(r=>!rows.some(saved=>saved.id===r.id)))) { incomplete++; continue; }
     const estimate = estimateDocumentSpend(rows, gbpPerUsd);
     // The bounded query must not claim a complete estimate at its cap.
     if (rows.length >= 500) { estimate.complete=false; estimate.estimated_pence=null; }
@@ -154,7 +154,7 @@ export async function reviewTestSpend(base44, request, onlyKey = null) {
       const estimate={...cost,test_data:true,delivery:'test_only',operation_pence:estimateDocumentSpend([row],cost.gbp_per_usd).estimated_pence};
       await spend.updateMany({id:row.id,document_key:row.document_key,runtime_environment:'preview',monitor_state:'pending'},
         {$set:{monitor_state:'reviewed',reviewed_at:new Date().toISOString(),estimate}});
-      results.set(row.document_key,{document:row.document_type,calls:cost.calls,pence:cost.estimated_pence,over:cost.exceeds_limit});
+      results.set(row.document_key,{document:row.document_type,calls:cost.calls,pence:cost.estimated_pence,lowerPence:cost.lower_pence,unknown:cost.unknown,over:cost.exceeds_limit});
     },
   };
   const run=await monitorDocumentSpend(store,{allowed:permits,gbpPerUsd:referenceFx(globalThis.Deno?.env?.get('SOUND_PROOF_USD_TO_GBP'))});
