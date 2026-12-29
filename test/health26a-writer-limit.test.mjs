@@ -80,7 +80,8 @@ for (const kind of ['report','proposal']) test(kind+' stores the 429 in a privat
   const rows=[];
   const client={asServiceRole:{entities:{
     IncidentOccurrence:{create:async row=>{rows.push(row);return {...row,id:'one'}},update:async()=>{}},
-    SystemHealthIncident:{filter:async()=>[],create:async row=>({...row,id:'test'}),update:async()=>{},updateMany:async()=>({matchedCount:0})}
+    SystemHealthIncident:{filter:async()=>[],get:async()=>({id:'test',occurrence_count:1,initial_notification_claimed:true}),
+      create:async row=>({...row,id:'test'}),update:async()=>{},updateMany:async()=>({matchedCount:0})}
   }}};
   const common={runtime_environment:'preview',test_run_id:'test-26a'};
   if(kind==='report') await recordSystemIncident(client,{...common,component:'report_generation',operation:'generateReportDesignIntent',
