@@ -518,8 +518,9 @@ export function spatialGainSentence(snapshot, p2Row) {
   const rows = Number(snapshot?.room?.seating?.row_count);
   const hasRows = Number.isFinite(rows) && rows > 0;
   const seating = !hasRows ? 'the seating area' : rows === 1 ? 'the seating row' : rows===2?'both seating rows':`all ${rows} seating rows`;
-  if (!count) return `Discrete speaker positions place sound around and above ${seating}.`;
-  return `${count} discrete speaker positions place sound around and above ${seating}.`;
+  const where = proposalLayers(snapshot).overhead ? 'around and above' : 'around';
+  if (!count) return `Discrete speaker positions place sound ${where} ${seating}.`;
+  return `${count} discrete speaker positions place sound ${where} ${seating}.`;
 }
 
 import { PARAM_WEIGHTS, ASSUMED_PARAMETER_KEYS } from '@/shared/canonicalParameterWeights';
@@ -534,9 +535,9 @@ const benefits = {
   7: 'Sounds can move smoothly from the edge of the picture to your side.',
   9: 'You can follow the direction of a sound as it moves overhead.',
   10: 'Overhead effects have a similar presence across the seating.',
-  11: 'Overhead effects are distinct from sounds at ear level.',
+  11: 'Speaker placement helps you follow the action as it moves through the room.',
   12: 'The front loudspeakers can reproduce powerful musical passages with clarity and composure.',
-  13: 'A sudden impact behind you can carry real weight.',
+  13: 'Effects beyond the screen can carry real impact at the reference seat.',
   14: 'The bass system has the power to deliver low frequencies with considerable impact.',
   16: 'A familiar voice should sound much the same from one seat to the next.',
   17: 'The tone of the surrounding sound changes little as you move between seats.',
@@ -547,13 +548,48 @@ const benefits = {
 
 import { PILLAR_ORDER as overviewOrder, PILLAR_RANGES as overviewRanges } from '@/components/rp22/performanceOverviewPillarLimits';
 
+// Use only the proposal's frozen system. The middle format digit is bass,
+// never height. A missing layout cannot substantiate overhead effects.
+function proposalLayers(snapshot) {
+  const system = snapshot?.system || {};
+  const layout = system.channel_layout || {};
+  const format = systemFormat({ layout: system.configuration?.dolby_config });
+  const [bed, , upper = '0'] = format ? format.split('.') : [];
+  const roles = new Set((Array.isArray(system.product_roles) ? system.product_roles : [])
+    .filter(r => r?.enabled !== false && Number(r?.quantity ?? 1) > 0 &&
+      !/^(off|none)$/i.test(String(r?.model_key || r?.model_label || '')))
+    .map(r => String(r?.role || '').toLowerCase()));
+  const count = (value, fallback) => value == null || value === '' ? fallback : Number(value);
+  const beds = count(layout.bed_channels, format ? Number(bed) : null);
+  const heights = count(layout.overhead_channels, format ? Number(upper) : null);
+  const overhead = heights == null ? roles.has('overhead') : heights > 0;
+  const surround = beds == null ? roles.has('surround') || roles.has('rear_surround') : beds >= 4;
+  const wide = beds == null ? roles.has('front_wide') : beds > 3 && (roles.has('front_wide') || (beds >= 9 && roles.size === 0));
+  const groups = [surround && 'surround', wide && 'wide', overhead && 'overhead'].filter(Boolean);
+  const label = groups.length > 1 ? groups.slice(0, -1).join(', ') + ' and ' + groups.at(-1) : groups[0];
+  return { overhead, surround, wide, label: label && label[0].toUpperCase() + label.slice(1) };
+}
+
 export function selectProposalSuccesses(snapshot) {
   const rp = snapshot?.rp22;
   if (!Array.isArray(rp?.parameter_headlines)) return null;
   const grade = value => Number(/^L?([1-4])$/i.exec(String(value ?? '').trim())?.[1] || 0);
   const candidates = new Map();
+  const layers = proposalLayers(snapshot);
+  const names = {
+    1: 'Seating clearance',
+    11: layers.label + ' speaker placement',
+    12: 'Screen output',
+    13: layers.label + ' output',
+    14: 'Bass output',
+    17: layers.label + ' tonal consistency',
+  };
   for (const r of rp.parameter_headlines) {
     const id = Number(r?.parameter_id), key = 'p' + id;
+    if ((id === 9 || id === 10) && !layers.overhead) continue;
+    if (id === 7 && !layers.wide) continue;
+    if ((id === 5 || id === 6) && snapshot.system && !layers.surround) continue;
+    if ([11, 13, 17].includes(id) && !layers.label) continue;
     const n = grade(r?.level || r?.achieved_level);
     const target = grade(r?.target_level ?? rp.target_level ?? snapshot.target_level);
     if (!n || n < target || !PARAM_WEIGHTS[key] || ASSUMED_PARAMETER_KEYS.includes(key)
@@ -561,8 +597,11 @@ export function selectProposalSuccesses(snapshot) {
         || /assumed|unavailable|unassessed|not.applicable|pending|failed/i.test(r.state || '')) continue;
     const level = 'L' + n;
     const value = clientDeviationText(id, String(r.formatted_value ?? r.value ?? '').trim());
-    candidates.set(id, {key,id,level,n,area: ({1:'Seating clearance',12:'Screen output',13:'Surround output',14:'Bass output'})[id] || ROW_PRESENTATION[key]?.parameter || r.title || 'Seating',
-      result: value, gain: benefits[id], score: PARAM_WEIGHTS[key] * 10 + n});
+    const gain = id === 11 && /^0(?:\.0+)?$/.test(value)
+      ? 'Each speaker in this group sits within its recommended zone to help place sounds accurately.'
+      : benefits[id];
+    candidates.set(id, {key,id,level,n,area: names[id] || ROW_PRESENTATION[key]?.parameter || r.title || 'Seating',
+      result: value, gain, score: PARAM_WEIGHTS[key] * 10 + n});
   }
   const list = [...candidates.values()];
   // One project-wide eligibility floor. Weight takes precedence over grade inside each pillar.
