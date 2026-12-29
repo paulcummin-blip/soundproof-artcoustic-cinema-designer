@@ -301,7 +301,7 @@ export async function callOpenAiProvider({
   reasoningEffort = 'high',
   strictSchema = null,
   maxOutputTokens = OPENAI_MAX_OUTPUT_TOKENS,
-  imageUrls = [], store = undefined, onLimit = null,
+  imageUrls = [], store = undefined, onLimit = null, reserveBudget = null,
   timeoutMs = 240000,
 } = {}) {
   if (!hasOpenAiCredential(apiKey)) {
@@ -328,6 +328,7 @@ export async function callOpenAiProvider({
       { type: 'input_text', text: prompt },
       ...imageUrls.map(image_url => ({ type: 'input_image', image_url })),
     ];
+    if (reserveBudget) request.max_output_tokens = await reserveBudget({request,apiKey,fetchImpl});
     const response = await fetchImpl(OPENAI_RESPONSES_URL, {
       method: 'POST',
       headers: {
@@ -349,7 +350,7 @@ export async function callOpenAiProvider({
     // The provider decides what it accepts. One retry, only when it named reasoning.
     if (!sent.response.ok) {
       const message = sent.payload?.error?.message || `HTTP ${sent.response.status}`;
-      if (reasoningRejected(sent.response.status, message) && reasoningEffort !== null) {
+      if (!reserveBudget && reasoningRejected(sent.response.status, message) && reasoningEffort !== null) {
         reasoningDropped = true;
         reasoningError = cleanError(`${sent.response.status}: ${message}`);
         sent = await attempt(null);
@@ -426,6 +427,7 @@ export async function callOpenAiProvider({
       status: response.status,
     });
   } catch (error) {
+    if (error?.name === 'BudgetStop') throw error;
     return outcome({ error: cleanError(error?.message || 'The OpenAI request failed.') });
   } finally {
     if (timer) clearTimeout(timer);

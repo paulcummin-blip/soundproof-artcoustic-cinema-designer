@@ -12,6 +12,8 @@ import { suggestedTerms } from './starterTerms.js';
 import { TRANSLATION_PROMPT_VERSION, UNCHECKED, reviewTranslations, translateBatch } from './translationWriter.js';
 import { validateTranslation } from './validateTranslation.js';
 
+import { translationPlan } from './reuse.js';
+
 const BATCH = { characters: 4000, passages: 40 };
 const EDITS_PER_SAVE = 60;
 const refuse = (status, message) => { throw new TranslationError(status, message); };
@@ -64,7 +66,13 @@ export async function documentTranslation({ body, access, user, source, store, w
   const terms = glossary?.terms || {};
   const revision = glossary?.revision || 'none';
   const { identities } = source;
-  const batches = planBatches(master.sections, identities);
+  const prepare = () => translationPlan({master,store,user,locale,revision,terms,identities,planBatches,
+    readParts: (key,count) => readTranslationParts(store,key,locale,revision,count)});
+  const checkedPlan = async () => {
+    const job=await prepare();
+    if (body.plan && body.plan!==job.plan) refuse(409, 'The source or approved translations changed. Reopen the document to refresh the estimate.');
+    return job;
+  };
   const present = (row) => row && {
     id: row.id, status: row.status, sections: row.sections, created_date: row.created_date, actor_name: row.actor_name || null,
     terminology_changed: row.glossary_revision !== revision,
@@ -72,9 +80,10 @@ export async function documentTranslation({ body, access, user, source, store, w
   };
   const latest = async () => (await readTranslation(store, master, locale))?.row || null;
   const state = async () => {
-    const [row, history, parts] = await Promise.all([latest(), readTranslationHistory(store, master, locale), readTranslationParts(store, master, locale, revision, batches.length)]);
+    const [row, history] = await Promise.all([latest(), readTranslationHistory(store, master, locale)]);
+    const {parts,batches,plan,cost}=row ? {parts:[],batches:[],plan:null,cost:null} : await prepare();
     return {
-      master_revision: master.revision, terminology_approved: Boolean(glossary), batches: batches.length,
+      plan, cost, master_revision: master.revision, terminology_approved: Boolean(glossary), batches: batches.length,
       pending: parts.flatMap((part, index) => (part ? [] : [index])),
       current: present(row),
       history: history.map((item) => ({ ...item, current_english: item.master_revision === master.revision })),
@@ -85,6 +94,16 @@ export async function documentTranslation({ body, access, user, source, store, w
   switch (body.action) {
     case 'open': return state();
 
+    case 'estimate': {
+      if (access.isMasterAdmin!==true) refuse(403, 'Only a Sound Proof administrator can compare translation costs.');
+      // Ignore completed parts for this comparison. The price for opening an
+      // existing approval is zero. Never write a revision or start a writer here.
+      const simulate = referenceOnly => translationPlan({master,store,user,locale,revision,terms,identities,
+        planBatches,referenceOnly,readParts:async(key,count)=>Array(count).fill(null)});
+      const repeat=await simulate(false);
+      const comparison=await simulate(true);
+      return {repeat:repeat.cost, similar:comparison.cost, existing:Boolean(await latest())};
+    }
     case 'revision': {
       const [row] = await readTranslationHistory(store, master, locale, body.revision_id);
       if (!row) refuse(404, 'That revision was not found.');
@@ -93,25 +112,36 @@ export async function documentTranslation({ body, access, user, source, store, w
 
     case 'translate': {
       if (!glossary) refuse(409, `Approve the ${TRANSLATION_LANGUAGES[baseLanguage(locale)]} terminology first.`);
+      if (await latest()) return {batch:body.batch,done:true};
+      const {parts,batches,partMaster,cost}=await checkedPlan();
+      if (!Number.isSafeInteger(body.batch)) refuse(400, 'Invalid translation part.');
       const items = batches[body.batch];
       if (!items) refuse(400, 'That part of the document was not found.');
       // A finished batch is reused, so a retry or a second tab never pays for it again.
-      const [done] = (await readTranslationParts(store, master, locale, revision, body.batch + 1)).slice(body.batch);
+      const done = parts[body.batch];
       if (done) return { batch: body.batch, done: true };
+      if (cost.estimated_pence > cost.limit_pence) refuse(409,'Estimated translation cost exceeds 50p. No new translation was started.');
       const write = writer();
+      if (write.budgetCheck) {
+        await write.budgetCheck(cost.estimated_pence);
+        // The preceding operation may have completed between quoting and locking.
+        const fresh=await readTranslationParts(store,partMaster,locale,revision,body.batch+1);
+        if (fresh[body.batch]) return {batch:body.batch,done:true};
+      }
       const result = await translateBatch({ write, items, locale, terms, identities, document: master.type });
-      await saveTranslationPart(store, master, locale, { ...author, index: body.batch, glossaryRevision: revision, ...result,
+      await saveTranslationPart(store, partMaster, locale, { ...author, index: body.batch, glossaryRevision: revision, ...result,
         provenance: { ...write.identity, prompt_version: TRANSLATION_PROMPT_VERSION, calls: write.calls } });
       return { batch: body.batch, done: true };
     }
 
     case 'assemble': {
       if (await latest()) return state();
-      const parts = await readTranslationParts(store, master, locale, revision, batches.length);
+      const {parts,matches}=await checkedPlan();
       if (!glossary || parts.some((part) => !part)) refuse(409, 'The translation is not finished yet.');
-      const translated = Object.assign({}, ...parts.map((part) => part.sections));
+      const translated = Object.assign({}, matches, ...parts.map((part) => part.sections));
       await saveTranslationRevision(store, master, locale, { ...author, status: 'draft', glossaryRevision: revision,
         sections: Object.fromEntries(Object.entries(master.sections).map(([id, english]) => [id, translated[id] ?? (isTranslatable(english, identities) ? '' : english)])),
+        provenance: { reused_passages: Object.keys(matches).length },
         review: Object.assign({}, ...parts.map((part) => part.review)), part_ids: parts.map((part) => part.id) });
       return state();
     }

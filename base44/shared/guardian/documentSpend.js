@@ -1,3 +1,4 @@
+import { operationBudget } from './documentBudget.js';
 import { evaluateMonitorRun } from './oversight.js';
 // COST-01C: numeric evidence only. No prompt, output, image, key or customer text.
 // Published Astra standard text pricing, USD per million tokens (2026-12-28).
@@ -13,7 +14,7 @@ export function referenceFx(value) {
   return Number.isFinite(n) && n > 0 && n < 10 ? n : REFERENCE_FX.gbpPerUsd;
 }
 export function runtimeForSpend(req, body) {
-  return body?.runtime_environment === 'preview' || /preview|sandbox|localhost/.test(req.headers.get('origin') || '') ? 'preview' : 'production';
+  return testSpendEnabled(req) || /preview|sandbox|localhost/.test(req.headers.get('origin') || '') ? 'preview' : 'production';
 }
 export function reportSpendIdentity(snapshot) {
   return snapshot?.id ? ['snapshot', snapshot.id, snapshot.generated_at || null] : null;
@@ -76,7 +77,15 @@ async function keyFor(metadata) {
 // One append per writing operation, including refused or failed content. Monitoring
 // failure never changes the report/proposal result; the server log contains no copy.
 export async function observeDocumentSpend(base44, writer, metadata, work) {
-  let result;
+  let result, recorded=false;
+  const guard=typeof writer==='function' ? operationBudget({
+    store:base44.asServiceRole.entities, metadata, writer, keyFor, estimate:estimateDocumentSpend,
+    limit:SPEND_LIMIT_PENCE,fx:referenceFx(globalThis.Deno?.env?.get('SOUND_PROOF_USD_TO_GBP'))
+  }) : null;
+  if(guard) {
+    writer.budgetCheck=guard.check;
+    writer.reserveBudget=guard.reserve;
+  }
   try { result = await work(); return result; }
   finally {
     if (writer.calls?.length) {
@@ -89,6 +98,7 @@ export async function observeDocumentSpend(base44, writer, metadata, work) {
           runtime_environment: m.runtimeEnvironment, calls: writer.calls.map(safeCall),
           monitor_state: 'pending', observed_at: new Date().toISOString(),
         });
+        recorded=Boolean(entry?.id);
         // The scheduled workflow is separate from an editor Test Data run.
         // Only assess this document here, never invoke the incident/email path.
         if (testSpendEnabled(m.testData) && m.runtimeEnvironment === 'preview' && entry?.document_key) {
@@ -96,6 +106,10 @@ export async function observeDocumentSpend(base44, writer, metadata, work) {
           catch { console.error('[document-cost] Test Data review deferred'); }
         }
       } catch { console.error('[document-cost] usage ledger write failed; cost evidence incomplete'); }
+    }
+    if(guard) {
+      try { await guard.finish(recorded); }
+      catch { console.error('[document-cost] Cost hold pending reconciliation'); }
     }
   }
 }

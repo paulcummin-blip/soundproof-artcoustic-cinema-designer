@@ -99,8 +99,7 @@ export default async function(req) {
     }
     requestId = request_id || null;
     requestVersionId = selected_version_ids?.[0] || version_id || null;
-    runtimeEnvironment = body.runtime_environment === 'preview'
-      || /preview|sandbox|localhost/.test(req.headers.get('origin') || '') ? 'preview' : 'production';
+    runtimeEnvironment = req.headers.get('X-Data-Env') === 'dev' || /preview|sandbox|localhost/.test(req.headers.get('origin') || '') ? 'preview' : 'production';
     // The designer's narrative steer: the subjects they want weighed and the
     // subjects kept out of the client-facing narrative. Soft preferences only:
     // they change no evidence, no result and no table, and they are never turned

@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
+import { BudgetStop } from '../../shared/guardian/documentBudget.js';
+import { translationLocale } from '../../shared/international/documentTranslation/languages.js';
 import { observeDocumentSpend, runtimeForSpend } from '../../shared/guardian/documentSpend.js';
 import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
 import { TranslationError, readDocumentSource } from '../../shared/international/documentTranslation/documentSource.js';
@@ -31,20 +33,26 @@ export default async function(req: Request) {
     }) : null;
     stage = documentAction ? 'document' : 'languages-or-terms';
     const writer = premiumWriter(globalThis.Deno?.env?.get('OPENAI_API_KEY'), { label: 'Document translator', authorship: false });
+    if (body.action==='estimate' && access.isMasterAdmin===true) {
+      // Confirm both service-only stores are available without touching spend or taking a hold.
+      const tables=client.asServiceRole.entities;
+      await Promise.all([tables.DocumentCostHold.filter({document_key:'readiness'},'created_date',1),
+        tables.DocumentApiSpend.filter({document_key:'readiness'},'created_date',1)]);
+    }
     const work = () => documentTranslation({
       body, access, user, source, store: client.asServiceRole.entities,
       writer: () => writer,
     });
     const result = source ? await observeDocumentSpend(client, writer, {
       documentType:source.type === 'technical' ? 'technical_report' : 'client_proposal',
-      identity:['translation',source.id,source.revision,String(body.locale||'').toLowerCase()],
+      identity:['translation',source.id,source.revision,translationLocale(body.locale).toLowerCase()],
       stage:'translation',projectId:source.projectId,versionId:source.versionId,accountId:source.accountId,
-      testData:req, runtimeEnvironment:runtimeForSpend(req,body),
+      testData:req, runtimeEnvironment:runtimeForSpend(req),
     }, work) : await work();
     return Response.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    if (error instanceof TranslationError) return Response.json({ error: message }, { status: error.status });
+    if (error instanceof TranslationError || error instanceof BudgetStop) return Response.json({ error: message }, { status: error.status });
     if (/^(Invalid locale|Unknown language|Unsupported document language|Original is immutable)$/.test(message)) {
       return Response.json({ error: 'Documents cannot be issued in that language yet.' }, { status: 400 });
     }

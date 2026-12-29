@@ -256,6 +256,10 @@ async function regenerate(products, { answer = JSON.stringify({ text: '<p>The sc
   const section = { id: 'section', proposal_id: 'proposal', section_type: 'dynamic_range', body: '<p>Accepted wording.</p>', metadata: { approval: { status: 'approved' } } };
   const list = (items) => ({ filter: async () => items });
   globalThis.__client = {
+    asServiceRole: { entities:{
+      DocumentCostHold:{create:async()=>({id:'hold'}),filter:async()=>[{id:'hold'}],updateMany:async()=>({updated:1})},
+      DocumentApiSpend:{filter:async()=>[],create:async()=>({id:'cost'})},
+    }},
     auth: { me: async () => ({ id: 'user' }) },
     integrations: { Core: { InvokeLLM: async () => { throw new Error('the gateway must never be used'); } } },
     entities: {
@@ -266,7 +270,8 @@ async function regenerate(products, { answer = JSON.stringify({ text: '<p>The sc
   };
   globalThis.Deno = { env: { get: (name) => (name === 'OPENAI_API_KEY' ? KEY : undefined) } };
   const original = globalThis.fetch;
-  globalThis.fetch = wire.fetchImpl;
+  globalThis.fetch = (url,opts) => url.endsWith('/input_tokens') ?
+    Promise.resolve({ok:true,json:async()=>({input_tokens:10000})}) : wire.fetchImpl(url,opts);
   try {
     const { default: handler } = await import('../base44/functions/regenerateProposalSection/entry.ts');
     const response = await handler(new Request('https://test.invalid', { method: 'POST', body: JSON.stringify({ proposal_id: 'proposal', section_id: 'section', action: 'rewrite' }) }));

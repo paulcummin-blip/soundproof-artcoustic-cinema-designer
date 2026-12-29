@@ -1,0 +1,16 @@
+{
+  "name": "DocumentCostHold",
+  "type": "object",
+  "description": "COST-02. One server-only writer operation at a time per document. No writing, client or prompt data. Unconfirmed usage keeps its hold until reconciliation.",
+  "properties": {
+    "document_key":{"type":"string"},
+    "active":{"type":"boolean"}
+  },
+  "required":["document_key","active"],
+  "rls":{
+    "read":{"user_condition":{"role":"__service_role_only__"}},
+    "create":{"user_condition":{"role":"__service_role_only__"}},
+    "update":{"user_condition":{"role":"__service_role_only__"}},
+    "delete":{"user_condition":{"role":"__service_role_only__"}}
+  }
+}

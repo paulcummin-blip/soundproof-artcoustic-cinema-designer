@@ -11,6 +11,7 @@ const quiet = 'min-h-11 text-sm font-semibold underline disabled:opacity-50';
 export default function TranslationWorkspace({ document, onDirty }) {
   const t = useDocumentTranslation(document);
   const [edits, setEdits] = useState({});
+  const [comparison, setComparison] = useState(null);
   const [panel, setPanel] = useState(null);
   const { state, busy, pdf } = t;
   const current = state?.current;
@@ -20,7 +21,7 @@ export default function TranslationWorkspace({ document, onDirty }) {
   const approved = current?.status === 'approved' && !current.terminology_changed;
 
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
-  useEffect(() => { setPanel(null); setEdits({}); }, [t.language]);
+  useEffect(() => { setPanel(null); setEdits({}); setComparison(null); }, [t.language]);
 
   const edit = (id, text) => setEdits((previous) => {
     const next = { ...previous, [id]: text };
@@ -44,6 +45,17 @@ export default function TranslationWorkspace({ document, onDirty }) {
         {state?.history.length > 0 && <button type="button" className={quiet} onClick={() => setPanel(panel === 'history' ? null : 'history')}>{panel === 'history' ? 'Close history' : 'History'}</button>}
         {t.canManageTerms && t.language && <button type="button" className={quiet} onClick={() => setPanel(panel === 'terms' ? null : 'terms')}>{panel === 'terms' ? 'Close terminology' : 'Terminology'}</button>}
       </div>
+      {state && !panel && t.canManageTerms && (
+        <div className="text-sm text-[#625143]">
+          <button type="button" className={quiet} disabled={!!busy} onClick={async()=>setComparison(await t.estimate())}>Check translation costs</button>
+          {comparison && <div role="status">
+            {comparison.existing && <p>Open this translation · 0p</p>}
+            <p>Same wording in a new revision · {comparison.repeat.reused} approved passages reused · estimated {comparison.repeat.estimated_pence}p</p>
+            <p>Similar new project · {comparison.similar.standard} standard passages reused · estimated {comparison.similar.estimated_pence}p</p>
+            <p>Based on this document and the current glossary. No writing request was sent.</p>
+          </div>}
+        </div>
+      )}
       {t.preferred && !t.language && <p className="text-sm text-[#625143]">Documents cannot be issued in {t.preferred} yet.</p>}
       {busy && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{busy}</p>}
       {t.error && <p role="alert" className="rounded-lg bg-[#FFF1E1] p-3 text-sm">{t.error}{!state && t.language && !busy && <button type="button" className="ml-3 font-semibold underline" onClick={t.reload}>Try again</button>}</p>}
@@ -56,7 +68,12 @@ export default function TranslationWorkspace({ document, onDirty }) {
           {!state.terminology_approved ? <p className="text-sm">The {name} cinema terminology has not been approved yet.{t.canManageTerms ? ' Open Terminology to approve it.' : ' Please contact Sound Proof.'}</p> : (
             <>
               <p className="text-sm">{state.history.length ? 'The English has changed since the last translation. Create a new one from the current document.' : 'Translate the accepted English document. The English stays exactly as it is.'}</p>
-              <button type="button" className={`${primary} mt-4`} disabled={!!busy} onClick={t.create}>{state.pending.length < state.batches ? 'Continue translation' : `Translate into ${name}`}</button>
+              {state.cost && <div className="mt-3 text-sm" role="status">
+                <p>{state.cost.reused} approved passages reused · {state.cost.passages} to translate</p>
+                {t.canManageTerms && <p>Estimated remaining API cost {state.cost.estimated_pence}p · 50p per document limit</p>}
+                {state.cost.estimated_pence > state.cost.limit_pence && <p>Translation paused before any new charge. This document exceeds the cost limit.</p>}
+              </div>}
+              <button type="button" className={`${primary} mt-4`} disabled={!!busy || state.cost?.estimated_pence > state.cost?.limit_pence} onClick={t.create}>{state.cost?.passages === 0 ? 'Review translation' : state.pending.length < state.batches ? 'Continue translation' : `Translate into ${name}`}</button>
             </>
           )}
         </section>

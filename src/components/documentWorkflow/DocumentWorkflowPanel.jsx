@@ -368,6 +368,9 @@ export default function DocumentWorkflowPanel({
             onClick={selection.retry}>{RESULTS_MESSAGE.UPDATE_ACTION}</button>}
         </div>
       )}
+      {user?.role === 'admin' && <p className="text-xs text-[#625143]">
+        Typical English API cost per single design · Technical Report 26p · Client Proposal 26p · 50p limit each. Opening a saved PDF is free.
+      </p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <DocumentCard
           verifying={loading || (trIsVerificationUnavailable && recovering)}

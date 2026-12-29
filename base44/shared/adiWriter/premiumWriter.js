@@ -71,9 +71,13 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
     const schema = request.response_json_schema || null;
     rememberWriterLimit(write, null);
     const prompt = (authorship ? `${request.prompt}\n\n${DESIGNER_AUTHORSHIP_RULE}` : request.prompt) + (schema ? '' : COPY_NOTE);
+    // Only the non-authoring document translator can request the label profile.
+    const effort = !authorship && label === 'Document translator' && request.label_only === true
+      ? 'low' : PREMIUM_WRITER.reasoning;
     const result = await callOpenAiProvider({
+      reserveBudget: write.reserveBudget,
       onLimit: info => rememberWriterLimit(write, info),
-      apiKey, fetchImpl, model: PREMIUM_WRITER.model, reasoningEffort: PREMIUM_WRITER.reasoning,
+      apiKey, fetchImpl, model: PREMIUM_WRITER.model, reasoningEffort: effort,
       prompt,
       imageUrls: request.file_urls, store: false,
       // A caller with less time than the adapter's own limit states how much it has.
@@ -84,7 +88,7 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
     const call = {
       requested_model: PREMIUM_WRITER.model,
       returned_model: result.provider?.returned_model ?? null,
-      reasoning: result.provider ? result.provider.reasoning_effort : PREMIUM_WRITER.reasoning,
+      reasoning: result.provider ? result.provider.reasoning_effort : effort,
       reasoning_dropped: result.provider?.reasoning_dropped === true,
       duration_ms: result.provider?.duration_ms ?? null,
       provider_response_id: result.provider?.response_id ?? null,

@@ -4,7 +4,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { storeIssuedDocument } from '@/components/library/issuedDocument/recordIssuedExport';
 import { captureTranslation, cloneEnglish, composeTranslation, readEnglish, translatedDocumentType } from './translatedComposition';
 
-const AT_ONCE = 3;
+// Paid parts share one document budget. Settle each one before quoting the next.
+const AT_ONCE = 1;
 const DOCUMENT_NAME = { technical: 'Technical Report', proposal: 'Client Proposal' };
 
 /**
@@ -81,7 +82,7 @@ export function useDocumentTranslation(document) {
     return () => { live.current += 1; };
   }, [language, open, forgetPdf]);
 
-  const send = (action, payload) => call(action, { locale: language, passages: english, ...payload });
+  const send = (action, payload) => call(action, { locale: language, passages: english, plan: state?.plan, ...payload });
 
   const create = () => run('Translating…', async (current) => {
     const waiting = [...state.pending];
@@ -143,6 +144,7 @@ export function useDocumentTranslation(document) {
     languages, language, setLanguage, preferred, state, english, busy, error, pdf, create, createPdf, savePdf, call,
     save: (changes) => change('Checking your edits…', 'edit', { changes }),
     approve: () => change('Approving…', 'approve'),
+    estimate: () => run('Checking costs…', () => send('estimate')),
     revision: (id) => run('Opening…', () => send('revision', { revision_id: id })),
     reload: open,
     canManageTerms: user?.role === 'admin',
