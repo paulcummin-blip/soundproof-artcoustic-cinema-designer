@@ -16,7 +16,7 @@ export const SHORT_DOCUMENT_TITLE = Object.freeze({
   [ISSUED_DOCUMENT_TYPE.VISUAL]: 'Visual Report',
   [ISSUED_DOCUMENT_TYPE.TECHNICAL]: 'Technical Report',
   [ISSUED_DOCUMENT_TYPE.SPEAKER_DESIGN]: 'Speaker Design',
-  [ISSUED_DOCUMENT_TYPE.SYSTEM_DESIGN_SUMMARY]: 'System Design Summary',
+  [ISSUED_DOCUMENT_TYPE.SYSTEM_DESIGN_SUMMARY]: 'Client Proposal',
   [ISSUED_DOCUMENT_TYPE.PROPOSAL]: 'Client Proposal',
   [ISSUED_DOCUMENT_TYPE.COMPARISON]: 'System Design Comparison',
 });

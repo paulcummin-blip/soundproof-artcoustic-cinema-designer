@@ -19,7 +19,7 @@ import React, { useState } from 'react';
  * - form: the brand assets form state object
  */
 const PUBLICATION_TYPES = [
-  { key: 'system_summary', label: 'System Design Summary' },
+  { key: 'system_summary', label: 'Client Proposal' },
   { key: 'comparison', label: 'System Design Comparison' },
   { key: 'technical_report', label: 'Technical Design Report' },
 ];

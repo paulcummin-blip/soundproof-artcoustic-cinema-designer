@@ -70,7 +70,7 @@ export const REPORT_PDF_TYPE = Object.freeze({
   VISUAL: "Visual",
   TECHNICAL: "Technical Report",
   PROPOSAL: "Client Proposal",
-  SYSTEM_DESIGN_SUMMARY: "System Design Summary",
+  SYSTEM_DESIGN_SUMMARY: "Client Proposal",
   SYSTEM_DESIGN_COMPARISON: "System Design Comparison",
 });
 
@@ -220,7 +220,7 @@ export function buildTechnicalReportTitle(projectName, version, details = {}) {
 /**
  * The report-type token for a Proposal record's `proposal_type`, so every
  * client design report names the document it actually is:
- *   system_summary → System Design Summary
+ *   system_summary → Client Proposal
  *   comparison     → System Design Comparison
  *   single (legacy) → Proposal
  */

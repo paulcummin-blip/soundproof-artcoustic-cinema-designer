@@ -1,3 +1,4 @@
+import { evaluateMonitorRun } from './oversight.js';
 // COST-01C: numeric evidence only. No prompt, output, image, key or customer text.
 // Published Astra standard text pricing, USD per million tokens (2026-12-28).
 export const SPEND_LIMIT_PENCE = 50;
@@ -82,12 +83,18 @@ export async function observeDocumentSpend(base44, writer, metadata, work) {
       try {
         const m = typeof metadata === 'function' ? metadata(result) : metadata;
         if (!m.identity || !m.projectId) throw new Error('missing_document_identity');
-        await base44.asServiceRole.entities.DocumentApiSpend.create({
+        const entry = await base44.asServiceRole.entities.DocumentApiSpend.create({
           document_key: await keyFor(m), document_type: m.documentType, stage: m.stage,
           project_id: m.projectId, version_id: m.versionId || null, account_id: m.accountId || null,
           runtime_environment: m.runtimeEnvironment, calls: writer.calls.map(safeCall),
           monitor_state: 'pending', observed_at: new Date().toISOString(),
         });
+        // The scheduled workflow is separate from an editor Test Data run.
+        // Only assess this document here, never invoke the incident/email path.
+        if (testSpendEnabled(m.testData) && m.runtimeEnvironment === 'preview' && entry?.document_key) {
+          try { await reviewTestSpend(base44, m.testData, entry.document_key); }
+          catch { console.error('[document-cost] Test Data review deferred'); }
+        }
       } catch { console.error('[document-cost] usage ledger write failed; cost evidence incomplete'); }
     }
   }
@@ -102,6 +109,7 @@ export async function monitorDocumentSpend(store, { gbpPerUsd = REFERENCE_FX.gbp
   for (const [key, batch] of groups) {
     if (!await allowed()) break;
     const rows = await store.rows(key, batch[0].runtime_environment);
+    if (!rows.length || batch.some(r=>!rows.some(saved=>saved.id===r.id))) { incomplete++; continue; }
     const estimate = estimateDocumentSpend(rows, gbpPerUsd);
     // The bounded query must not claim a complete estimate at its cap.
     if (rows.length >= 500) { estimate.complete=false; estimate.estimated_pence=null; }
@@ -119,3 +127,37 @@ export async function monitorDocumentSpend(store, { gbpPerUsd = REFERENCE_FX.gbp
   return { reviewed, alerted, incomplete };
 }
 export { list };
+
+// Test Data exercises the same grouping, retry accounting and threshold as
+// Guardian. The only write is a conditional review of a pending Test Data row.
+// No production callback, incident or message can be reached from this store.
+export function testSpendEnabled(req) {
+  return req?.headers?.get('X-Data-Env') === 'dev';
+}
+export async function reviewTestSpend(base44, request, onlyKey = null) {
+  if (!testSpendEnabled(request)) throw new Error('Test Data required');
+  const E=base44.asServiceRole.entities;
+  const spend=E.DocumentApiSpend;
+  const permits=async()=>{
+    const control=list(await E.GuardianControl.filter({record_key:'guardian'},'-created_date',1))[0] || null;
+    return evaluateMonitorRun({control,available:true}).allowed;
+  };
+  if (!await permits()) return {blocked:true};
+  const filter={runtime_environment:'preview',monitor_state:'pending',...(onlyKey?{document_key:onlyKey}:{})};
+  const results=new Map();
+  const store={
+    pending: async limit=>list(await spend.filter(filter,'created_date',limit)),
+    rows: async key=>list(await spend.filter({document_key:key,runtime_environment:'preview'},'created_date',500)),
+    // No delivery is requested or counted in the Test Data environment.
+    alreadyAlerted: async()=>true,
+    review: async (row,cost)=>{
+      const estimate={...cost,test_data:true,delivery:'test_only',operation_pence:estimateDocumentSpend([row],cost.gbp_per_usd).estimated_pence};
+      await spend.updateMany({id:row.id,document_key:row.document_key,runtime_environment:'preview',monitor_state:'pending'},
+        {$set:{monitor_state:'reviewed',reviewed_at:new Date().toISOString(),estimate}});
+      results.set(row.document_key,{document:row.document_type,calls:cost.calls,pence:cost.estimated_pence,over:cost.exceeds_limit});
+    },
+  };
+  const run=await monitorDocumentSpend(store,{allowed:permits,gbpPerUsd:referenceFx(globalThis.Deno?.env?.get('SOUND_PROOF_USD_TO_GBP'))});
+  const pending=list(await spend.filter(filter,'created_date',1)).length>0;
+  return {...run,pending,documents:[...results.values()]};
+}

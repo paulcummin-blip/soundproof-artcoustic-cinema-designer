@@ -76,7 +76,7 @@ export function reportTypeLabel(reportType) {
     case REPORT_SNAPSHOT_TYPE.PROJECT: return 'Technical Report';
     case REPORT_SNAPSHOT_TYPE.VISUAL: return 'Visual Report';
     case REPORT_SNAPSHOT_TYPE.TECHNICAL: return 'Technical Report';
-    case REPORT_SNAPSHOT_TYPE.SYSTEM_DESIGN_SUMMARY: return 'System Design Summary';
+    case REPORT_SNAPSHOT_TYPE.SYSTEM_DESIGN_SUMMARY: return 'Client Proposal';
     default: return 'Report';
   }
 }

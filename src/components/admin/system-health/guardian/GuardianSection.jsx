@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import useGuardianState from './useGuardianState';
+import useGuardianState, { guardianCall } from './useGuardianState';
 import GuardianMonitoringPanel from './GuardianMonitoringPanel';
 import GuardianBriefing from './GuardianBriefing';
 import GuardianStatusPanel from './GuardianStatusPanel';
@@ -24,6 +24,12 @@ function Warning({ children }) {
 export default function GuardianSection() {
   const [days, setDays] = useState(7);
   const guardian = useGuardianState(days);
+  const [review,setReview] = useState(null);
+  const checkTestCosts = async () => {
+    setReview({busy:true});
+    try { setReview(await guardianCall('review_test_costs')); }
+    catch { setReview({failed:true}); }
+  };
   const { status, briefing, summary, history, loading, busy, error } = guardian;
 
   const breakerOpen = status?.ai?.breakerOpen === true;
@@ -52,6 +58,22 @@ export default function GuardianSection() {
       {status && (
         <>
           <GuardianMonitoringPanel monitoring={status.monitoring} />
+          {status.testCostsAvailable && (
+            <div style={{marginBottom:16,fontSize:13,color:SUBTEXT}}>
+              <button type="button" className="rounded-md border px-3 py-2" onClick={checkTestCosts}
+                disabled={busy || review?.busy || status.paused || controlUnavailable}>
+                {review?.busy ? 'Checking…' : 'Review pending Test Data costs'}
+              </button>
+              <div role="status">
+                {review?.failed && 'Could not check Test Data costs.'}
+                {review?.blocked && 'Guardian monitoring is unavailable or paused.'}
+                {review?.documents && <p>{review.reviewed} records checked. {review.pending ? 'Further checks pending.' : 'No pending records.'} Test only. No email sent.</p>}
+                {review?.documents?.map((item,i)=><p key={i}>
+                  {item.document === 'technical_report' ? 'Technical Report' : 'Client Proposal'} · {item.calls} calls including retries · {item.pence == null ? 'Incomplete cost' : item.pence.toFixed(2)+'p estimated'}{item.over ? ' · Above 50p' : ''}
+                </p>)}
+              </div>
+            </div>
+          )}
           <GuardianBriefing briefing={briefing} notStarted={status.monitoring?.health === 'not_started'} onChanged={guardian.reload} />
         </>
       )}

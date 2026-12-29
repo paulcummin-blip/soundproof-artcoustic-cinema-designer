@@ -145,7 +145,7 @@ export default async function(req) {
     const observe = work => observeDocumentSpend(base44, writer, () => ({
       documentType: 'technical_report', identity: reportSpendIdentity(spendSnapshot), stage: generate_only ? 'narrative_regenerate' : 'narrative',
       projectId: project_id, versionId: version_id, accountId: spendProject?.account_id || accessContext.user?.account_id || accessContext.account?.id,
-      runtimeEnvironment: reportEnvironment,
+      testData:req, runtimeEnvironment: reportEnvironment,
     }), work);
     const coreInput = {
       onSpendSnapshot: (snapshot, project) => { spendSnapshot = snapshot; spendProject = project; },

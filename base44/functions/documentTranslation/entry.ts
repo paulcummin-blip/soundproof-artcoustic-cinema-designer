@@ -39,7 +39,7 @@ export default async function(req: Request) {
       documentType:source.type === 'technical' ? 'technical_report' : 'client_proposal',
       identity:['translation',source.id,source.revision,String(body.locale||'').toLowerCase()],
       stage:'translation',projectId:source.projectId,versionId:source.versionId,accountId:source.accountId,
-      runtimeEnvironment:runtimeForSpend(req,body),
+      testData:req, runtimeEnvironment:runtimeForSpend(req,body),
     }, work) : await work();
     return Response.json(result);
   } catch (error) {

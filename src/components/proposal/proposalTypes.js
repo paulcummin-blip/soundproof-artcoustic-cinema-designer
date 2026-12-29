@@ -16,7 +16,7 @@
 export const PROPOSAL_TYPES = [
   {
     value: 'system_summary',
-    label: 'System Design Summary',
+    label: 'Client Proposal',
     description: 'A client-facing sales summary for one design version, focused on Spatial Resolution, Dynamic Range and Timbre Matching.',
     minVersions: 1,
     maxVersions: 1,

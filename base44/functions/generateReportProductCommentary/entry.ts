@@ -32,7 +32,7 @@ export default async function(req) {
     let spendSnapshot = null, spendProject = null;
     const result = await observeDocumentSpend(base44, writer, () => ({
       documentType: 'technical_report', identity: reportSpendIdentity(spendSnapshot), stage: 'product_commentary',
-      projectId: project_id, versionId: version_id, accountId: spendProject?.account_id || accountId, runtimeEnvironment: reportEnvironment,
+      projectId: project_id, versionId: version_id, accountId: spendProject?.account_id || accountId, testData:req, runtimeEnvironment: reportEnvironment,
     }), async () => writeProductCommentary({
       onSpendSnapshot: (snapshot, project) => { spendSnapshot = snapshot; spendProject = project; },
       entities: await sharedReportNarrativeAccess(base44, user, body, true),

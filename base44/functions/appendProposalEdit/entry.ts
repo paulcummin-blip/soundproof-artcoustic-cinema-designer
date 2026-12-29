@@ -119,7 +119,7 @@ export default async function(req) {
             result=await observeDocumentSpend(base44,writer,{
               documentType:'client_proposal', identity:proposalSpendIdentity(p,history,generation_id,null,generation_id),
               stage:'passage_rewrite',projectId:p.project_id,versionId:p.version_id,accountId:p.account_id,
-              runtimeEnvironment:runtimeForSpend(req,body),
+              testData:req, runtimeEnvironment:runtimeForSpend(req,body),
             },()=>writer(request));
           }
           catch{return Response.json({error:'ADI could not suggest new wording just now. Your saved wording is unchanged. Please try again.'},{status:502});}

@@ -94,7 +94,7 @@ export default async function(req) {
       documentType: 'client_proposal', identity: proposalSpendIdentity(proposal, existingGenerations, retry_of_generation_id, result, spendFallback),
       stage: retry_of_generation_id ? 'proposal_retry' : 'proposal_regeneration',
       projectId, versionId: proposal.selected_version_ids?.[0] || proposal.version_id, accountId: proposalAccountId,
-      runtimeEnvironment: runtimeForSpend(req, body),
+      testData:req, runtimeEnvironment: runtimeForSpend(req, body),
     }), () => runProposalCopyGeneration({
       automaticRedraft: true,
       editorialReview: true,

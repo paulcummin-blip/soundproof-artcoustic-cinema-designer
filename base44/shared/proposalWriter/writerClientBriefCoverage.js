@@ -180,6 +180,7 @@ function supportingPassages({ sections, subjectPatterns, contentTerms, requireme
   for (const entry of Array.isArray(sections) ? sections : []) {
     for (const sentence of sentences(passageText(entry?.text))) {
       if (!subjectPatterns.some((pattern) => pattern.test(sentence))) continue;
+      if (requirements.some(r=>r.countPattern && !figureStated(r,sentence))) continue;
       const statesFigure = requirements.some((requirement) => figureStated(requirement, sentence));
       const statesMatter = contentTerms.length === 0
         || contentTerms.some((term) => sentence.toLowerCase().includes(term));
@@ -291,6 +292,16 @@ function requirementsOf(item, subjects) {
   const text = String(item || '');
   const requires = [];
 
+  // A hyphenated equipment count is not a product name. Require the same
+  // count, and the placement where asked, together in a single passage.
+  const quantity = text.match(/\b(one|two|three|four|five|six|seven|eight|[1-8])[-\s]+subwoofers?\b/i);
+  if (quantity) {
+    const names = ['','one','two','three','four','five','six','seven','eight'];
+    const n = Number(quantity[1]) || names.indexOf(quantity[1].toLowerCase());
+    const pair = /\bfront\s*(?:\/|and|&)\s*rear\b/i.test(text);
+    requires.push({key:'subwoofer_quantity', countPattern:new RegExp('\\b(?:'+n+'|'+names[n]+')[-\\s]+(?:(?:Artcoustic\\s+)?SUB\\s*\\d+[-–]\\d+\\s+)?subwoofers?\\b','i'),
+      pair, detail:'State the specified subwoofer count'+(pair?' and front and rear positions':'')+' together.'});
+  }
   // A figure the item states itself has to appear in the copy.
   const pattern = new RegExp(NAMED_FIGURE.source, 'gi');
   let match = pattern.exec(text);
@@ -324,6 +335,8 @@ function requirementsOf(item, subjects) {
 
 /** Whether a figure the item requires is stated, where the item scopes it. */
 function figureStated(requirement, prose) {
+  if (requirement.countPattern) return sentences(prose).some(line =>
+    requirement.countPattern.test(line) && (!requirement.pair || (/\bfront\b/i.test(line) && /\brear\b/i.test(line))));
   if (requirement.screenScoped) {
     // A screen-channel result is only stated where a sentence names the screen
     // stage and carries the figure: a subwoofer output figure is not the screen's.

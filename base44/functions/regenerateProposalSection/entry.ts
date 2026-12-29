@@ -342,7 +342,7 @@ export default async function(req) {
       rawHtml = await observeDocumentSpend(base44, writer, {
         documentType:'client_proposal', identity, stage:'section_regeneration',
         projectId:proposal.project_id,versionId:proposal.version_id,accountId:proposal.account_id,
-        runtimeEnvironment:runtimeForSpend(req,body),
+        testData:req, runtimeEnvironment:runtimeForSpend(req,body),
       }, () => writer({ prompt }));
     } catch (error) {
       return refuse({ error: error.message }, 502);

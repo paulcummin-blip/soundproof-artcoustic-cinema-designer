@@ -626,7 +626,7 @@ export default async function(req) {
     proposalWriter = premiumWriter(Deno.env.get('OPENAI_API_KEY'));
     const attempt = await observeDocumentSpend(base44, proposalWriter, {
       documentType: 'client_proposal', identity: ['create', request_id], stage: 'proposal_generation',
-      projectId: project_id, versionId: requestVersionId, accountId: effectiveAccountId, runtimeEnvironment,
+      projectId: project_id, versionId: requestVersionId, accountId: effectiveAccountId, testData:req, runtimeEnvironment,
     }, () => runProposalCopyGeneration({
       automaticRedraft: true,
       editorialReview: true,

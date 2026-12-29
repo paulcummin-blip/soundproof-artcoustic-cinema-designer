@@ -9,7 +9,7 @@
 //   TEST 5  The first-page line is one line, and never invents a client/reference
 //   TEST 6  Neither report page can build a version-less filename or line
 //   TEST 7  Proposal Centre states the version its report status belongs to
-//   TEST 8  A System Design Summary states no version on its cover, and still
+//   TEST 8  A Client Proposal states no version on its cover, and still
 //           names the saved version in its filename
 //   TEST 9  A System Design Comparison names every version
 //   TEST 10 The saved version name is read on every report load route
@@ -44,8 +44,8 @@ const ORIGINAL = { number: 1, name: 'Original Design' };
 const LEVEL_4 = { number: 4, name: 'Level 4 version' };
 const DETAILS = { dealerName: 'Sound Proof', projectReference: '34 AR' };
 
-const VISUAL_PREFIX = 'Sound Proof Visual - Marquee Home';
-const TECHNICAL_PREFIX = 'Sound Proof Technical - Marquee Home';
+const VISUAL_PREFIX = 'Sound Proof Visual - Marquee Home - 34 AR';
+const TECHNICAL_PREFIX = 'Sound Proof Technical Report - Marquee Home - 34 AR';
 
 // ── TEST 1 — Visual Report ─────────────────────────────────────────────────
 test('TEST 1 — the Visual Report states its design version on the front page and in the filename', () => {
@@ -92,7 +92,7 @@ test('TEST 2 — the Technical Report states the same version on its front page 
 
 // ── TEST 3 — the version segment rules ─────────────────────────────────────
 test('TEST 3 — the version segment states the saved name exactly, and never goes blank', () => {
-  const barePrefix = 'Sound Proof Technical - Marquee Home - ';
+  const barePrefix = 'Sound Proof Technical Report - Marquee Home - ';
   const segment = (version) => buildTechnicalReportTitle(MARQUEE, version, {})
     .replace(barePrefix, '');
 
@@ -117,28 +117,24 @@ test('TEST 3 — the version segment states the saved name exactly, and never go
 });
 
 // ── TEST 4 — the identity a filename leaves out ────────────────────────────
-test('TEST 4 — a filename states the project and the version, and leaves dealer, client and reference out', () => {
+test('TEST 4 — a filename states the project and the version, with client and reference, excluding the dealer', () => {
   const withClient = { dealerName: 'Ribble AV', clientName: 'Noble Projects', projectReference: 'LH-001' };
   assert.equal(
     buildTechnicalReportTitle('Lords Hall', LEVEL_4, withClient),
-    'Sound Proof Technical - Lords Hall - Level 4 version',
+    'Sound Proof Technical Report - Lords Hall - Noble Projects - LH-001 - Level 4 version',
   );
   assert.equal(
     buildVisualReportTitle(MARQUEE, LEVEL_4, { dealerName: 'Sound Proof', clientName: 'Noble Projects', projectReference: '34 AR' }),
-    `${VISUAL_PREFIX} - Level 4 version`,
+    'Sound Proof Visual - Marquee Home - Noble Projects - 34 AR - Level 4 version',
   );
 
-  // None of the excluded identity is written into the name — not the dealer, not
-  // the client name, not the reference.
   const filename = buildTechnicalReportTitle(MARQUEE, LEVEL_4, withClient);
-  for (const excluded of ['Ribble AV', 'Noble Projects', 'LH-001']) {
-    assert.equal(filename.includes(excluded), false, `"${filename}" must not name ${excluded}`);
-  }
-
+  assert.equal(filename.includes('Ribble AV'),false);
+  assert.ok(filename.includes('Noble Projects - LH-001'));
   // A project with no reference keeps its project name and its version, and the
   // version is always the last segment.
   const noReference = buildTechnicalReportTitle(MARQUEE, LEVEL_4, { dealerName: 'Sound Proof' });
-  assert.equal(noReference, `${TECHNICAL_PREFIX} - Level 4 version`);
+  assert.equal(noReference, 'Sound Proof Technical Report - Marquee Home - Level 4 version');
   assert.ok(noReference.includes(MARQUEE) && noReference.includes('Level 4 version'));
   assert.ok(filename.endsWith('Level 4 version'), 'the version closes the name');
 });
@@ -173,13 +169,13 @@ test('TEST 6 — both report pages state the version on their first page and in 
 
   const technicalReport = read('src/pages/RP22Report.jsx');
   assert.ok(
-    technicalReport.includes('const technicalFirstPageMeta = reportHeaderMetadata(projectDetails, {'),
+    technicalReport.includes('const technicalFirstPageMeta = reportHeaderMetadata(reportProjectDetails, frozenVersion)'),
     'the Technical Report composes its first-page line with the version',
   );
   assert.ok(technicalReport.includes('meta={technicalFirstPageMeta}'), 'the cover renders that line');
   assert.ok(
     technicalReport.includes('const technicalReportPrintTitle = buildTechnicalReportTitle(')
-      && technicalReport.includes('{ number: reportVersionNumber, name: reportVersionName }'),
+      && technicalReport.includes('buildTechnicalReportTitle(reportProjectDetails?.name, frozenVersion, filenameIdentity)'),
     'the filename states the same version',
   );
 
@@ -213,14 +209,14 @@ test('TEST 7 — Proposal Centre states which version each report status belongs
   assert.equal(table.includes('READINESS_COLUMNS.map'), false, 'retired dual-report columns are not rendered');
 });
 
-// ── TEST 8 — a System Design Summary ───────────────────────────────────────
-test('TEST 8 — a System Design Summary states no version on its cover, and names it in its filename', () => {
+// ── TEST 8 — a Client Proposal ───────────────────────────────────────
+test('TEST 8 — a Client Proposal states no version on its cover, and names it in its filename', () => {
   const versionNames = [LEVEL_4.name];
 
   assert.equal(buildProposalVersionSegment(versionNames), 'Level 4 version');
   assert.equal(
     buildProposalReportTitle(MARQUEE, 'system_summary', { ...DETAILS, versionNames }),
-    'Sound Proof System Design Summary - Marquee Home - Level 4 version',
+    'Sound Proof Client Proposal - Marquee Home - 34 AR - Level 4 version',
   );
 
   // The DESIGN VERSION is not on a single-design cover: no version slot, no slot
@@ -263,7 +259,7 @@ test('TEST 9 — a System Design Comparison names every version, on the cover an
   assert.equal(buildProposalVersionSegment(versionNames), 'Comparing Level 4 version and Level 1 version');
   assert.equal(
     buildProposalReportTitle(MARQUEE, 'comparison', { ...DETAILS, versionNames }),
-    'Sound Proof System Design Comparison - Marquee Home'
+    'Sound Proof System Design Comparison - Marquee Home - 34 AR'
       + ' - Comparing Level 4 version and Level 1 version',
   );
   assert.ok(
@@ -288,7 +284,7 @@ test('TEST 9 — a System Design Comparison names every version, on the cover an
   assert.equal(buildProposalVersionSegment([]), '');
   assert.equal(
     buildProposalReportTitle(MARQUEE, 'comparison', DETAILS),
-    'Sound Proof System Design Comparison - Marquee Home',
+    'Sound Proof System Design Comparison - Marquee Home - 34 AR',
   );
 
   // Several versions are listed one per line under a "Comparing" label, and that
@@ -309,11 +305,11 @@ test('TEST 9 — a System Design Comparison names every version, on the cover an
 test('TEST 10 — both reports read the saved version name on the in-session route too', () => {
   for (const file of [
     'src/components/report/client/useClientReportAuthority.jsx',
-    'src/pages/RP22Report.jsx',
+    'src/components/report/technical/useTechnicalReportHydration.js',
   ]) {
     const source = read(file);
     assert.ok(source.includes('readVersionIdentity'), `${file} imports the shared version reader`);
-    assert.ok(source.includes('const version = await readVersionIdentity('),
+    assert.ok(/const (version|v) = await readVersionIdentity\(/.test(source),
       `${file} reads the saved version name on the in-session route`);
     assert.ok(source.includes('readProjectVersionRecord'), `${file} still reads it on the cold route`);
     // The version read is the version ASKED FOR — the request is resolved

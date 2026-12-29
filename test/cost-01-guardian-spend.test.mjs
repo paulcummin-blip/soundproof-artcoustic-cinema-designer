@@ -72,3 +72,52 @@ test('Technical Report usage and incidents follow the same environment for initi
     if(name==='generateReportDesignIntent')assert.equal(source.split('writer: coreInput.invokeLLM, reportEnvironment });').length-1,2);
   }
 });
+
+import { reviewTestSpend } from '../base44/shared/guardian/documentSpend.js';
+const devRequest = new Request('https://preview.example.invalid',{headers:{'X-Data-Env':'dev'}});
+function ledger() {
+  const rows=[],controls=[];
+  const matches=(r,query)=>Object.keys(query).every(k=>query[k]===r[k]);
+  const DocumentApiSpend={
+    create:async data=>{const row={id:String(rows.length),...data};rows.push(row);return row},
+    filter:async (query,order,limit)=>rows.filter(r=>matches(r,query)).slice(0,limit),
+    updateMany:async (query,patch)=>rows.filter(r=>matches(r,query)).forEach(r=>Object.assign(r,patch.$set))
+  };
+  const base44={asServiceRole:{entities:{GuardianControl:{filter:async()=>controls},DocumentApiSpend}}};
+  const record=async(calls,extra={})=>observeDocumentSpend(base44,{calls},{documentType:'technical_report',identity:['snapshot','saved','time'],
+    stage:'narrative',projectId:'p',runtimeEnvironment:'preview',testData:devRequest,...extra},async()=>42);
+  return {base44,rows,controls,record};
+}
+test('Cinema C test records get automatic cost estimates, failed draft remains chargeable and separate from the successful run',async()=>{
+ const {rows,record,base44}=ledger();
+ await record([call(21817,1764,'a'),call(22000,1812,'b')],{testData:null});
+ await record([call(21925,1405,'c')]);
+ await record([call(8239,924,'d')],{stage:'product_commentary'});
+ await record([call(18831,1585,'e'),call(7539,1525,'f')],{documentType:'client_proposal',stage:'proposal_generation'});
+ assert.ok(rows.every(r=>r.monitor_state==='reviewed' && r.estimate.delivery==='test_only'));
+ assert.equal(rows[2].estimate.calls,4);
+ assert.equal(rows[2].estimate.exceeds_limit,true);
+ assert.equal(rows[2].estimate.estimated_pence.toFixed(2),'64.84');
+ assert.equal((rows[1].estimate.operation_pence+rows[2].estimate.operation_pence).toFixed(2),'26.19');
+ assert.equal(rows[3].estimate.estimated_pence.toFixed(2),'26.26');
+ assert.equal((await reviewTestSpend(base44,devRequest)).reviewed,0);
+});
+test('Test cost recovery cannot review production, accept caller environment hints, bypass pause or send alerts',async()=>{
+ const {base44,controls,record,rows}=ledger();
+ controls.push({enabled:false,authority_level:1});
+ await record([call(80000,7000,'a')]);
+ await record([call(4000,10,'b')],{runtimeEnvironment:'production'});
+ assert.ok(rows.every(row=>row.monitor_state==='pending'));
+ controls.pop();
+ for (const req of [new Request('https://preview.test'),new Request('https://preview.test',{headers:{'X-Data-Env':'prod'}})]){
+   await assert.rejects(reviewTestSpend(base44,req),/Test Data required/);
+ }
+ const result=await reviewTestSpend(base44,devRequest);
+ assert.equal(result.reviewed,1);assert.equal(result.alerted,0);assert.ok(result.documents[0].over);
+ assert.equal(rows[1].monitor_state,'pending');
+});
+test('An invisible spend event cannot receive a zero estimate or be marked reviewed',async()=>{
+ let wrote=false;
+ const result=await monitorDocumentSpend({pending:async()=>[{id:'missing',document_key:'x'}],rows:async()=>[],review:async()=>{wrote=true}});
+ assert.equal(result.incomplete,1);assert.equal(wrote,false);
+});

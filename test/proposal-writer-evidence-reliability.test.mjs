@@ -303,8 +303,13 @@ test('every substantive brief request is addressed, unaddressed or unsupported',
     { section: 'what_stays_same', text: 'The system is arranged as a 9.1.6 layout with subwoofers at the front and rear.', claim_ids: [] },
     { section: 'timbre_matching', text: 'Tonal character is maintained across the seating area.', claim_ids: [] },
   ];
-  const coverage = buildClientBriefCoverage({ brief, pack: tvPack, sections });
+  const pack={...tvPack,options:[{...tvPack.options[0],facts:{...tvPack.options[0].facts,
+    system:{layout:'9.1.6'},bass:{available:true,subwoofer_strategy_summary:'Four subwoofers at the front and rear. Extension to 24 Hz.'}}}]};
+  const coverage = buildClientBriefCoverage({ brief, pack, sections });
+  const complete=buildClientBriefCoverage({brief,pack,sections:[{...sections[0],text:'The 9.1.6 layout uses four subwoofers in a front and rear configuration.'}]});
 
+  assert.equal(coverage.partially_addressed_count,3);
+  assert.equal(coverage.complete,false);
   assert.equal(coverage.supplied, true);
   assert.equal(coverage.items.length, 4);
 
@@ -314,15 +319,25 @@ test('every substantive brief request is addressed, unaddressed or unsupported',
   assert.equal(layout.sections.includes('what_stays_same'), true);
 
   const subwoofers = coverage.items.find((row) => /four-subwoofer/.test(row.item));
-  assert.equal(subwoofers.status, BRIEF_ITEM_STATUS.ADDRESSED);
+  assert.equal(subwoofers.status, BRIEF_ITEM_STATUS.PARTIALLY_ADDRESSED);
+  assert.ok(subwoofers.missing.includes('subwoofer_quantity'));
+  assert.equal(complete.items[1].status,BRIEF_ITEM_STATUS.ADDRESSED);
+  assert.match(complete.items[1].evidence[0].passage,/four subwoofers/);
+  for (const text of ['Two subwoofers at the front and rear.', 'Four subwoofers at the front.', 'Four subwoofers. Front and rear seats.']) {
+    const result=buildClientBriefCoverage({brief,pack,sections:[{...sections[0],text}]});
+    assert.ok(result.items[1].missing.includes('subwoofer_quantity'));
+  }
 
   const extension = coverage.items.find((row) => /extension/.test(row.item));
-  assert.equal(extension.status, BRIEF_ITEM_STATUS.UNADDRESSED, 'the evidence supports it and the draft omits it');
+  assert.equal(extension.status, BRIEF_ITEM_STATUS.PARTIALLY_ADDRESSED);
+  assert.match(extension.reason,/frequency/);
+  assert.equal(extension.needs_designer_attention,false);
 
   const display = coverage.items.find((row) => /220 inch/.test(row.item));
-  assert.equal(display.status, BRIEF_ITEM_STATUS.UNSUPPORTED, 'the evidence states nothing about it');
+  assert.equal(display.status, BRIEF_ITEM_STATUS.PARTIALLY_ADDRESSED);
+  assert.ok(display.figure_conflict && display.needs_designer_attention);
 
-  assert.equal(coverage.addressed_count, 2);
-  assert.equal(coverage.unaddressed_count, 1);
-  assert.equal(coverage.unsupported_count, 1);
+  assert.equal(coverage.addressed_count, 1);
+  assert.equal(coverage.unaddressed_count, 0);
+  assert.equal(coverage.unsupported_count, 0);
 });

@@ -1,3 +1,4 @@
+import { reviewTestSpend, testSpendEnabled } from '../../shared/guardian/documentSpend.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { GuardianError, createGuardianService } from '../../shared/guardian/service.js';
@@ -19,7 +20,7 @@ import { buildGuardianBriefing } from '../../shared/guardian/briefing.js';
  * incident, an alert recipient or the Guardian history itself.
  */
 
-const ACTIONS = new Set(['status', 'pause', 'resume', 'assess', 'complete_ai_opinion', 'review', 'summary', 'history', 'briefing', 'preview_monitoring']);
+const ACTIONS = new Set(['status', 'pause', 'resume', 'assess', 'complete_ai_opinion', 'review', 'summary', 'history', 'briefing', 'preview_monitoring', 'review_test_costs']);
 
 const str = (value, max) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
 const id = (value) => (typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value) ? value : null);
@@ -131,7 +132,12 @@ export default async function (req) {
     if (action === 'status') {
       const monitor = createGuardianMonitor({ store: createMonitorStore(base44) });
       const [status, monitoring] = await Promise.all([service.status(), monitor.describe().catch(() => null)]);
-      return Response.json({ ...status, monitoring });
+      return Response.json({ ...status, monitoring, testCostsAvailable:testSpendEnabled(req) });
+    }
+
+    if (action === 'review_test_costs') {
+      if (!testSpendEnabled(req)) return Response.json({error:'Test Data required.'},{status:403});
+      return Response.json(await reviewTestSpend(base44,req));
     }
 
     if (action === 'briefing') {

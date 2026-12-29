@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  WRITER_SECTION_IDS,
+  ACTIVE_WRITER_SECTION_IDS, REPORT_ONLY_WRITER_SECTION_IDS, WRITER_CONTRACT_VERSION,
   writerSectionsForMode,
 } from '../base44/shared/proposalWriter/writerContractSchema.js';
 import {
@@ -31,9 +31,9 @@ const SECTION_TYPES = SYSTEM_SUMMARY_SECTIONS.map((section) => section.type);
 /** A draft in the contract's exact shape: all nine sections, in order. */
 function draft({ text = 'A firm, confident sentence about the room.' } = {}) {
   return {
-    contract_version: 1,
+    contract_version: WRITER_CONTRACT_VERSION,
     pack_fingerprint: 'pack-fixture',
-    sections: WRITER_SECTION_IDS.map((section) => ({
+    sections: writerSectionsForMode('single').map(({section}) => ({
       section,
       text,
       claim_ids: ['claim_fixture'],
@@ -58,7 +58,7 @@ test('every writer section is published into the proposal and none is dropped', 
   // Every ACTIVE writer section reaches exactly one published home. The writer's
   // retired closing source note reaches none: the document has withdrawn the
   // section it used to close with, so it is never written into a proposal.
-  const active = WRITER_SECTION_IDS.filter((id) => !RETIRED_WRITER_SECTIONS.includes(id));
+  const active = ACTIVE_WRITER_SECTION_IDS;
   assert.deepEqual([...published].sort(), [...active].sort());
   assert.equal(published.length, new Set(published).size);
   assert.deepEqual(bodies.map((body) => body.section_type), SECTION_TYPES.filter((type) => bodies.some((body) => body.section_type === type)));
@@ -144,7 +144,7 @@ test('a comparison draft keeps the report’s comparison section for its highlig
 });
 
 test('every active writer section has one published home, and a retired one has none', () => {
-  const active = WRITER_SECTION_IDS.filter((id) => !RETIRED_WRITER_SECTIONS.includes(id));
+  const active = ACTIVE_WRITER_SECTION_IDS;
   const homes = active.map((id) => PROPOSAL_SECTION_FOR_WRITER_SECTION[id]);
   assert.equal(homes.filter(Boolean).length, active.length, 'a writer section has no home');
   for (const home of homes) assert.ok(SECTION_TYPES.includes(home), `${home} is not a section of the report`);
@@ -168,7 +168,10 @@ test('the live generation path writes with the approved writer authority', () =>
   // what the editor and the PDF read.
   assert.match(live, /composeWriterSectionBodies\(\{/);
   assert.match(live, /attempt\.record\.gpt_output/);
-  assert.match(live, /ProposalSection\.update\(section\.id, \{/);
+  assert.match(live, /const html = bodyByType\.get\(section\.section_type\)/);
+  assert.match(live, /body:\s*html,/);
+  assert.match(live, /const patch = contentPatch\(section\);\s*return patch \? entities\.ProposalSection\.update\(section\.id,\s*patch\) : null/);
+  assert.match(live, /sharedAccess\.saveSections\(initialSections, contentPatch\)/);
 
   // It is still gated on the canonical Current Project Report: the frozen
   // report evidence and the one readiness authority, read once and reused as
@@ -239,4 +242,20 @@ test('the report section vocabulary and its frontend mirror agree', () => {
   // so no withdrawn section can be written back into a proposal.
   assert.equal(backend.includes('appendix'), false, 'the withdrawn Appendix is still in the report vocabulary');
   assert.ok(RETIRED_WRITER_SECTIONS.includes('appendix_notes'), 'the writer names its closing source note as retired');
+});
+test('Report-only copy is excluded by the proposal contract and blocked if supplied anyway',()=>{
+  assert.deepEqual(REPORT_ONLY_WRITER_SECTION_IDS,['system_products','subwoofer_system']);
+  for(const mode of ['single','comparison']){
+    const ids=writerSectionsForMode(mode).map(s=>s.section);
+    assert.deepEqual(ids,ACTIVE_WRITER_SECTION_IDS);
+    const out=draft();
+    for(const section of REPORT_ONLY_WRITER_SECTION_IDS){
+      assert.ok(!ids.includes(section));
+      out.sections.push({section,text:'Private technical detail.',claim_ids:[]});
+    }
+    const {bodies,unmapped}=composeWriterSectionBodies({output:out,mode,sectionTypes:SECTION_TYPES});
+    assert.deepEqual(unmapped,REPORT_ONLY_WRITER_SECTION_IDS);
+    assert.ok(!bodies.some(b=>b.html.includes('Private technical detail.')));
+    assert.match(live,/if \(bodies.length === 0 \|\| unmapped.length > 0\)/);
+  }
 });
