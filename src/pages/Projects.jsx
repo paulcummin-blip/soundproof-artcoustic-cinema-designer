@@ -1065,6 +1065,7 @@ export default function ProjectsPage() {
       }}
       data-testid="projects-safe-boot"
     >
+      {import.meta.env.DEV && <DanishCheck/>}
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
@@ -1705,4 +1706,19 @@ export default function ProjectsPage() {
       )}
     </div>
   );
+}
+function DanishCheck(){
+ const [result,setResult]=useState(null),[busy,setBusy]=useState(false);
+ const run=async(create)=>{
+   setBusy(true);
+   try{const {data}=await base44.functions.invoke('documentTranslation',{action:create?'qaDanishCreate':'qaDanishRead',confirm:create});
+   setResult(data)}catch(e){setResult({error:e.response?.data?.error||e.message})}finally{setBusy(false)}
+ };
+ return <div style={{padding:10,border:'1px solid #bbb',marginBottom:16}}>
+   <button type="button" disabled={busy} onClick={()=>run(false)}>Check Danish QA sample</button>
+   {result?.dealer && <p>Test account {result.dealer} · {result.available} shared · {result.missing} missing · {result.run} new calls · {result.pence?.toFixed(3)}p · total {result.spent}p · record {result.signature}</p>}
+   <p>{result?.wording||result?.error}</p>
+   {result?.dealer && result.dealer!=='admin' && result.available===0 && result.missing===8 && <button type="button" disabled={busy} onClick={()=>run(true)}>Prepare eight Danish headings with Astra</button>}
+   {busy&&<p>Checking shared wording…</p>}
+ </div>
 }

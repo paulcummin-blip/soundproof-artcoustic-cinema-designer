@@ -1,0 +1,68 @@
+{
+  "name": "AdiLanguageBatch",
+  "type": "object",
+  "description": "Service-only shared template revisions and separate language usage. Never includes dealer or project content.",
+  "properties": {
+    "scope": {
+      "type": "string"
+    },
+    "locale": {
+      "type": "string"
+    },
+    "glossary": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "prompt_version": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "object"
+    },
+    "pence": {
+      "type": "number",
+      "nullable": true
+    },
+    "calls": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "scope",
+    "locale",
+    "glossary",
+    "kind",
+    "entries",
+    "calls"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__service_role_only__"
+      }
+    }
+  }
+}

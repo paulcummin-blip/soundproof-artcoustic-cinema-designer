@@ -12,6 +12,8 @@ import { suggestedTerms } from './starterTerms.js';
 import { TRANSLATION_PROMPT_VERSION, UNCHECKED, reviewTranslations, translateBatch } from './translationWriter.js';
 import { validateTranslation } from './validateTranslation.js';
 
+import { digest } from './documentSource.js';
+import { libraryPlan, writeLibrary, assertReferences } from './languageLibrary.js';
 import { translationPlan } from './reuse.js';
 
 const BATCH = { characters: 4000, passages: 40 };
@@ -42,7 +44,7 @@ function problemsOf({ master, sections, review = {}, locale, terms, identities }
   return problems;
 }
 
-export async function documentTranslation({ body, access, user, source, store, writer, now = () => new Date().toISOString() }) {
+export async function documentTranslation({ body, access, user, source, store, writer, languageWriter, now = () => new Date().toISOString() }) {
   if (body.action === 'languages') return { languages: TRANSLATION_LANGUAGES };
   const locale = translationLocale(body.locale);
 
@@ -62,28 +64,39 @@ export async function documentTranslation({ body, access, user, source, store, w
   }
 
   const master = await buildMaster(source, body.passages);
-  const glossary = await readTerminology(store, locale);
+  const useLibrary=Boolean(languageWriter);
+  const savedTerms=await readTerminology(store,locale);
+  const defaults=suggestedTerms(baseLanguage(locale));
+  // Each regional locale gets its own catalogue. Changing the built-in vocabulary
+  // or saving a local glossary invalidates older bindings.
+  const glossary=savedTerms || (useLibrary ? {terms:defaults,revision:'built-in-'+await digest([locale,defaults])} : null);
   const terms = glossary?.terms || {};
   const revision = glossary?.revision || 'none';
   const { identities } = source;
-  const prepare = () => translationPlan({master,store,user,locale,revision,terms,identities,planBatches,
+  const prepare = () => translationPlan({master,store,user,locale,revision,terms,identities,planBatches,useLibrary,
     readParts: (key,count) => readTranslationParts(store,key,locale,revision,count)});
   const checkedPlan = async () => {
     const job=await prepare();
     if (body.plan && body.plan!==job.plan) refuse(409, 'The source or approved translations changed. Reopen the document to refresh the estimate.');
     return job;
   };
+  const checkRefs = row=>assertReferences({store,locale,revision,terms,master,links:row?.provenance?.library});
   const present = (row) => row && {
-    id: row.id, status: row.status, sections: row.sections, created_date: row.created_date, actor_name: row.actor_name || null,
+    id: row.id, automatic:row.provenance?.automatic===true, status: row.status, sections: row.sections, created_date: row.created_date, actor_name: row.actor_name || null,
     terminology_changed: row.glossary_revision !== revision,
     problems: problemsOf({ master, sections: row.sections, review: row.review, locale, terms, identities }),
   };
   const latest = async () => (await readTranslation(store, master, locale))?.row || null;
   const state = async () => {
     const [row, history] = await Promise.all([latest(), readTranslationHistory(store, master, locale)]);
+    let outdated=false;
+    if(row?.provenance?.library){
+      try{await checkRefs(row)}catch(error){if(!(error instanceof TranslationError))throw error;outdated=true}
+    }
     const {parts,batches,plan,cost}=row ? {parts:[],batches:[],plan:null,cost:null} : await prepare();
     return {
-      plan, cost, master_revision: master.revision, terminology_approved: Boolean(glossary), batches: batches.length,
+      plan, cost:cost && access.isMasterAdmin!==true?{...cost,library:{passages:cost.library.passages,reused:cost.library.reused,batches:cost.library.batches}}:cost,
+      library_enabled:useLibrary,library_changed:outdated,master_revision: master.revision, terminology_approved: Boolean(glossary), batches: batches.length,
       pending: parts.flatMap((part, index) => (part ? [] : [index])),
       current: present(row),
       history: history.map((item) => ({ ...item, current_english: item.master_revision === master.revision })),
@@ -91,15 +104,63 @@ export async function documentTranslation({ body, access, user, source, store, w
   };
   const author = { actorId: user.id, actor_name: user.full_name || null, source_revision: source.revision };
 
+  // Only material that has passed both the factual and independent editorial
+  // checks can become automatically usable. Never attribute a human sign-off.
+  async function saveChecked(data){
+    const automatic=useLibrary && Boolean(glossary) && !Object.keys(problemsOf({master,sections:data.sections,
+      review:data.review,locale,terms,identities})).length;
+    if(automatic)await checkRefs(data);
+    await saveTranslationRevision(store,master,locale,{...author,...data,glossaryRevision:revision,
+      status:automatic?'approved':'draft',provenance:{...data.provenance,automatic},
+      ...(automatic?{approved_at:now(),actor_name:'Automated translation checks'}:{})});
+  }
   switch (body.action) {
     case 'open': return state();
 
+    case 'library':
+    case 'amend_library': {
+      if(!useLibrary||access.isMasterAdmin!==true)refuse(403,'Only a Sound Proof administrator can manage shared wording.');
+      const {entries,total}=await libraryPlan({store,locale,revision,terms,type:master.type,identities,
+        items:planBatches(master.sections,identities).flat()});
+      if(body.action==='library')return {entries,total,revision};
+      const entry=entries.find(e=>e.key===body.key);
+      if(!entry||body.glossary!==revision||entry.version!==body.version)refuse(409,'Reopen the library before editing.');
+      return writeLibrary({store,locale,revision,terms,type:master.type,keys:[entry],makeWriter:languageWriter,
+        replace:{version:body.version,text:body.text,withdraw:body.withdraw===true}});
+    }
+    case 'prepare_language': {
+      if(!useLibrary||!glossary)refuse(409,'Language setup unavailable.');
+      const job=await checkedPlan();
+      if(job.cost.estimated_pence>50)refuse(409,'The private translation would exceed 50p.');
+      if(!job.setup.length)return {added:0,calls:0};
+      if(!body.plan)refuse(409,'Please refresh the translation first.');
+      const keys=job.setup[0].map(({id,english})=>({key:id,english}));
+      const result=await writeLibrary({store,locale,revision,terms,type:master.type,keys,makeWriter:languageWriter});
+      return access.isMasterAdmin===true?result:{added:result.added};
+    }
+    case 'refresh_library': {
+      const row=await latest();
+      if(!useLibrary||!row||body.revision_id!==row.id)refuse(409,'Reopen this translation first.');
+      const linked=row.provenance?.library||{};
+      const items=Object.keys(linked).map(id=>({id,english:master.sections[id]}));
+      const fresh=await libraryPlan({store,locale,revision,terms,type:master.type,identities,items});
+      if(fresh.missing.length){
+        const batch=planBatches(Object.fromEntries(fresh.missing.map(i=>[i.key,i.english])),[])[0];
+        await writeLibrary({store,locale,revision,terms,type:master.type,keys:batch.map(i=>({key:i.id,english:i.english})),makeWriter:languageWriter});
+        return state();
+      }
+      if(Object.keys(fresh.links).length!==items.length)refuse(409,'The template has changed. Refresh the English document.');
+      const sections={...row.sections,...fresh.matches},review={...row.review};
+      for(const id of Object.keys(fresh.links))delete review[id];
+      await saveChecked({sections,review,previous_revision_id:row.id,provenance:{library:fresh.links}});
+      return state();
+    }
     case 'estimate': {
       if (access.isMasterAdmin!==true) refuse(403, 'Only a Sound Proof administrator can compare translation costs.');
       // Ignore completed parts for this comparison. The price for opening an
       // existing approval is zero. Never write a revision or start a writer here.
       const simulate = referenceOnly => translationPlan({master,store,user,locale,revision,terms,identities,
-        planBatches,referenceOnly,readParts:async(key,count)=>Array(count).fill(null)});
+        planBatches,referenceOnly,useLibrary,readParts:async(key,count)=>Array(count).fill(null)});
       const repeat=await simulate(false);
       const comparison=await simulate(true);
       const cold = await translationPlan({master,store,user:null,locale,revision,terms,identities,
@@ -115,7 +176,8 @@ export async function documentTranslation({ body, access, user, source, store, w
     case 'translate': {
       if (!glossary) refuse(409, `Approve the ${TRANSLATION_LANGUAGES[baseLanguage(locale)]} terminology first.`);
       if (await latest()) return {batch:body.batch,done:true};
-      const {parts,batches,partMaster,cost}=await checkedPlan();
+      const {parts,batches,partMaster,cost,setup}=await checkedPlan();
+      if(setup.length)refuse(409,'Prepare the missing standard wording first.');
       if (!Number.isSafeInteger(body.batch)) refuse(400, 'Invalid translation part.');
       const items = batches[body.batch];
       if (!items) refuse(400, 'That part of the document was not found.');
@@ -138,12 +200,13 @@ export async function documentTranslation({ body, access, user, source, store, w
 
     case 'assemble': {
       if (await latest()) return state();
-      const {parts,matches}=await checkedPlan();
+      const {parts,matches,links,setup}=await checkedPlan();
+      if(setup.length)refuse(409,'Standard wording has not finished checking.');
       if (!glossary || parts.some((part) => !part)) refuse(409, 'The translation is not finished yet.');
       const translated = Object.assign({}, matches, ...parts.map((part) => part.sections));
-      await saveTranslationRevision(store, master, locale, { ...author, status: 'draft', glossaryRevision: revision,
+      await saveChecked({
         sections: Object.fromEntries(Object.entries(master.sections).map(([id, english]) => [id, translated[id] ?? (isTranslatable(english, identities) ? '' : english)])),
-        provenance: { reused_passages: Object.keys(matches).length },
+        provenance: { reused_passages: Object.keys(matches).length, library:links },
         review: Object.assign({}, ...parts.map((part) => part.review)), part_ids: parts.map((part) => part.id) });
       return state();
     }
@@ -171,29 +234,33 @@ export async function documentTranslation({ body, access, user, source, store, w
       if (!changes.length && !check.length) return state();
       const write = check.length ? writer() : null;
       if (write) Object.assign(review, await reviewTranslations(write, { locale, items: check }));
-      await saveTranslationRevision(store, master, locale, { ...author, status: 'draft', glossaryRevision: revision, sections, review,
+      await saveChecked({sections, review,
         previous_revision_id: row.id, edited_passages: changes.map(([id]) => id),
-        ...(write ? { provenance: { ...write.identity, prompt_version: TRANSLATION_PROMPT_VERSION, calls: write.calls } } : {}) });
+        provenance:{...row.provenance,library:Object.fromEntries(Object.entries(row.provenance?.library||{}).filter(([id])=>!changes.some(([key])=>key===id))),
+          ...(write?{...write.identity,prompt_version:TRANSLATION_PROMPT_VERSION,calls:write.calls}:{})} });
       return state();
     }
 
     case 'approve': {
       const row = await latest();
       if (!row || row.id !== body.revision_id) refuse(409, 'A newer version of this translation was saved. Review it before approving.');
+      await checkRefs(row);
       if (row.status === 'approved' && row.glossary_revision === revision) return state();
       if (!glossary) refuse(409, 'The terminology has not been approved.');
       const problems = problemsOf({ master, sections: row.sections, review: row.review, locale, terms, identities });
       if (Object.keys(problems).length) refuse(409, `${Object.keys(problems).length} passages still need attention.`);
       await saveTranslationRevision(store, master, locale, { ...author, status: 'approved', glossaryRevision: revision, sections: row.sections,
-        review: {}, previous_revision_id: row.id, approved_at: now() });
+        review: {}, previous_revision_id: row.id, provenance:row.provenance||{}, approved_at: now() });
       return state();
     }
 
     // Asked immediately before a PDF is made, and again before it is stored.
     case 'export': {
       const row = await readApprovedTranslation(store, master, locale);
+      if(useLibrary && row && (await latest())?.id!==row.id)refuse(409,'The current translation still needs checking.');
       if (!row) refuse(409, 'The English document has changed, or this translation has not been approved. Review it before creating the PDF.');
       if (row.glossary_revision !== revision) refuse(409, 'The approved terminology has changed. Approve this translation again.');
+      await checkRefs(row);
       if (Object.keys(problemsOf({ master, sections: row.sections, locale, terms, identities })).length) refuse(409, 'This translation needs attention before a PDF can be created.');
       return { revision_id: row.id, master_revision: master.revision, locale, sections: row.sections, english: master.sections };
     }

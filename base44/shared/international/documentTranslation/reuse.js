@@ -2,6 +2,7 @@
 // evidence or project data comes across with the wording.
 import { STANDARD_ENGLISH } from './standardEnglish.js';
 import { validateTranslation } from './validateTranslation.js';
+import { libraryPlan } from './languageLibrary.js';
 import { digest } from './documentSource.js';
 
 const withoutMarkers = s => s.replace(/\[\[\/?\d+\/?\]\]/g,'').replace(/\s+/g,' ').trim();
@@ -18,14 +19,14 @@ const read = async (store, filter) => {
   if (!Array.isArray(rows)) throw Error('Translation history unavailable');
   return rows;
 };
-export async function approvedPassages({store, master, locale, revision, terms, identities, user, items, referenceOnly=false}) {
+export async function approvedPassages({store, master, locale, revision, terms, identities, user, items, referenceOnly=false, projectOnly=false}) {
   if (!items.length || revision === 'none' || !user?.id) return {};
   const scope = {account_id: master.accountId, master_locale:'en-GB', document_type: master.type,
     locale, glossary_revision:revision, status:'approved'};
   const local = referenceOnly ? [] : await read(store, {...scope, project_id: master.projectId});
   // A personal reference catalogue, isolated even when multiple admins have no dealer.
   // Never return another project's records, metadata or arbitrary text to the browser.
-  const library = items.some(i=>isStandard(i.english))
+  const library = !projectOnly && items.some(i=>isStandard(i.english))
     ? await read(store, {...scope, actor_id:user.id}) : [];
   const select = (rows, shared) => {
     const map = new Map();
@@ -39,6 +40,7 @@ export async function approvedPassages({store, master, locale, revision, terms, 
       for (const [id, english] of Object.entries(row.master_sections || {})) {
         if (typeof english!=='string' || !english || row.review?.[id]?.length) continue;
         if (shared && !isStandard(english)) continue;
+        if (projectOnly && row.provenance?.library?.[id]) continue;
         const copy=row.sections?.[id];
         if (typeof copy!=='string' || !copy.trim()) continue;
         if (map.has(english) && map.get(english)!==copy) map.set(english,null);
@@ -98,25 +100,31 @@ export function compactBatches(groups, pack) {
   return groups;
 }
 
-export async function translationPlan({master, store, user, locale, revision, terms, identities, planBatches, readParts, referenceOnly=false}) {
+export async function translationPlan({master, store, user, locale, revision, terms, identities, planBatches, readParts, referenceOnly=false, useLibrary=false}) {
   const initial=planBatches(master.sections,identities);
   const old=initial.length ? await readParts(master,initial.length) : [];
   // Existing interrupted translations keep their original numbering. For a new job
   // the part key also binds the exact set of approved matches, including their text.
-  const matches=old.some(Boolean)?{}:await approvedPassages({master,store,user,locale,revision,terms,identities,items:initial.flat(),referenceOnly});
+  const personal=old.some(Boolean)?{}:await approvedPassages({master,store,user,locale,revision,terms,identities,items:initial.flat(),referenceOnly,projectOnly:useLibrary});
+  const shared=useLibrary && !old.some(Boolean) ? await libraryPlan({store,locale,revision,terms,identities,type:master.type,
+    items:initial.flat().filter(i=>!personal[i.id])}) : {matches:{},missing:[],links:{},total:0};
+  const setup=planBatches(Object.fromEntries(shared.missing.map(({key,english})=>[key,english])),[]);
+  const missing=new Set(shared.missing.map(i=>i.english));
+  const matches={...personal,...shared.matches};
   const count=Object.keys(matches).length;
-  const pending=initial.flat().filter(i=>!matches[i.id]);
+  const pending=initial.flat().filter(i=>!matches[i.id]&&!missing.has(i.english));
   const labels=pending.filter(i=>STANDARD_ENGLISH.has(i.english) && i.english.length<=40 && !/[0-9.!?]/.test(i.english));
   const pack=items=>planBatches(Object.fromEntries(items.map(i=>[i.id,i.english])),identities);
-  const priorBatches=count && labels.length>=20
+  const priorBatches=(count||missing.size) && labels.length>=20
     ? [...pack(labels),...pack(pending.filter(i=>!labels.includes(i)))]
-    : count ? pack(pending) : initial;
-  const key=groups=>digest([master.revision,locale,revision,matches,groups.map(b=>b.map(i=>i.id))]);
+    : count||missing.size ? pack(pending) : initial;
+  const key=groups=>digest([master.revision,locale,revision,matches,groups.map(b=>b.map(i=>i.id)),
+    ...(useLibrary?[shared.links,shared.missing.map(i=>i.key)]:[])]);
   let batches=priorBatches;
   let plan=await key(batches);
   let partMaster=count ? {...master,revision:plan} : master;
   let parts=count && batches.length ? await readParts(partMaster,batches.length) : count?[]:old;
-  if(count && !parts.some(Boolean) && batches.length>1) {
+  if((count||missing.size) && !parts.some(Boolean) && batches.length>1) {
     const compact=compactBatches(batches,pack);
     if(compact.length<batches.length) {
       batches=compact;
@@ -125,7 +133,8 @@ export async function translationPlan({master, store, user, locale, revision, te
       parts=await readParts(partMaster,batches.length);
     }
   }
-  return {matches,partMaster,parts,batches,plan,cost:{...forecast(batches.filter((b,i)=>!parts[i])),
-    reused:count,standard:initial.flat().filter(i=>matches[i.id] && isStandard(i.english)).length,
+  return {matches,partMaster,parts,batches,plan,setup,links:shared.links,cost:{
+    library:{...forecast(setup),reused:Object.keys(shared.matches).length,spent:shared.total},...forecast(batches.filter((b,i)=>!parts[i])),
+    reused:count,standard:useLibrary?Object.keys(shared.matches).length:initial.flat().filter(i=>matches[i.id] && isStandard(i.english)).length,
     completed:parts.filter(Boolean).length, limit_pence:50}};
 }

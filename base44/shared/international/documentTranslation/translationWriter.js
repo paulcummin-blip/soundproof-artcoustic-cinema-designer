@@ -75,7 +75,8 @@ export async function reviewTranslations(write, { locale, items, timeout = 90000
   if (!items.length) return {};
   try {
     const { issues } = await write({ prompt: reviewPrompt({ items, locale }), response_json_schema: ISSUES, timeout_ms: timeout });
-    if (!Array.isArray(issues)) throw Error('unreadable');
+    if (!Array.isArray(issues) || issues.some(issue=>!items.some(i=>i.id===issue?.id) ||
+      typeof issue.problem!=='string'||!issue.problem.trim())) throw Error('unreadable');
     const found = {};
     for (const { id, problem } of issues) if (items.some((item) => item.id === id)) (found[id] ||= []).push(String(problem).slice(0, 300));
     return found;

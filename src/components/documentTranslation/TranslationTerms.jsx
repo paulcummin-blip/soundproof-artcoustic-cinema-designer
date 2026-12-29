@@ -31,7 +31,7 @@ export default function TranslationTerms({ language, languageName, call, onSaved
   return (
     <section className="rounded-xl border bg-white p-4">
       <h3 className="font-bold">{languageName} terminology</h3>
-      <p className="mt-1 text-sm text-[#625143]">{approved ? 'Approved terms are used in every translation. Changing them means approving existing translations again.' : 'These are suggestions. Check them with a specialist before approving.'}</p>
+      <p className="mt-1 text-sm text-[#625143]">{approved ? 'Approved terms are used in every translation. Changing them means approving existing translations again.' : 'Sound Proof uses these built-in terms automatically. Save changes here if needed.'}</p>
       {rows && (
         <div className="mt-3 space-y-2">
           {rows.map(([english, translation], index) => (
@@ -41,7 +41,7 @@ export default function TranslationTerms({ language, languageName, call, onSaved
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-4 pt-1">
-            <button type="button" disabled={busy} onClick={save} className="min-h-11 rounded-lg bg-[#213428] px-5 font-bold text-white disabled:opacity-50">Approve terminology</button>
+            <button type="button" disabled={busy} onClick={save} className="min-h-11 rounded-lg bg-[#213428] px-5 font-bold text-white disabled:opacity-50">Save terminology</button>
             <button type="button" className="min-h-11 text-sm font-semibold underline" onClick={() => setRows([...rows, ['', '']])}>Add term</button>
           </div>
         </div>

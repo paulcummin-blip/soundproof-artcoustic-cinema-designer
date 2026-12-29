@@ -1,3 +1,8 @@
+import {libraryPlan,writeLibrary} from '../../shared/international/documentTranslation/languageLibrary.js';
+import {digest} from '../../shared/international/documentTranslation/documentSource.js';
+import {testSpendEnabled} from '../../shared/guardian/documentSpend.js';
+import {readTerminology} from '../../shared/international/archive.js';
+import {suggestedTerms} from '../../shared/international/documentTranslation/starterTerms.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { BudgetStop } from '../../shared/guardian/documentBudget.js';
@@ -24,6 +29,27 @@ export default async function(req: Request) {
       return Response.json({ error: 'Sound Proof access is required.' }, { status: 403 });
     }
     const body = await req.json().catch(() => ({}));
+    if(body.action==='qaDanishRead'||body.action==='qaDanishCreate'){
+      if(!testSpendEnabled(req))throw new TranslationError(403,'Test data only.');
+      const store=client.asServiceRole.entities;
+      const locale='da', type='technical';
+      const saved=await readTerminology(store,locale);
+      const terms=saved?.terms||suggestedTerms(locale);
+      const revision=saved?.revision||'built-in-'+await digest([locale,terms]);
+      const items=['Technical Report','About Sound Proof','Spatial Resolution','Room dimensions','How to Read This Report','RP22 Parameter Reference','Reference seat','Dynamic Range'].map((english,i)=>({english,id:'t'+i}));
+      const read=()=>libraryPlan({store,locale,revision,type,terms,items});
+      const start=await read();
+      const dealer=access.account?.id;
+      let result={calls:0,pence:0};
+      if(body.action==='qaDanishCreate'){
+        if(!dealer||access.isMasterAdmin!==false||start.missing.length!==items.length||body.confirm!==true)throw new TranslationError(409,'Only an installer with a fully missing sample can run the trial.');
+        result=await writeLibrary({store,locale,revision,terms,type,keys:start.missing,makeWriter:()=>premiumWriter(globalThis.Deno?.env?.get('OPENAI_API_KEY'), { label: 'Document translator', authorship: false })});
+      }
+      const end=await read();
+      return Response.json({dealer:dealer?(await digest(dealer)).slice(0,8):'admin',available:end.entries.length-end.missing.length,missing:end.missing.length,
+        run:result.calls,pence:result.pence,spent:end.total,wording:end.entries.map(e=>e.text).join(' · '),
+        signature:(await digest(end.links)).slice(0,14)});
+    }
     const documentAction = !['languages', 'terms', 'save_terms'].includes(body.action);
     stage = 'english-source';
     const source = documentAction ? await readDocumentSource({
@@ -42,6 +68,7 @@ export default async function(req: Request) {
     const work = () => documentTranslation({
       body, access, user, source, store: client.asServiceRole.entities,
       writer: () => writer,
+      languageWriter: () => premiumWriter(globalThis.Deno?.env?.get('OPENAI_API_KEY'), { label: 'Document translator', authorship: false }),
     });
     const result = source ? await observeDocumentSpend(client, writer, {
       documentType:source.type === 'technical' ? 'technical_report' : 'client_proposal',

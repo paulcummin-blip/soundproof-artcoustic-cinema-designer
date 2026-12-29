@@ -1,6 +1,4 @@
-// ADI-INT-02. Suggested specialist cinema terms, offered to a master administrator as a
-// starting point. They are NOT approved terminology and no translation ever reads them:
-// only a list an administrator has saved is used.
+// Built-in terminology for first use. A saved administrator glossary takes precedence.
 const ENGLISH = ['subwoofer', 'loudspeaker', 'surround speaker', 'overhead speaker', 'front wide', 'screen wall', 'reference seating position',
   'seating position', 'sound pressure level', 'frequency response', 'dynamic range', 'background noise', 'acoustic treatment', 'amplifier'];
 const SUGGESTED = {

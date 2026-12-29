@@ -85,18 +85,34 @@ export function useDocumentTranslation(document) {
   const send = (action, payload) => call(action, { locale: language, passages: english, plan: state?.plan, ...payload });
 
   const create = () => run('Translating…', async (current) => {
-    const waiting = [...state.pending];
-    let done = state.batches - waiting.length;
+    let nextPlan=state;
+    try {
+      while(current() && !nextPlan.current && nextPlan.cost?.library?.passages>0){
+        const count=nextPlan.cost.library.passages;
+        setBusy('Preparing standard wording…');
+        await send('prepare_language',{plan:nextPlan.plan});
+        nextPlan=await send('open');
+        if(current())setState(nextPlan);
+        if(nextPlan.cost?.library?.passages>=count)throw Error('Standard wording could not be updated. Reopen the document.');
+      }
+    }catch(error){
+      const refreshed=await send('open');
+      if(current())setState(refreshed);
+      throw error;
+    }
+    if(!current()||nextPlan.current)return;
+    const waiting = [...nextPlan.pending];
+    let done = nextPlan.batches - waiting.length;
     let failure = null;
-    const show = () => { if (current()) setBusy(`Translating… ${done} of ${state.batches} parts`); };
+    const show = () => { if (current()) setBusy(`Translating… ${done} of ${nextPlan.batches} parts`); };
     show();
     await Promise.all(Array.from({ length: AT_ONCE }, async () => {
       while (waiting.length && !failure && current()) {
         const batch = waiting.shift();
-        try { await send('translate', { batch }); done += 1; show(); } catch (problem) { failure = problem; }
+        try { await send('translate', { batch,plan:nextPlan.plan }); done += 1; show(); } catch (problem) { failure = problem; }
       }
     }));
-    const next = await send(failure ? 'open' : 'assemble');
+    const next = await send(failure ? 'open' : 'assemble',{plan:nextPlan.plan});
     if (current()) setState(next);
     if (failure) throw failure;
   });
@@ -146,6 +162,9 @@ export function useDocumentTranslation(document) {
     approve: () => change('Approving…', 'approve'),
     estimate: () => run('Checking costs…', () => send('estimate')),
     revision: (id) => run('Opening…', () => send('revision', { revision_id: id })),
+    library:()=>send('library'),
+    amend:async payload=>{await send('amend_library',payload);forgetPdf();await open()},
+    refreshLibrary:()=>change('Refreshing standard wording…','refresh_library',{}),
     reload: open,
     canManageTerms: user?.role === 'admin',
   };
