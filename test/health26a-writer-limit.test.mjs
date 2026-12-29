@@ -99,5 +99,6 @@ test('both Technical Report routes and the proposal bind the actual writer to th
   assert.match(report,/writerIncidentFields\(writer, buildNarrativeFailureDiagnostic\(attempt\)\)/);
   const proposal=read('generateProposal');
   assert.match(proposal,/invokeLLM: proposalWriter,/);
-  assert.match(proposal,/recordProposalGenerationIncident\(base44, \{\s*writer: proposalWriter,/);
+  const incident=proposal.split('await recordProposalGenerationIncident(base44, {')[1]?.split('\n        });')[0];
+  assert.match(incident,/writer: proposalWriter,/);
 });
