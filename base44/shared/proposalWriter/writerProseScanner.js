@@ -78,6 +78,8 @@ function isFactualEquipmentChange(clause, { pack = null, citedClaims = [], block
   return !performanceWords.some((head) => new RegExp(`\\b${head}\\w*\\b`, 'i').test(clauseText));
 }
 
+import { salesShortfall } from './writerDesignStageRules.js';
+
 export function scanProse({ input, vocabulary, section, text, claims = [], claimKinds = [] }) {
   const found = [];
   const citedKinds = Array.isArray(claimKinds) ? claimKinds : [];
@@ -134,6 +136,11 @@ export function scanProse({ input, vocabulary, section, text, claims = [], claim
   // Read complete sentences before clause splitting: tonal scope can stretch in a second clause.
   for (const sentence of proposalSentences(text)) {
     const named = stripOptionNames(sentence, vocabulary.optionNames);
+    if (!input?.design_intent_scope && salesShortfall(named) && !designStageCommentary(named)) {
+      context = {text, sentence, ruleId:'design_stage_commentary:sales_shortfall'};
+      report(WRITER_REJECTION.DESIGN_STAGE_COMMENTARY, {section, detail:context.ruleId});
+      context = {text};
+    }
     // Opt-in by the frozen agreement; earlier generations gain no new rejection.
     const register = input?.editorial_rules?.validation_register && validationRegisterPhrase(named);
     if (register) {

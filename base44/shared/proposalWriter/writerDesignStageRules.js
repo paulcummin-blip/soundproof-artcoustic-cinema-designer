@@ -72,3 +72,10 @@ export function designStageCommentary(text) {
 }
 
 export default designStageCommentary;
+// The proposal must not turn a failed result into either criticism or a
+// compliment. Plain descriptions of limits remain available to the report.
+const performance = /\b(?:loudspeakers?|speakers?|surrounds?|channels?|subwoofers?|system|bass|screen|dialogue|output|peaks?|headroom|levels?|seats?|row|coverage|response|extension|dynamic range|impact|performance|capacity|sound|effects?|consistency|ceiling|target|reference)\b/i;
+const shortfall = /\b(?:shortfalls?|deficits?|insufficient|inadequate|weaker|weakest|weakness(?:es)?|struggles?|lacks?|lacking|runs? out of|running out of|unable to|fail(?:s|ed)? to|fails? (?:the|at)|below (?:the |its |their )?(?:required|minimum|target|desired)|(?:lower|reduced|limited|less|little|not enough|insufficient) (?:\w+ ){0,3}(?:capacity|headroom|ceiling|output|impact|extension|reserve|clarity|consistency)|(?:can\s*not|can['’]t|won['’]t|could not|isn['’]t able to|(?:does|do|will) not|(?:doesn|don)['’]t|unable to) (?:\w+ ){0,4}(?:reach|reproduce|deliver|provide|play|handle|sustain|match|meet|achieve|manage|attain|cover|maintain|keep up)|(?:miss(?:es|ed)?|below) (?:\w+ ){0,3}(?:target|requirement)|(?:target|requirement|level|output) (?:\w+ ){0,2}not (?:met|achieved|reached|available)|(?:limited|restricted) by|at the expense of|limiting (?:factor|channel|speaker|group))\b/i;
+export function salesShortfall(sentence) {
+  return performance.test(sentence) && shortfall.test(sentence);
+}

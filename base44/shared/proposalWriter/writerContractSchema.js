@@ -278,6 +278,7 @@ export const WRITER_CONTRACT_VERSION = 2;
 // Section identities, word limits, claim grounding, validation rules and every
 // engineering safeguard are unchanged.
 // Generation 54 is REPORT-VOICE-01: both documents are authored by the design company.
+// 55 separates positive sales copy from factual technical reporting.
 export const WRITER_PROMPT_VERSION = 'proposal-writer-prompt-55';
 
 /** The only pack generation a draft may be written from. */
