@@ -1065,7 +1065,7 @@ export default function ProjectsPage() {
       }}
       data-testid="projects-safe-boot"
     >
-      {import.meta.env.DEV && <DanishCheck/>}
+      {String(user?.email||'').startsWith('sp-isolation-') && <DanishCheck/>}
       {/* Projects-only visual preview. Illustrations never feed entitlement logic. */}
       <div data-testid="projects-header" style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
