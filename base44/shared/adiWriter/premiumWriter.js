@@ -20,12 +20,14 @@
 import { rememberWriterLimit } from './writerLimitDiagnostics.js';
 import { callOpenAiProvider } from './openAiProvider.js';
 import { DESIGNER_AUTHORSHIP_RULE } from '../adiLanguage/designerAuthorship.js';
+import { COMPACT_WRITER_PROFILE } from './costControlledWriterPrompt.js';
 
 export const PREMIUM_WRITER = Object.freeze({
   authority: 'premium-commercial-writer-1',
   provider: 'openai',
   model: 'gpt-6.3-astra',
   reasoning: 'high',
+  transport_profile: COMPACT_WRITER_PROFILE,
 });
 
 /** Structured output requires every nested object to be closed. */
@@ -68,10 +70,11 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
   const write = async (request) => {
     const schema = request.response_json_schema || null;
     rememberWriterLimit(write, null);
+    const prompt = (authorship ? `${request.prompt}\n\n${DESIGNER_AUTHORSHIP_RULE}` : request.prompt) + (schema ? '' : COPY_NOTE);
     const result = await callOpenAiProvider({
       onLimit: info => rememberWriterLimit(write, info),
       apiKey, fetchImpl, model: PREMIUM_WRITER.model, reasoningEffort: PREMIUM_WRITER.reasoning,
-      prompt: (authorship ? `${request.prompt}\n\n${DESIGNER_AUTHORSHIP_RULE}` : request.prompt) + (schema ? '' : COPY_NOTE),
+      prompt,
       imageUrls: request.file_urls, store: false,
       // A caller with less time than the adapter's own limit states how much it has.
       ...(Number.isFinite(request.timeout_ms) ? { timeoutMs: request.timeout_ms } : {}),
@@ -84,9 +87,18 @@ export function premiumWriter(apiKey, { fetchImpl = fetch, raw = false, label = 
       reasoning: result.provider ? result.provider.reasoning_effort : PREMIUM_WRITER.reasoning,
       reasoning_dropped: result.provider?.reasoning_dropped === true,
       duration_ms: result.provider?.duration_ms ?? null,
+      provider_response_id: result.provider?.response_id ?? null,
+      explicit_no_breakpoints: true,
+      // COST-01: numbers only, never prompt or customer text. Missing fields
+      // remain unknown rather than being misreported as zero usage.
+      request_prompt_chars: String(request.prompt ?? '').length,
+      sent_prompt_chars: String(prompt ?? '').length,
+      transport_profile: request.transport_profile ?? null,
       usage: usage ? {
         input_tokens: usage.input_tokens ?? null,
         output_tokens: usage.output_tokens ?? null,
+        cached_input_tokens: usage.input_tokens_details?.cached_tokens ?? null,
+        cache_write_tokens: usage.input_tokens_details?.cache_write_tokens ?? null,
         reasoning_tokens: usage.output_tokens_details?.reasoning_tokens ?? null,
       } : null,
       failure: null,

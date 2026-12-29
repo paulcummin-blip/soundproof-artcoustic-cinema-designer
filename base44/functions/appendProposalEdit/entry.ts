@@ -1,7 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import {controlledReview} from '../../shared/controlledProposalReview.js';
 import {resolveAccountAccess} from '../../shared/accountAccessAuthority.js';
-import {readCompleteDocument} from '../../shared/proposalEdit/readCompleteDocument.js';
+import { observeDocumentSpend, proposalSpendIdentity, runtimeForSpend } from '../../shared/guardian/documentSpend.js';
+import {readCompleteDocument,readProposalRecords} from '../../shared/proposalEdit/readCompleteDocument.js';
 import {documentKey,alreadyIssued} from '../../shared/proposalApproval/documentDecision.js';
 import {paragraphs,checkPassage,requestPassage} from '../../shared/proposalEdit/passageReview.js';
 import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
@@ -113,7 +114,14 @@ export default async function(req) {
           const writer=premiumWriter(Deno.env.get('OPENAI_API_KEY'));
           let result=null;
           // The saved wording is untouched whatever happens here: a failed request suggests nothing.
-          try{result=await writer(request);}
+          try{
+            const history=await readProposalRecords(records.ProposalGeneration,{proposal_id:p.id}).catch(()=>[generation]);
+            result=await observeDocumentSpend(base44,writer,{
+              documentType:'client_proposal', identity:proposalSpendIdentity(p,history,generation_id,null,generation_id),
+              stage:'passage_rewrite',projectId:p.project_id,versionId:p.version_id,accountId:p.account_id,
+              runtimeEnvironment:runtimeForSpend(req,body),
+            },()=>writer(request));
+          }
           catch{return Response.json({error:'ADI could not suggest new wording just now. Your saved wording is unchanged. Please try again.'},{status:502});}
           finally{
             const input=generation.gpt_input;

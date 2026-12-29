@@ -1,3 +1,4 @@
+import { observeDocumentSpend } from '../../shared/guardian/documentSpend.js';
 import { draftReviewMessage } from '../../shared/proposalWriter/draftReviewMessage.js';
 import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { writingBrief, unsafeLine } from '../../shared/clientBrief.js';
@@ -623,7 +624,10 @@ export default async function(req) {
     const generatedAt = new Date().toISOString();
     await reportOperationProgress(base44, { operation_id: request_id, stage: 'writing_proposal' });
     proposalWriter = premiumWriter(Deno.env.get('OPENAI_API_KEY'));
-    const attempt = await runProposalCopyGeneration({
+    const attempt = await observeDocumentSpend(base44, proposalWriter, {
+      documentType: 'client_proposal', identity: ['create', request_id], stage: 'proposal_generation',
+      projectId: project_id, versionId: requestVersionId, accountId: effectiveAccountId, runtimeEnvironment,
+    }, () => runProposalCopyGeneration({
       automaticRedraft: true,
       editorialReview: true,
       proposal,
@@ -650,7 +654,7 @@ export default async function(req) {
       // The Optional Design Notes the dealer approved in the wizard (already length and
       // privacy checked above), handed to the writer directly as professional context.
       designRationale: rationale,
-    });
+    }));
 
     if (!attempt.ok) {
       // A refusal read nothing, sent nothing and wrote nothing: the reason is the

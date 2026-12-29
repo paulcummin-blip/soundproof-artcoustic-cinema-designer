@@ -33,7 +33,7 @@ const START = Date.parse('2026-12-23T20:00:00.000Z');
 const OWN = ['GuardianAssessment', 'GuardianMonitorState', 'GuardianControl', 'GuardianAuditEvent'];
 
 function world() {
-  const health = createHealthClient([...OWN, 'MonitoredOperation', 'AccessJourney', 'TurnoverRewardSyncRun', 'Stage1PlacementCache', 'Proposal']);
+  const health = createHealthClient([...OWN, 'DocumentApiSpend', 'MonitoredOperation', 'AccessJourney', 'TurnoverRewardSyncRun', 'Stage1PlacementCache', 'Proposal']);
   let clock = START;
   let seq = 0;
   const store = createMonitorStore(health.client);
@@ -421,4 +421,21 @@ test('the schedule runs every fifteen minutes and calls only the monitor', () =>
   const workflow = JSON.parse(read('../base44/workflows/Guardian Monitoring.jsonc'));
   assert.equal(workflow.trigger.config.cron_expression, '*/15 * * * *');
   assert.deepEqual(workflow.definition.do.map((task) => Object.values(task)[0].with.function_name), ['runGuardianMonitor']);
+});
+test('scheduled cost monitoring records and emails one admin alert for the whole document', async () => {
+  const w = world();
+  const key='a'.repeat(64);
+  for(const [id,input,output] of [['n',35000,3000],['p',20000,3000]]) {
+    w.entities.DocumentApiSpend.rows.set(id, {id, document_key:key, document_type:'technical_report', stage:id, project_id:'proj-a', account_id:'acct-a', version_id:'ver-a', runtime_environment:'preview', monitor_state:'pending', calls:[{requested_model:'gpt-6.3-astra',returned_model:'gpt-6.3-astra',provider_response_id:id,usage:{input_tokens:input,output_tokens:output,cached_input_tokens:0,cache_write_tokens:0}}]});
+  }
+  globalThis.__healthClient={...w.client,auth:{me:async()=>({id:'a',role:'admin'})}};
+  const {default:run}=await import('../base44/functions/runGuardianMonitor/entry.ts');
+  const response=await run(new Request('https://app/x',{method:'POST'}));
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.document_spend.alerted,1);
+  assert.equal(w.emails.length,1);
+  assert.ok(w.rows('SystemHealthIncident').some(r=>r.error_code==='DOCUMENT_API_COST_EXCEEDED' || r.notification_group_key?.startsWith('DOCUMENT_API_COST_EXCEEDED:')));
+  await run(new Request('https://app/x',{method:'POST'}));
+  assert.equal(w.emails.length,1);
 });

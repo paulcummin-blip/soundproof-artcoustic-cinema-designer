@@ -68,6 +68,7 @@ export const PERMITTED_OPERATIONS = Object.freeze([
   { key: 'compare_history', label: 'Analyse historical incidents' },
   { key: 'apply_rules', label: 'Apply the diagnostic rules' },
   { key: 'monitor', label: 'Assess new incidents on a schedule with the diagnostic rules, never with AI' },
+  { key: 'document_cost', label: 'Review recorded writer costs and issue document over-limit alerts through System Health (no AI)' },
   { key: 'state_uncertainty', label: 'State uncertainty and missing evidence' },
   { key: 'recommend_next_check', label: 'Recommend a read-only next check' },
   { key: 'ai_opinion', label: 'Request an AI second opinion, administrator initiated' },

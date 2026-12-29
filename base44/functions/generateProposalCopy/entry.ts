@@ -1,3 +1,4 @@
+import { observeDocumentSpend, proposalSpendIdentity, runtimeForSpend } from '../../shared/guardian/documentSpend.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { readProposalReportEvidence } from '../../shared/proposalReportEvidenceReader.js';
@@ -87,7 +88,14 @@ export default async function(req) {
     if (!projectId) return Response.json({ error: 'That proposal is not attached to a project.' }, { status: 409 });
 
     // ── One attempt ──
-    const attempt = await runProposalCopyGeneration({
+    const writer = premiumWriter(Deno.env.get('OPENAI_API_KEY'));
+    const spendFallback = crypto.randomUUID();
+    const attempt = await observeDocumentSpend(base44, writer, result => ({
+      documentType: 'client_proposal', identity: proposalSpendIdentity(proposal, existingGenerations, retry_of_generation_id, result, spendFallback),
+      stage: retry_of_generation_id ? 'proposal_retry' : 'proposal_regeneration',
+      projectId, versionId: proposal.selected_version_ids?.[0] || proposal.version_id, accountId: proposalAccountId,
+      runtimeEnvironment: runtimeForSpend(req, body),
+    }), () => runProposalCopyGeneration({
       automaticRedraft: true,
       editorialReview: true,
       proposal,
@@ -110,14 +118,14 @@ export default async function(req) {
         }
         return readProposalReportEvidence(base44.entities, projectId, versions);
       },
-      invokeLLM: premiumWriter(Deno.env.get('OPENAI_API_KEY')),
+      invokeLLM: writer,
       operation: retry_of_generation_id ? 'retry' : 'regeneration',
       // The designer's own seating or layout alternatives, read from the images
       // they marked as options. They are a BRIEF for the writer, never published
       // copy: the writer's own prose is what the document prints.
       readOptionGuidance: () => readProjectOptionGuidance(base44.entities, projectId, proposal.selected_version_ids?.length ? proposal.selected_version_ids : [proposal.version_id].filter(Boolean), proposalAccountId),
       dealerNotes: null,
-    });
+    }));
 
     if (!attempt.ok) {
       return Response.json({ error: attempt.message, code: attempt.code }, { status: writerRefusalStatus(attempt.code) });

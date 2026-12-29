@@ -1,3 +1,4 @@
+import { observeDocumentSpend, reportSpendIdentity, runtimeForSpend } from '../../shared/guardian/documentSpend.js';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
 import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
@@ -25,15 +26,21 @@ export default async function(req) {
       return Response.json({ error: 'Sound Proof access is required to write a report narrative.' }, { status: 403 });
     }
     const accountId = accessContext.user?.account_id || accessContext.account?.id || null;
-    const result = await writeProductCommentary({
+    const writer = premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Product commentary writer', authorship: false });
+    let spendSnapshot = null, spendProject = null;
+    const result = await observeDocumentSpend(base44, writer, () => ({
+      documentType: 'technical_report', identity: reportSpendIdentity(spendSnapshot), stage: 'product_commentary',
+      projectId: project_id, versionId: version_id, accountId: spendProject?.account_id || accountId, runtimeEnvironment: runtimeForSpend(req, body),
+    }), async () => writeProductCommentary({
+      onSpendSnapshot: (snapshot, project) => { spendSnapshot = snapshot; spendProject = project; },
       entities: await sharedReportNarrativeAccess(base44, user, body, true),
       authorityEntities: base44.asServiceRole.entities,
-      invokeLLM: premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Product commentary writer', authorship: false }),
+      invokeLLM: writer,
       projectId: project_id, versionId: version_id, user,
       writerAccountId: accountId,
       isMasterAdmin: accessContext.isMasterAdmin === true,
       now: new Date().toISOString(),
-    });
+    }));
 
     console.log(`[generateReportProductCommentary] ${result.outcome} project=${project_id} version=${version_id} reason=${result.reason || 'none'} correction=${result.correction || 'none'} counts=${JSON.stringify(result.counts || {})} provenance=${JSON.stringify(result.provenance || null)}`);
     const rules = (result.refusals || []).map((row) => `${row.subject}:${row.rule}${row.trigger ? ` ("${row.trigger}")` : ''}${row.correction ? ` [correction ${row.correction}]` : ''}`).join(', ');

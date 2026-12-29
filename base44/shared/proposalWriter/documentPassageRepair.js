@@ -106,14 +106,14 @@ export async function repairSalesCopy({input,raw,validation,startedAt,invokeLLM,
   let tried=null;
   if(left>=20000){
     try{
-      const req=buildWriterProviderRequest({input,model});
+      const req=buildWriterProviderRequest({input,model,transportProfile:invokeLLM.identity?.transport_profile});
       const wanted=[...hits.keys()].filter(row=>!edits.get(row)).map(row=>({section:row.section,claim_ids:row.claim_ids}));
       const prompt=[req.prompt.split('=== WHAT TO RETURN ===')[0],
         'SALES PASSAGE ONLY. Return the following sections only, each once, as changes with section and text. Use only the listed citations for each section. Do not return a document or change any citations. Choose one supported design decision or listening aim. Omit any weak result and any claim that would need it as a qualification. No new facts, numbers, comparisons, promises, grades or speaker capabilities.',
         JSON.stringify(wanted)].join('\n');
       const schema={type:'object',properties:{changes:{type:'array',items:{type:'object',properties:{
         section:{type:'string'},text:{type:'string'}},required:['section','text']}}},required:['changes']};
-      const reply=await invokeLLM({prompt,model:req.model,timeout_ms:Math.min(left,60000),response_json_schema:schema});
+      const reply=await invokeLLM({prompt,model:req.model,...(req.transport_profile?{transport_profile:req.transport_profile + ":repair"}:{}),timeout_ms:Math.min(left,60000),response_json_schema:schema});
       const changes=(typeof reply==='string'?JSON.parse(reply):reply)?.changes;
       if(!Array.isArray(changes)||changes.length!==wanted.length)return audit;
       {

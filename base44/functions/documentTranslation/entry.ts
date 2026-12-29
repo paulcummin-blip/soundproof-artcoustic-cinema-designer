@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { resolveAccountAccess } from '../../shared/accountAccessAuthority.js';
+import { observeDocumentSpend, runtimeForSpend } from '../../shared/guardian/documentSpend.js';
 import { premiumWriter } from '../../shared/adiWriter/premiumWriter.js';
 import { TranslationError, readDocumentSource } from '../../shared/international/documentTranslation/documentSource.js';
 import { documentTranslation } from '../../shared/international/documentTranslation/service.js';
@@ -29,10 +30,18 @@ export default async function(req: Request) {
       readApproval: async (proposal_id: string) => (await client.functions.invoke('readProposalEditLayer', { proposal_id }))?.data?.layer,
     }) : null;
     stage = documentAction ? 'document' : 'languages-or-terms';
-    return Response.json(await documentTranslation({
+    const writer = premiumWriter(globalThis.Deno?.env?.get('OPENAI_API_KEY'), { label: 'Document translator', authorship: false });
+    const work = () => documentTranslation({
       body, access, user, source, store: client.asServiceRole.entities,
-      writer: () => premiumWriter(Deno.env.get('OPENAI_API_KEY'), { label: 'Document translator', authorship: false }),
-    }));
+      writer: () => writer,
+    });
+    const result = source ? await observeDocumentSpend(client, writer, {
+      documentType:source.type === 'technical' ? 'technical_report' : 'client_proposal',
+      identity:['translation',source.id,source.revision,String(body.locale||'').toLowerCase()],
+      stage:'translation',projectId:source.projectId,versionId:source.versionId,accountId:source.accountId,
+      runtimeEnvironment:runtimeForSpend(req,body),
+    }, work) : await work();
+    return Response.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (error instanceof TranslationError) return Response.json({ error: message }, { status: error.status });

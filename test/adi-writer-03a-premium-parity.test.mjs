@@ -370,3 +370,20 @@ test('a narrative accepted under the previous source identity stays reusable, an
   assert.equal(canRestoreReportIntent({ ...saved, validator_fingerprint: 'vr4-unknown' }, input, source, 'g', 'v', 'vr4-current'), false);
   assert.equal(canRestoreReportIntent({ ...saved, input_fingerprint: 'other' }, input, source, 'g', 'v', 'vr4-current'), false);
 });
+test('Compact commercial requests keep the current document-specific rules and do not create cache writes', async () => {
+  for (const run of [reportRun, proposalRun]) {
+    const wire = provider();
+    await run(CINEMA_ROOM, wire);
+    const request = wire.sent[0];
+    assert.equal(request.body.prompt_cache_options.mode, 'explicit');
+    const prompt = promptOf(request);
+    assert.match(prompt,/FROZEN COMPACT WRITER INPUT/);
+    if (run === proposalRun) {
+      assert.match(prompt,/CLIENT PROPOSAL ONLY/);
+      assert.doesNotMatch(prompt,/A limitation that genuinely matters|Preserve material limitations|genuine shortfall against a requirement|State real limits plainly/);
+    } else {
+      assert.match(prompt,/Preserve the actual engineering findings/);
+      assert.doesNotMatch(prompt,/CLIENT PROPOSAL ONLY/);
+    }
+  }
+});

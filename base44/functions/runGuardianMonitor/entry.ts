@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { createGuardianMonitor } from '../../shared/guardian/monitor.js';
+import { monitorDocumentSpend, referenceFx } from '../../shared/guardian/documentSpend.js';
+import { createDocumentSpendStore } from '../../shared/guardian/documentSpendStore.js';
 import { createMonitorStore } from '../../shared/guardian/monitorStore.js';
 
 /**
@@ -16,7 +18,7 @@ export default async function (req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-    const result = await createGuardianMonitor({ store: createMonitorStore(base44) }).run();
+    const result = await createGuardianMonitor({ store: createMonitorStore(base44), monitorSpend: allowed => monitorDocumentSpend(createDocumentSpendStore(base44), { allowed, gbpPerUsd: referenceFx(globalThis.Deno?.env?.get('SOUND_PROOF_USD_TO_GBP')) }) }).run();
     return Response.json(result, { status: result.outcome === 'failed' ? 500 : 200 });
   } catch (error) {
     // The independent watchdog reports a monitor that stops completing.

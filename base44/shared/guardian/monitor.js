@@ -3,7 +3,8 @@
  *
  * Each run takes the next bounded batch of occurrences after a stored cursor,
  * applies the existing diagnostic rules, and appends one assessment for each.
- * It uses no AI, sends nothing, and can reach only what its store exposes.
+ * It uses no AI and can reach only what its store exposes. The optional cost
+ * monitor uses the existing controlled System Health administrator alert path.
  *
  * Interruption: an assessment is written before the cursor moves past it, and an
  * occurrence that already has one is skipped, so a run that stops anywhere is
@@ -32,7 +33,7 @@ export const MONITOR_LIMITS = Object.freeze({
   controlCheckEvery: 10,
 });
 
-export function createGuardianMonitor({ store, now = () => Date.now(), random = () => crypto.randomUUID(), assess = assessOccurrence }) {
+export function createGuardianMonitor({ store, now = () => Date.now(), random = () => crypto.randomUUID(), assess = assessOccurrence, monitorSpend = null }) {
   const isoAt = (ms) => new Date(ms).toISOString();
 
   /** Reads made once per run and shared by the occurrences that need them. */
@@ -197,7 +198,11 @@ export function createGuardianMonitor({ store, now = () => Date.now(), random = 
       };
       let stopped = null;
       let broke = false;
-      try { stopped = await work(progress); } catch { broke = true; }
+      let cost = null;
+      try {
+        stopped = await work(progress);
+        if (!stopped && monitorSpend) cost = await monitorSpend(async () => evaluateMonitorRun(await readControl()).allowed);
+      } catch { broke = true; }
 
       const outcome = broke ? 'failed' : stopped === 'guardian_paused' ? 'paused' : stopped ? 'blocked' : 'completed';
       const { assessed, skipped, failed, ...position } = progress;
@@ -213,7 +218,7 @@ export function createGuardianMonitor({ store, now = () => Date.now(), random = 
         failed_assessments: (state.failed_assessments || 0) + failed,
         last_run: { assessed, skipped, failed, duration_ms: now() - startedMs },
       });
-      return { outcome: kept ? outcome : 'lease_lost', assessed, skipped, failed };
+      return { outcome: kept ? outcome : 'lease_lost', assessed, skipped, failed, ...(cost ? { document_spend: cost } : {}) };
     },
 
     /** Guardian's own condition, derived from its records and the clock. */

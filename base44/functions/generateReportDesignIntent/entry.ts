@@ -1,4 +1,5 @@
 import { writerIncidentFields } from '../../shared/adiWriter/writerLimitDiagnostics.js';
+import { observeDocumentSpend, reportSpendIdentity, runtimeForSpend } from '../../shared/guardian/documentSpend.js';
 import { writerImage } from '../../shared/privatePhotoRead.js';
 import { WRITER_PROMPT_VERSION } from '../../shared/proposalWriter/writerContractSchema.js';
 import { reportWriter } from '../../shared/reportDesignIntent/reportWriter.js';
@@ -137,13 +138,21 @@ export default async function(req) {
       ? skip_question_ids.map((id) => String(id || '')).filter(Boolean)
       : [];
 
+    const writer = reportWriter(Deno.env.get('OPENAI_API_KEY'));
+    let spendSnapshot = null, spendProject = null;
+    const observe = work => observeDocumentSpend(base44, writer, () => ({
+      documentType: 'technical_report', identity: reportSpendIdentity(spendSnapshot), stage: generate_only ? 'narrative_regenerate' : 'narrative',
+      projectId: project_id, versionId: version_id, accountId: spendProject?.account_id || accessContext.user?.account_id || accessContext.account?.id,
+      runtimeEnvironment: runtimeForSpend(req, body),
+    }), work);
     const coreInput = {
+      onSpendSnapshot: (snapshot, project) => { spendSnapshot = snapshot; spendProject = project; },
       entities: await sharedReportNarrativeAccess(base44, user, body, generate_only !== true),
       reuseVerified: generate_only !== true && body.reuse_verified === true,
       expectedContextRevision: typeof context_revision === 'string' ? context_revision : null,
       authorityEntities: base44.asServiceRole.entities,
       readPrivatePhoto: (project,asset)=>writerImage(base44.asServiceRole,project,asset),
-      invokeLLM: reportWriter(Deno.env.get('OPENAI_API_KEY')),
+      invokeLLM: writer,
       projectId: project_id || null,
       versionId: version_id || null,
       user,
@@ -161,7 +170,7 @@ export default async function(req) {
     // and commits it separately. Nothing is written in this mode — the existing
     // snapshot is untouched until the designer chooses to use the new version.
     if (generate_only === true) {
-      const outcome = await buildReportDesignIntentAttempt(coreInput);
+      const outcome = await observe(() => buildReportDesignIntentAttempt(coreInput));
       if (!outcome.ok) {
         return Response.json({ error: outcome.block.error, reason: outcome.block.reason }, { status: outcome.block.status });
       }
@@ -230,7 +239,7 @@ export default async function(req) {
       });
     }
 
-    const outcome = await generateAndSaveReportDesignIntent(coreInput);
+    const outcome = await observe(() => generateAndSaveReportDesignIntent(coreInput));
 
     // A project, a version or a report that cannot be used is stated plainly and
     // nothing is written.
