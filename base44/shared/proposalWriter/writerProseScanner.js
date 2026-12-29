@@ -6,7 +6,7 @@ import { anchorPatternFor, assertedKind, assumedParameterIssue, claimsArea, isDe
 import { productScopeViolations } from './writerProductScope.js';
 import { absoluteGuarantee, isPrincipleRationale } from './writerPrincipleRegister.js';
 import { frontStageScopeViolations } from './writerFrontStageRules.js';
-import { designStageCommentary } from './writerDesignStageRules.js';
+import { designStageCommentary, salesShortfall } from './writerDesignStageRules.js';
 import { verificationDisclaimer } from './writerVerificationDisclaimerRules.js';
 import { aiCommentary } from '../noAiCommentaryAuthority.js';
 import { validationRegisterPhrase } from './writerValidationRegister.js';
@@ -77,8 +77,6 @@ function isFactualEquipmentChange(clause, { pack = null, citedClaims = [], block
   const clauseText = clause.toLowerCase();
   return !performanceWords.some((head) => new RegExp(`\\b${head}\\w*\\b`, 'i').test(clauseText));
 }
-
-import { salesShortfall } from './writerDesignStageRules.js';
 
 export function scanProse({ input, vocabulary, section, text, claims = [], claimKinds = [] }) {
   const found = [];

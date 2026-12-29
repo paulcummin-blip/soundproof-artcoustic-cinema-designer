@@ -25,6 +25,7 @@ export async function redraftReviewedCopy({invokeLLM, input, model, fileUrls, vi
     'INDEPENDENT DRAFT. Write the complete requested document afresh from the supplied evidence and brief.',
     'A previous draft failed review. Do not refer to this review in the document.',
     'Review especially: ' + (affected.join(', ') || 'all sections') + '. Rules: ' + rules.join(', ') + '.',
+    input.design_intent_scope ? 'Retain technical limitations in neutral factual terms, including the affected seats.' : 'Use positive evidence only. Omit design shortcomings, even paraphrased. Drop any benefit that depends on a negative qualification.',
     'Use only supported benefits and allowed citations for each option. Check each named speaker, number, seat group and claim before returning the full response. Preserve every material qualification.',
     'If saved reasons are required, convey the decision and the reason accurately. Leave out comparisons between subwoofer output and its target. Do not introduce any margin or reserve claim.',
     'For tonal consistency distinguish screen from surround speakers and the assessed seats from the whole room. Do not infer better dialogue, identical seats or a match between groups from one result. Omit a conjecture rather than inventing support.',

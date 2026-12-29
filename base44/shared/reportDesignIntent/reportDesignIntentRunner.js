@@ -32,6 +32,7 @@ import { REPORT_MODEL } from './reportWriter.js';
  */
 
 import { canRestoreReportIntent } from './reuseVerifiedIntent.js';
+import { neutralTechnicalCopy } from '../proposalWriter/documentPassageRepair.js';
 import { redraftReviewedCopy } from '../proposalWriter/automaticRedraft.js';
 import { buildProposalEvidence } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { buildProjectInterpretation } from '../adiProjectInterpretation.js';
@@ -523,6 +524,22 @@ export async function runReportDesignIntent({
 
   // Reuse the existing bounded correction call: one correction, same model,
   // same frozen input, followed by ALL engineering and coverage checks again.
+  const neutral = automaticRedraft && !provider.provider_error &&
+    neutralTechnicalCopy(canonicalDraft,validation);
+  if(neutral){
+    correction={attempted:true,reason:'neutral_technical_language',initial_validation:validation,
+      initial_output:canonicalDraft,eligible_rule_ids:['design_stage_commentary'],succeeded:false};
+    canonicalDraft=neutral;
+    validation=validate({input:writerInput,output:canonicalDraft});
+    applyGuards();
+    applyCompleteness();
+    coverage=null;
+    await checkCoverage();
+    correction.succeeded=validation?.valid===true;
+    correction.correction_validation=validation;
+    correction.correction_output=canonicalDraft;
+    if(correction.succeeded)provider={...provider,output:canonicalDraft};
+  }
   const failures = validation?.violations || [];
   // A selected model with disputed wording may be rewritten once. Never
   // waive the role check or extend this exception to other product errors.

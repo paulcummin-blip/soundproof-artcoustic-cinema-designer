@@ -30,6 +30,7 @@
  */
 
 import { removeUnsupportedBenefit } from '../proposalWriter/removeUnsupportedBenefit.js';
+import { repairSalesCopy } from '../proposalWriter/documentPassageRepair.js';
 import { redraftReviewedCopy } from '../proposalWriter/automaticRedraft.js';
 import { buildProposalEvidence } from '../proposalEvidence/proposalEvidenceBuilder.js';
 import { buildProposalNarrativeContext } from '../proposalNarrativeContext.js';
@@ -351,8 +352,22 @@ export async function runProposalCopyGeneration({
     }
   }
   const reviewed = correction?.correction_validation || finalValidation;
+  let salesRepair=null;
   if (automaticRedraft && provider.received && !provider.provider_error &&
-      !correction?.correction_provider_error && reviewed?.valid === false) {
+      !correction?.correction_provider_error && reviewed?.valid===false) {
+    salesRepair=await repairSalesCopy({input:writerInput,
+      raw:correction?.correction_output??provider.output,validation:reviewed,
+      startedAt:writingStarted,invokeLLM,model:flag?.model??null});
+    if(salesRepair){
+      correction={...salesRepair,...(correction?{prior_wording:correction}:{})};
+      if(salesRepair.succeeded){
+        finalOutput=salesRepair.correction_output;
+        finalValidation=salesRepair.correction_validation;
+      }
+    }
+  }
+  if (automaticRedraft && provider.received && !provider.provider_error &&
+      !salesRepair && !correction?.correction_provider_error && reviewed?.valid === false) {
     const fresh = await redraftReviewedCopy({invokeLLM, input:writerInput,
       model:flag?.model ?? null, violations:reviewed.violations, startedAt:writingStarted});
     if (fresh) {
@@ -383,7 +398,7 @@ export async function runProposalCopyGeneration({
   // A read-through of the complete proposal is distinct from repairing a failed draft.
   // No intermediate save, no recursive calls, and only fully verified copy can replace it.
   let editorial = null;
-  if (editorialReview && finalValidation?.valid === true) {
+  if (editorialReview && !salesRepair && finalValidation?.valid === true) {
     const result = await reviewProposal({input:writerInput,invokeLLM,output:finalOutput,startedAt:writingStarted});
     editorial = {status:result.status,changed:result.changed};
     if (result.validation?.valid === true) {
