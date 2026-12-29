@@ -4,7 +4,7 @@ import { cinemaOverview } from './cinemaOverview.js';
 import { APPROVED_DEALER_BRANDING } from '@/components/account/defaultDealerBranding';
 
 export default function CinemaOverview({ number, projectName, base, snapshot }) {
-  const {facts, notes, rows} = cinemaOverview(base, snapshot);
+  const {facts, rows} = cinemaOverview(base, snapshot);
   return <section className="proposal-print-section pp-page pp-page--glance pp-cinema">
     <header className="pp-cinema-top">
       <div className="pp-cinema-tag"><span>{number}　 /　 Overview</span><span>{projectName}</span></div>
@@ -16,16 +16,8 @@ export default function CinemaOverview({ number, projectName, base, snapshot }) 
         data-crops="yes" alt="Illustrative cinema by Artcoustic" /></div>
       <figcaption>Illustrative cinema by Artcoustic</figcaption>
     </figure>
-    <div className="pp-cinema-details">
-      <div className="pp-cinema-room" hidden>
-        <div className="pp-cinema-view" />
-      </div>
-      <div className="pp-cinema-notes">
-        {notes.map(([title, body]) => <div key={title}>
-          <h3 className="pp-cinema-tag">{title}</h3>
-          <p>{body}</p>
-        </div>)}
-      </div>
+    <div className="pp-cinema-room" hidden>
+      <div className="pp-cinema-view" />
     </div>
     <ProposalProductTable rows={rows} compact className="pp-cinema-list" />
   </section>;

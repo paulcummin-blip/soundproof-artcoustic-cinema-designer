@@ -855,7 +855,7 @@ ${proposalPackPageBreakCss()}
       body.proposal-export-mode .proposal-print-portal .pp-page :is(.pp-header--continued .pp-header__title, .pp-body h2, .pp-body h3) {
         font-size:var(--pp-section-size) !important;
       }
-      body.proposal-export-mode .proposal-print-portal .pp-page :is(.pp-body p,.pp-body li,.pp-endnote__body p,.pp-header__lead,.pp-method__intro p,.pp-method__body p,.pp-method__lede,.pp-cinema-notes p,.pp-cinema-facts) {
+      body.proposal-export-mode .proposal-print-portal .pp-page :is(.pp-body p,.pp-body li,.pp-endnote__body p,.pp-header__lead,.pp-method__intro p,.pp-method__body p,.pp-method__lede,.pp-cinema-facts) {
         font-family:var(--pp-body) !important;
         font-size:var(--pp-body-size) !important;
         line-height:var(--pp-body-leading) !important;
@@ -880,8 +880,8 @@ ${proposalPackPageBreakCss()}
       body.proposal-export-mode .proposal-print-portal .pp-page.pp-cinema {
         background-color:#f3f0eb !important;
         color:#393834;
-        --glance-height:75mm;
-        --glance-space:7mm;
+        --glance-height:62mm;
+        --glance-space:6mm;
         print-color-adjust:exact; -webkit-print-color-adjust:exact;
       }
       .proposal-print-portal .pp-cinema-top { margin-bottom:var(--glance-space); }
@@ -898,7 +898,7 @@ ${proposalPackPageBreakCss()}
       body.proposal-export-mode .proposal-print-portal .pp-cinema .pp-header__title {
         color:#592632 !important;margin:5mm 0 2mm !important;
       }
-      .proposal-print-portal .pp-cinema-photo { margin:0; break-inside:avoid; }
+      .proposal-print-portal .pp-cinema-photo { margin:0 0 var(--glance-space); break-inside:avoid; }
       .proposal-print-portal .pp-cinema-photo > div {
         height:var(--glance-height);overflow:hidden;
       }
@@ -909,20 +909,10 @@ ${proposalPackPageBreakCss()}
       .proposal-print-portal .pp-cinema-photo figcaption {
         text-align:right;font-weight:400;margin:1.5mm 0 0;line-height:1.3;color:#705746;
       }
-      .proposal-print-portal .pp-cinema-details {
-        margin:var(--glance-space) 0;
-        display:flex;align-items:center;gap:5mm;break-inside:avoid;
-      }
       .proposal-print-portal .pp-cinema-room[hidden] { display:none !important; }
-      .proposal-print-portal .pp-cinema-room {flex:0 0 105mm;min-width:0;}
+      .proposal-print-portal .pp-cinema-room { margin:0 0 var(--glance-space); break-inside:avoid; }
       body.proposal-export-mode .proposal-print-portal .pp-cinema-view img {
-        display:block;width:100% !important;height:auto !important;max-height:75mm !important;object-fit:contain !important;
-      }
-      .proposal-print-portal .pp-cinema-notes {min-width:0;flex:1;}
-      .proposal-print-portal .pp-cinema-notes div+div { margin-top:3.5mm; }
-      .proposal-print-portal .pp-cinema-notes p { margin:1mm 0 0 !important; color:#353435; }
-      .proposal-print-portal .pp-cinema-room[hidden]+.pp-cinema-notes > div {
-        display:grid;grid-template-columns:40mm 1fr;align-items:baseline;
+        display:block;width:100% !important;height:auto !important;max-height:none !important;object-fit:contain !important;
       }
       body.proposal-export-mode .proposal-print-portal .pp-cinema .pp-cinema-list {
         width:100%;border-top:1px solid #967b69;border-collapse:collapse; margin:0;

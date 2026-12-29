@@ -32,37 +32,12 @@ export function heightLayer(rows) {
 
 export function cinemaOverview(base, snapshot) {
   const rows = base.packageRows;
-  const has = role => rows.some(r => r.role === role);
   const display = base.roomCards.find(c => c.label === 'Display')?.value;
   const sound = base.systemCards.find(c => c.label === 'System layout')?.value;
-  const tv = /\bTV\b/i.test(display || '');
-  const sub = rows.filter(r => /subwoofer/i.test(r.role));
-  const screen = snapshot?.room?.screen;
-  const aspect = parseFloat(screen?.aspect_ratio);
   const rowCount = Number(snapshot?.room?.seating?.row_count);
   const row = rowCount === 1 ? 'Single row of seating' : rowCount > 1 ? rowCount + ' rows of seating' : '';
-  const overheads = heightLayer(rows).count;
-  const number = n => ['Zero','One','Two','Three','Four','Five','Six','Seven','Eight'][n] || String(n);
-  const subCount = sub.length && sub.every(r=>Number.isSafeInteger(r.qty)&&r.qty>0) ? sub.reduce((a,r)=>a+r.qty,0) : 0;
-  const picture = tv ? 'The television keeps the room easy to use for everyday viewing as well as films.'
-    : aspect > 2 ? 'The wide screen gives films a particularly immersive, cinematic feel.'
-    : 'A projected picture gives films a sense of scale from the seating area.';
-  const audio = has('Overheads') && has('Side surrounds')
-    ? overheads > 1 ? number(overheads)+' overhead speakers let you follow the action as it passes above you.'
-    : 'You can follow the action from the screen, past your seat and overhead.'
-    : has('Overheads') ? 'Sounds above you add a sense of height to the picture.'
-    : has('Side surrounds') || has('Rear surrounds') ? 'The surrounds carry the sound of the scene beyond the edges of the picture.'
-    : has('LCR') || has('Centre') ? 'The centre channel anchors dialogue to the picture.' : '';
-  const bass = sub.some(r => /rear/i.test(r.role)) && sub.some(r => /front/i.test(r.role))
-    ? 'Subwoofers at the front and rear help even out the bass across the seating.'
-    : subCount>1 && sub.every(r=>/rear/i.test(r.role)) && rowCount===1
-    ? number(subCount)+' subwoofers at the rear help keep the bass even along the row.'
-    : subCount>1
-    ? 'The subwoofers work together to give low notes a more even balance.'
-    : 'A dedicated subwoofer gives low percussion and sudden impacts their weight.';
   return {
     facts: [display, sound && sound + ' sound', row].filter(Boolean),
-    notes: [display && ['The picture',picture],audio && ['The sound',audio],sub.length > 0 && ['The bass',bass]].filter(Boolean),
     rows: conciseSchedule(rows).map(item => item.role==='LCR' && item.qty===3
       ? {...item,role:'Front left, centre and right'} : item),
   };

@@ -28,14 +28,18 @@ export function composeProposalFrames(pages) {
   pages.forEach((original, frameIndex) => {
     original.dataset.paginationFrame ||= String(frameIndex);
     naturalFrame(original);
-    // Preserve every role and the shared type scale. Give a longer schedule
-    // space by reducing the photograph before considering a page break.
+    // Keep the overview on one sheet. Only the photo frame and spacing yield;
+    // the drawing stays full-width and every equipment row keeps its type size.
     if (original.matches?.('.pp-cinema')) {
-      for (const height of [69,62,55,48,40,32]) {
+      original.querySelectorAll('figcaption').forEach(node => node.style.setProperty('overflow-wrap', 'anywhere', 'important'));
+      for (const height of [56, 50, 44, 38, 32]) {
         if (pageMeasurement(original).fits) break;
-        original.style.setProperty('--glance-height',height+'mm');
-        original.style.setProperty('--glance-space', height>55?'6mm':'4mm');
+        original.style.setProperty('--glance-height', `${height}mm`);
+        original.style.setProperty('--glance-space', height >= 50 ? '5mm' : '4mm');
       }
+      if (!pageMeasurement(original).fits) throw new Error('Your Cinema at a Glance cannot fit one A4 page with the complete drawing, photograph and equipment schedule.');
+      completed.push(original);
+      return;
     }
     // The evidence summary is ONE sheet. It is curated by measurement here — the
     // compositor's own frame first, then the table's own spacing, then the least
