@@ -75,6 +75,7 @@ export default async function(req) {
   let sharedAccess = null;
   let sectionRecords = [];
   let incidentContext = null;
+  let proposalWriter = null;
   let reviewMessage = null;
   let protectNarrative = false;
   let requestProjectId = null;
@@ -621,6 +622,7 @@ export default async function(req) {
     // contract is reported as a failed generation and nothing is saved.
     const generatedAt = new Date().toISOString();
     await reportOperationProgress(base44, { operation_id: request_id, stage: 'writing_proposal' });
+    proposalWriter = premiumWriter(Deno.env.get('OPENAI_API_KEY'));
     const attempt = await runProposalCopyGeneration({
       automaticRedraft: true,
       editorialReview: true,
@@ -632,7 +634,7 @@ export default async function(req) {
       user,
       now: generatedAt,
       readEvidence: async () => suppliedSnapshots,
-      invokeLLM: premiumWriter(Deno.env.get('OPENAI_API_KEY')),
+      invokeLLM: proposalWriter,
       // The designer's own seating or layout alternatives, read from the images
       // they marked as options. They are a BRIEF for the writer, never published
       // copy: the writer's own prose is what the document prints.
@@ -858,6 +860,7 @@ export default async function(req) {
           data_integrity_summary: unconfirmed ? 'Proposal creation not confirmed. Check the original operation before retrying.' : cleanupSucceeded
             ? 'Proposal and all sections were rolled back. No durable data was committed.'
             : 'Proposal record or sections could not be fully rolled back. Partial data may remain and requires admin review.',
+          writer: proposalWriter,
           incidentContext: incidentContext || {},
         });
       } catch (recordingErr) {
