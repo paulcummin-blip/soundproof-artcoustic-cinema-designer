@@ -71,7 +71,7 @@ export async function commitReportDesignIntent({
       block: {
         code: 'project_report_missing',
         status: 409,
-        error: 'The Project Report has not been generated for this version yet, so there is no report to update.',
+        error: 'The Technical Report has not been generated for this version yet, so there is no report to update.',
       },
     };
   }

@@ -11,6 +11,7 @@ import { formatP19Display } from '@/components/utils/rp22/resolveRp22DesignValue
 import { statedFrequencyHz } from "@/components/utils/rp22/statedFrequencyAuthority";
 
 function finite(value) {
+  if (value == null || (typeof value === 'string' && !value.trim())) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }

@@ -73,7 +73,7 @@ function asText(value) {
 /** Human label for a report type. */
 export function reportTypeLabel(reportType) {
   switch (reportType) {
-    case REPORT_SNAPSHOT_TYPE.PROJECT: return 'Project Report';
+    case REPORT_SNAPSHOT_TYPE.PROJECT: return 'Technical Report';
     case REPORT_SNAPSHOT_TYPE.VISUAL: return 'Visual Report';
     case REPORT_SNAPSHOT_TYPE.TECHNICAL: return 'Technical Report';
     case REPORT_SNAPSHOT_TYPE.SYSTEM_DESIGN_SUMMARY: return 'System Design Summary';

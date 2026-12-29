@@ -55,7 +55,7 @@ export function savedVersionIdentity(entry, versionId = null) {
       `${id || 'A selected version'}: the saved report evidence does not state this version's name. `
       + 'The proposal evidence pack is built only from saved report evidence, so it is not built at all: '
       + 'a version name is never taken from live project state. '
-      + 'Regenerate the Project Report for this version so its evidence states the name, then try again.',
+      + 'Regenerate the Technical Report for this version so its evidence states the name, then try again.',
     );
   }
 

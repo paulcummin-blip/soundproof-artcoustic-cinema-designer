@@ -1,9 +1,9 @@
 /**
  * projectReportReadiness
  * ----------------------
- * The Project Report readiness verdict shown on the project (Room Designer)
+ * The Technical Report readiness verdict shown on the project (Room Designer)
  * page. It owns no calculation of its own: it composes the SAME canonical
- * authorities the Project Report page uses —
+ * authorities the Technical Report page uses —
  *   - reportReadinessAuthority.deriveReportReadiness  (required data + assessment)
  *   - reportSnapshotAuthority.resolveSnapshotStatus   (saved report vs the design
  *     as it stands, through the report's own source fingerprints)
@@ -24,7 +24,7 @@ export const PROJECT_REPORT_VERDICT = Object.freeze({
   UPDATE_REQUIRED: 'update_required',
 });
 
-export const PROJECT_REPORT_BUTTON_LABEL = 'Project Report';
+export const PROJECT_REPORT_BUTTON_LABEL = 'Technical Report';
 
 const NOT_READY_FALLBACK_REASON =
   'This project has not been fully assessed yet.';

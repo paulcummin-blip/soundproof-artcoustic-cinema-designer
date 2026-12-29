@@ -79,7 +79,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
   // Declared here, above every hook, effect and dependency array that reads
   // them, so no state is ever referenced before it is initialised.
   // A proposal the designer stepped away from — to record an assessment, or to
-  // bring a Project Report up to date — comes back exactly as they left it, and a
+  // bring a Technical Report up to date — comes back exactly as they left it, and a
   // Generate they had already asked for continues on its own when it can.
   // A draft is restored only when an entry project is resolved. Without one
   // (sidebar entry with no active project) the wizard starts at the project-
@@ -286,7 +286,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
   // The Speaker Design PDF is a supporting document the designer never manages
   // by hand. The auto-preparation hook asks the shared authority to store it for
-  // any selected version whose Project Report is Current but whose Speaker
+  // any selected version whose Technical Report is Current but whose Speaker
   // Design is missing or stale; the generation hook exposes the Retry a failed
   // attempt offers. Both read from the same in-session status store the report
   // save and export write to, so no two paths can race into a duplicate.
@@ -344,7 +344,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
 
   // A refused generation leaves its reason on screen. That reason is a readiness
   // verdict, and the readiness result above is the only thing that states one:
-  // once the selected versions' Project Reports read Current there is no stale
+  // once the selected versions' Technical Reports read Current there is no stale
   // warning to show, so a refused attempt's message is dropped with the verdict
   // that produced it.
   //
@@ -582,7 +582,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
     if (!selectedProject) { setError('The proposal project could not be identified. Return to the project and choose Create Client Proposal again.'); return; }
     if (briefProblem) { setError(briefProblem); return; }
     // With no project photos the approved Artcoustic library is already the fallback.
-    // Source authority: no current Project Report, no proposal. ONE authority
+    // Source authority: no current Technical Report, no proposal. ONE authority
     // decides this, so the button can never disagree with the panel above it.
     if (!readiness.ready) {
       // Sound Proof manages its own engineering records. The designer is shown one
@@ -656,7 +656,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
         // designer knows exactly which report to regenerate.
         const missingNames = missingSnapshots.map((entry) => entry.version_name || entry.version_id).join(', ');
         setError(proposalType === 'comparison'
-          ? `${missingNames} needs a current Project Report.`
+          ? `${missingNames} needs a current Technical Report.`
           : `No calculated engineering result was found for ${missingNames}.`);
         return;
       }
@@ -885,7 +885,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
       return 'The saved reports and engineering results could not be read. Retry the read, then generate the proposal.';
     }
     if (!readiness.ready) {
-      return readiness.message || 'Every selected version needs its current Project Report before this proposal can be generated.';
+      return readiness.message || 'Every selected version needs its current Technical Report before this proposal can be generated.';
     }
     // A comparison is generated from each version's own frozen evidence, which
     // is read and verified when generation starts — so the versions are the
@@ -1061,7 +1061,7 @@ export default function CreateProposalWizard({ onCreated, onCancel, regenerateFr
           </div>
           <p className="text-sm text-[#8A8477] mb-4 leading-relaxed">
             Generate to create the proposal and open the editor. A complete first draft will be
-            written from the current Project Report data for the selected versions.
+            written from the current Technical Report data for the selected versions.
           </p>
           {snapshotLoading && (
             <p className="text-sm text-[#8A8477] mb-6">Reading the published engineering result…</p>

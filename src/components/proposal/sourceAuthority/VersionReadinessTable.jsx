@@ -237,7 +237,7 @@ export default function VersionReadinessTable({
 
       {gate.checking && (
         <p className="text-sm text-[#8A8477] mb-3" style={{ fontFamily: REPORT_FONT_BODY }}>
-          Checking each selected version’s Project Report…
+          Checking each selected version’s Technical Report…
         </p>
       )}
 

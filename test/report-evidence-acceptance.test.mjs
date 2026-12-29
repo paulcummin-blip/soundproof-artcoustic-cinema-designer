@@ -47,7 +47,7 @@ const PROPOSAL_FUNCTION = read('base44/functions/generateProposal/entry.ts');
 // Frozen fixture factories are separate from the acceptance assertions.
 import {
   PROJECT, FINGERPRINT, capture, buildEvidence, EVIDENCE, FROZEN,
-  row, pair, VERSION, fakeEntities,
+  row, consolidated, VERSION, fakeEntities,
 } from '../src/components/report/testing/reportEvidenceAcceptanceFixtures.mjs';
 
 const gate = async (rows, versions) => {
@@ -94,7 +94,7 @@ test('2. a parity failure blocks proposal readiness', async () => {
   assert.equal(buildParityRecord(parity).proposal_ready, false, 'the stored outcome is proposal_ready = false');
 
   const stored = { ...evidence, proposal_ready: false };
-  const result = await gate(pair({ technicalEvidence: stored }), [VERSION('v4')]);
+  const result = await gate([consolidated({ evidence: stored })], [VERSION('v4')]);
   assert.equal(result.decision, 'BLOCKED');
   assert.match(result.detail, /incomplete Technical Report evidence/);
   assert.match(result.detail, /Regenerate the Technical Report for this version/);
@@ -116,7 +116,7 @@ test('3. a parity failure shows the report as Incomplete for proposal use, never
   assert.equal(cell.status, 'Incomplete');
   assert.notEqual(cell.status, 'Missing');
   assert.equal(cell.current, false);
-  assert.match(cell.reason, /Project Report needs to be completed/);
+  assert.match(cell.reason, /Technical Report needs to be completed/);
 });
 
 /* ── 4 + 5. Legacy frozen source is not authoritative; absent evidence fails closed ── */
@@ -128,11 +128,7 @@ test('4. legacy proposalSource cannot be promoted to report authority', () => {
 });
 
 test('5. a legacy report with no frozen source fails closed', async () => {
-  const legacyTechnical = row({ type: 'technical', evidence: null, frozen: null });
-  const result = await gate(
-    [legacyTechnical, ...pair({ versionId: 'v4' }).filter((item) => item.report_type === 'visual')],
-    [VERSION('v4')],
-  );
+  const result = await gate([consolidated({ evidence: null, frozen: null })], [VERSION('v4')]);
 
   assert.equal(result.decision, 'BLOCKED');
   assert.match(result.detail, /Technical Report is current, but it needs a one-time evidence refresh/);
@@ -145,9 +141,9 @@ test('5. a legacy report with no frozen source fails closed', async () => {
 test('6. a proposal reads reportEvidence, never the report own frozen values', async () => {
   // The frozen source and the evidence deliberately disagree. What is returned
   // must be the evidence.
-  const result = await gate(pair({
-    technicalFrozen: FROZEN({ p13: 'L3 · 99 dBC (OH)', lcr: 'DFC-2 × 1' }),
-  }), [VERSION('v4')]);
+  const result = await gate([consolidated({
+    frozen: FROZEN({ p13: 'L3 · 99 dBC (OH)', lcr: 'DFC-2 × 1' }),
+  })], [VERSION('v4')]);
 
   assert.equal(result.decision, 'ALLOWED', result.detail);
   const [entry] = result.entries;
@@ -190,8 +186,8 @@ test('7. there is no live-project fallback anywhere on the proposal read path', 
 
 test('8. one version evidence never leaks into another version', async () => {
   const rows = [
-    ...pair({ versionId: 'v4', technical: { p13: { level: 'L4', value: '108 dBC (OH)' }, model: 'Q8-5', quantity: 3 } }),
-    ...pair({ versionId: 'v1', technical: { p13: { level: 'L2', value: '100 dBC (FW)' }, model: 'DFC-1', quantity: 3 } }),
+    consolidated({ versionId: 'v4', parameters: { p13: { level: 'L4', value: '108 dBC (OH)' }, model: 'Q8-5', quantity: 3 } }),
+    consolidated({ versionId: 'v1', parameters: { p13: { level: 'L2', value: '100 dBC (FW)' }, model: 'DFC-1', quantity: 3 } }),
   ];
 
   const result = await gate(rows, [VERSION('v4'), VERSION('v1')]);
@@ -264,31 +260,30 @@ test('10. Products Selected parity is exact, and layer order is not a difference
 /* ── 11. A design that moved on ─────────────────────────────────────────── */
 
 test('11. a design that moved on is blocked; an unreadable fingerprint never is', async () => {
-  const same = await gate(pair(), [VERSION('v4', FINGERPRINT)]);
+  const same = await gate([consolidated()], [VERSION('v4', FINGERPRINT)]);
   assert.equal(same.decision, 'ALLOWED');
 
-  const moved = await gate(pair(), [VERSION('v4', 'eng:v1:bbb')]);
+  const moved = await gate([consolidated()], [VERSION('v4', 'eng:v1:bbb')]);
   assert.equal(moved.decision, 'BLOCKED');
-  assert.match(moved.detail, /stale Technical Report|stale Visual Report/);
+  assert.match(moved.detail, /stale Technical Report/);
   assert.match(moved.detail, /The design changed after it was generated/);
   assert.doesNotMatch(moved.detail, /needs a one-time evidence refresh/, 'a moved-on report is stale, not legacy');
 
-  const unreadable = await gate(pair(), [VERSION('v4', null)]);
+  const unreadable = await gate([consolidated()], [VERSION('v4', null)]);
   assert.equal(unreadable.decision, 'ALLOWED', 'nothing states the design moved on, so nothing is manufactured');
 });
 
 /* ── 12. The evidence trace a proposal keeps ────────────────────────────── */
 
 test('12. a proposal stores the evidence it was generated from, per version', async () => {
-  const result = await gate(pair(), [VERSION('v4')]);
+  const result = await gate([consolidated()], [VERSION('v4')]);
   const { citation } = result.entries[0].evidence;
 
   assert.deepEqual(
     Object.keys(citation).sort(),
-    ['evidence_fingerprint', 'evidence_generated_at', 'technical_report_snapshot_id', 'version_id', 'visual_report_snapshot_id'],
+    ['evidence_fingerprint', 'evidence_generated_at', 'project_report_snapshot_id', 'version_id'],
   );
-  assert.equal(citation.technical_report_snapshot_id, 'v4-technical');
-  assert.equal(citation.visual_report_snapshot_id, 'v4-visual');
+  assert.equal(citation.project_report_snapshot_id, 'v4-project');
   assert.equal(citation.version_id, 'v4');
   assert.equal(citation.evidence_generated_at, '2026-10-05T10:00:00.000Z');
   assert.match(String(citation.evidence_fingerprint), /^re1-/);
@@ -303,12 +298,10 @@ test('12. a proposal stores the evidence it was generated from, per version', as
 /* ── 13–17. reportEvidence is the sole source of every report fact ───────── */
 
 /** The evidence and the frozen source deliberately state different facts. */
-const conflicting = ({ room, seat, frozenRoom, frozenSeat } = {}) => pair({
-  technicalEvidence: EVIDENCE({ room, seat }),
-  visualEvidence: EVIDENCE({ reportType: 'visual', room, seat }),
-  technicalFrozen: FROZEN({ room: frozenRoom, seat: frozenSeat }),
-  visualFrozen: FROZEN({ room: frozenRoom, seat: frozenSeat }),
-});
+const conflicting = ({ room, seat, frozenRoom, frozenSeat } = {}) => [consolidated({
+  evidence: EVIDENCE({ room, seat }),
+  frozen: FROZEN({ room: frozenRoom, seat: frozenSeat }),
+})];
 
 test('13. conflicting room data: the proposal receives the evidence room only', async () => {
   const result = await gate(conflicting({
@@ -350,7 +343,7 @@ test('16. a fact missing from reportEvidence blocks as Incomplete and is never f
   }), [VERSION('v4')]);
 
   assert.equal(result.decision, 'BLOCKED');
-  assert.match(result.detail, /Level 4 version: incomplete (Visual|Technical) Report evidence/);
+  assert.match(result.detail, /Level 4 version: incomplete Technical Report evidence/);
   assert.match(result.detail, /room\.width_m is missing/);
   assert.doesNotMatch(result.detail, /9\.9/, 'the frozen value is never substituted, and never reported as the fact');
 });
@@ -361,4 +354,30 @@ test('17. the reader reads no report fact from proposalSource', () => {
   assert.doesNotMatch(READER, /payload\?\.proposalSource \|\|/, 'no frozen value is ever a fallback');
   // Its one remaining use: naming the recovery a legacy report needs.
   assert.match(READER, /const recoverable = !!row\.payload\?\.proposalSource;/);
+});
+
+test('only the selected project and consolidated report type can supply evidence', async () => {
+  const valid = consolidated();
+  const result = await gate([
+    { ...valid, project_id: 'another-project' },
+    row({ type: 'technical', evidence: EVIDENCE() }),
+    row({ type: 'visual', evidence: EVIDENCE({ reportType: 'visual' }) }),
+  ], [VERSION()]);
+  assert.equal(result.decision, 'BLOCKED');
+  assert.match(result.detail, /missing Technical Report/);
+  for (const [key, value] of [['project_id', 'another-project'], ['version_id', 'another-version'], ['source_fingerprint', 'eng:v1:wrong']]) {
+    const e = valid.payload.reportEvidence;
+    const wrong = { ...valid, payload: { ...valid.payload, reportEvidence: { ...e, identity: { ...e.identity, [key]: value } } } };
+    const result = await gate([wrong], [VERSION()]);
+    assert.equal(result.decision, 'BLOCKED');
+    assert.ok(result.detail.includes(`identity.${key}`), result.detail);
+  }
+});
+
+test('stored parity refusal cannot be overridden by a ready evidence flag', async () => {
+  const saved = consolidated();
+  saved.payload.evidence_parity = { proposal_ready: false, mismatch_count: 1 };
+  const result = await gate([saved], [VERSION()]);
+  assert.equal(result.decision, 'BLOCKED');
+  assert.match(result.detail, /incomplete Technical Report evidence/);
 });

@@ -84,7 +84,7 @@ export default function ProposalBulkDeleteDialog({
           <div className="space-y-4">
             <div className="space-y-3 text-sm text-[#3E4349] leading-relaxed" style={{ fontFamily: REPORT_FONT_BODY }}>
               <p>This will permanently delete the selected proposals and their associated proposal content. This action cannot be undone.</p>
-              <p>Your projects, designs and Project Reports will not be affected.</p>
+              <p>Your projects, designs and Technical Reports will not be affected.</p>
             </div>
 
             {refused.length > 0 && (

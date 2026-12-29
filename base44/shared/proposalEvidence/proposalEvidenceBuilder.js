@@ -162,7 +162,7 @@ export function buildProposalEvidence({
 } = {}) {
   const list = (Array.isArray(versions) ? versions : []).filter(Boolean);
   if (list.length === 0) {
-    throw new Error('No version report evidence was supplied. Select at least one version with a current Project Report.');
+    throw new Error('No version report evidence was supplied. Select at least one version with a current Technical Report.');
   }
 
   // THE PROJECT'S OWN CONTEXT, read once for the whole pack: the declared intent, the

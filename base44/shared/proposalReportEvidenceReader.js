@@ -2,8 +2,8 @@
  * proposalReportEvidenceReader.js
  * ------------------------------
  * THE proposal read path. Proposal generation reads each selected version's
- * reportEvidence — the machine-readable snapshot written inside that version's
- * Visual and Technical Report snapshots — and nothing else.
+ * reportEvidence, the machine-readable snapshot inside that version's single
+ * consolidated Technical Report (stored under the compatibility type 'project').
  *
  *   the human report   → for people
  *   reportEvidence     → for Proposal Centre   ← read here, and only here
@@ -141,7 +141,7 @@ function requireEvidence(row, version, type, { presentationOnlyMove = false } = 
     }
   }
 
-  const completeness = validateReportEvidence(evidence, type.toLowerCase(), {
+  const completeness = validateReportEvidence(evidence, 'project', {
     projectId: version.project_id || row.project_id, versionId: version.id,
     // While the move was presentation only, the report's own frozen authority IS
     // the design it states, so its evidence is judged against that. Everywhere
@@ -151,8 +151,8 @@ function requireEvidence(row, version, type, { presentationOnlyMove = false } = 
   });
   if (!completeness.complete) throw incompleteFact({ version, type, field: completeness.missing[0] });
 
-  if (evidence.proposal_ready !== true || Number(evidence.evidence_version) !== REPORT_EVIDENCE_VERSION) {
-    const parity = row.payload?.evidence_parity || null;
+  const parity = row.payload?.evidence_parity || null;
+  if (evidence.proposal_ready !== true || parity?.proposal_ready === false || Number(evidence.evidence_version) !== REPORT_EVIDENCE_VERSION) {
     const detail = parity?.mismatch_count
       ? ` (${parity.mismatch_count} value${parity.mismatch_count === 1 ? '' : 's'} did not match)`
       : '';
@@ -270,25 +270,25 @@ function geometryFromEvidence(visualEvidence, technicalEvidence, version) {
   const seating = visualEvidence.seating || technicalEvidence.seating || {};
 
   for (const key of ['length_m', 'width_m', 'height_m']) {
-    requireFact(room[key], { version, type: 'Visual', field: `room.${key}` });
+    requireFact(room[key], { version, type: 'Technical', field: `room.${key}` });
   }
-  requireFact(screen.format, { version, type: 'Visual', field: 'screen.format' });
+  requireFact(screen.format, { version, type: 'Technical', field: 'screen.format' });
   requireFact(
     pick(screen.viewable_diagonal_in, screen.viewable_width_cm),
-    { version, type: 'Visual', field: 'screen.size' },
+    { version, type: 'Technical', field: 'screen.size' },
   );
 
   const stated = Array.isArray(seating.per_seat) ? seating.per_seat : [];
-  if (stated.length === 0) throw incompleteFact({ version, type: 'Visual', field: 'seating.per_seat' });
+  if (stated.length === 0) throw incompleteFact({ version, type: 'Technical', field: 'seating.per_seat' });
 
   const perSeat = stated.map((entry, index) => {
-    const row = requireFact(entry?.row, { version, type: 'Visual', field: `seating.per_seat[${index}].row` });
+    const row = requireFact(entry?.row, { version, type: 'Technical', field: `seating.per_seat[${index}].row` });
     return {
       seatId: pick(entry?.seat_id, `row-${row}-${index + 1}`),
       label: asText(entry?.seat_label) || null,
       row,
-      distance_m: requireFact(entry?.distance_m, { version, type: 'Visual', field: `seating.per_seat[${index}].distance_m` }),
-      horizontal_angle_deg: requireFact(entry?.horizontal_angle_deg, { version, type: 'Visual', field: `seating.per_seat[${index}].horizontal_angle_deg` }),
+      distance_m: requireFact(entry?.distance_m, { version, type: 'Technical', field: `seating.per_seat[${index}].distance_m` }),
+      horizontal_angle_deg: requireFact(entry?.horizontal_angle_deg, { version, type: 'Technical', field: `seating.per_seat[${index}].horizontal_angle_deg` }),
       vertical_angle_deg: entry?.vertical_angle_deg ?? null,
       level: asText(entry?.rp23_level) || null,
     };
@@ -585,20 +585,20 @@ export async function readProposalReportEvidence(entities, projectId, versions, 
 
     // Evidence only: each report's own machine-readable snapshot, or a block
     // that names this version and this report.
-    const technicalEvidence = requireEvidence(projectRow, version, 'Project', { presentationOnlyMove });
+    const technicalEvidence = requireEvidence(projectRow, version, 'Technical', { presentationOnlyMove });
     const visualEvidence = technicalEvidence;
 
     for (const id of REQUIRED_PARAMETERS) {
       const entry = technicalEvidence.parameter_index?.[`P${id}`];
       if (!entry || (!/^L[1-4]$/.test(String(entry.level)) && !scoredReportFailure(technicalEvidence, id)) || entry.value == null || UNSTATED.test(String(entry.value))) {
-        throw new Error(`${version.version_name}: missing Project Report parameter P${id} in its evidence. Regenerate the report.`);
+        throw new Error(`${version.version_name}: missing Technical Report parameter P${id} in its evidence. Regenerate the report.`);
       }
     }
     if (!Array.isArray(technicalEvidence.system?.products_selected) || technicalEvidence.system.products_selected.length === 0) {
-      throw new Error(`${version.version_name}: missing Project Report Products Selected in its evidence. Regenerate the report.`);
+      throw new Error(`${version.version_name}: missing Technical Report Products Selected in its evidence. Regenerate the report.`);
     }
     if (!Array.isArray(visualEvidence.seating?.per_seat) || visualEvidence.seating.per_seat.length === 0) {
-      throw new Error(`${version.version_name}: missing Project Report RP23 values in its evidence. Regenerate the report.`);
+      throw new Error(`${version.version_name}: missing Technical Report RP23 values in its evidence. Regenerate the report.`);
     }
 
     const citation = { project_report_snapshot_id: projectRow.id,

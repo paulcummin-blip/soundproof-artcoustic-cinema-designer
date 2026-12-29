@@ -13,7 +13,7 @@ import { ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issued
 
 export const SHORT_DOCUMENT_TITLE = Object.freeze({
   [ISSUED_DOCUMENT_TYPE.PROJECT]: 'Technical Report',
-  [ISSUED_DOCUMENT_TYPE.VISUAL]: 'Technical Report',
+  [ISSUED_DOCUMENT_TYPE.VISUAL]: 'Visual Report',
   [ISSUED_DOCUMENT_TYPE.TECHNICAL]: 'Technical Report',
   [ISSUED_DOCUMENT_TYPE.SPEAKER_DESIGN]: 'Speaker Design',
   [ISSUED_DOCUMENT_TYPE.SYSTEM_DESIGN_SUMMARY]: 'System Design Summary',

@@ -60,7 +60,7 @@ export const PREPARATION_DESIGN_LINE = 'Your cinema design needs one more calcul
 export const PREPARATION_RECORD_LINE = 'Your design needs its current assessment recording before the proposal is ready.';
 
 /** The line shown when the version's Project Report is out of date. */
-export const PREPARATION_REPORT_LINE = 'Your Project Report needs updating before the proposal is ready.';
+export const PREPARATION_REPORT_LINE = 'Your Technical Report needs updating before the proposal is ready.';
 
 /** The line shown when the saved design could not be read. */
 export const PREPARATION_UNREADABLE_LINE = 'Sound Proof could not read the saved design. Nothing has been treated as missing or uncalculated.';

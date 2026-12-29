@@ -315,6 +315,9 @@ before the platform knows something went wrong.
 
 ## 6. Document integrity and verification
 
+- Sound Proof has two principal dealer-facing documents: the Technical Report for designers and installers, and the separate Client Proposal for clients. The current Technical Report includes the consolidated visual and engineering material. The stored `project` report type is a compatibility identity, not a third document or prerequisite. Preserve historical document identities and issued PDFs.
+- Report-derived proposal facts come only from the selected version's verified `reportEvidence`, never from live design or narrative fallback.
+
 - Preview, issued PDF, downloaded PDF and Project Library document represent the
   same approved content.
 - A report is marked ready only after successful generation, storage,

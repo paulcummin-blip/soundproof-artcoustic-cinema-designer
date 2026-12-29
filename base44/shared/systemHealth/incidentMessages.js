@@ -36,7 +36,7 @@ export function buildDealerFailureMessage(failureType, errorCode = '') {
   switch (failureType) {
     case FAILURE_TYPE.WRITER_REFUSAL:
       if (errorCode === 'evidence_unavailable') {
-        return 'The Project Report for this design needs to be updated before ADI can write the proposal. Your project and design information are safe.';
+        return 'The Technical Report for this design needs to be updated before ADI can write the proposal. Your project and design information are safe.';
       }
       if (errorCode === 'writer_flag_off') {
         return "ADI's proposal writing service is currently unavailable. Your project and design information are safe.";

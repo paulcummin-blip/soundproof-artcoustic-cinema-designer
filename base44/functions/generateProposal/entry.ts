@@ -10,7 +10,7 @@ import { resolveSections } from '../../shared/proposalGenerationPrompts.js';
 // ── THE APPROVED WRITER IS THE GENERATION AUTHORITY ──
 // The copy is written by the approved proposal writer (its own prompt, its own
 // contract, its own validator) from the frozen evidence pack built from the
-// canonical Project Report evidence below. The proposal it writes becomes the
+// canonical Technical Report evidence below. The proposal it writes becomes the
 // proposal record's own sections, so the editor and the PDF read the copy the
 // validator passed rather than a second, separately written draft.
 import { generationEntityPayload } from '../../shared/proposalGeneration/proposalGenerationEntity.js';
@@ -38,7 +38,7 @@ import { recordedIntentFromContext } from '../../shared/designContext/designCont
 import { loadCacheRecord, findPublication } from '../../shared/publishedEngineeringAuthority.js';
 // The proposal-specific reuse verdict, shared with the report-evidence reader:
 // wording-only publication moves are safe, but a changed client-facing Display
-// authority requires refreshed Project Report evidence before generation.
+// authority requires refreshed Technical Report evidence before generation.
 import { proposalEvidenceMoveIsSafe } from '../../shared/designIdentityComparison.js';
 import { selectCanonicalReportSnapshotsByKey } from '../../shared/reportSnapshotCanonical.js';
 import { recordProposalGenerationIncident } from '../../shared/systemHealth/incidentRecorder.js';
@@ -52,7 +52,7 @@ import { startOperation, reportOperationProgress, completeOperation, failOperati
 // selected version, whether that version's canonical PROJECT REPORT is current
 // and proposal-ready, and it names the version by the name the designer saved —
 // never as "Level 1 version · V2". No other report is a proposal prerequisite:
-// readiness is read from the Project Report alone.
+// readiness is read from the Technical Report alone.
 import {
   resolveCalculationAuthority,
   resolveProposalReadinessGate,
@@ -65,7 +65,7 @@ import {
 // frontend cannot import from base44/ and vice versa, so the sentence lives in
 // both places and a test asserts they match.
 const PROPOSAL_SOURCE_REQUIRED_MESSAGE =
-  'Create the Project Report for every selected version before creating a proposal. This ensures the proposal uses the current project data and RP22 results.';
+  'Create the Technical Report for every selected version before creating a proposal. This ensures the proposal uses the current project data and RP22 results.';
 
 // Section definitions and prompts are shared with the write-free preview pipeline.
 
@@ -275,7 +275,7 @@ export default async function(req) {
     engineering_snapshot = suppliedSnapshots[0].snapshot;
     // ── Evidence traceability ──
     // The exact evidence each version's facts were read from: the version's
-    // Project Report evidence, the version, when the evidence was generated
+    // Technical Report evidence, the version, when the evidence was generated
     // and its content fingerprint. A proposal that later disagrees with a report
     // can therefore be traced back to the evidence it actually read.
     const reportEvidenceCitations = suppliedSnapshots.map((entry) => ({
@@ -309,7 +309,7 @@ export default async function(req) {
           diagnostic_summary: `Comparison evidence missing for versions: ${missingEvidence.join(', ')}`,
         });
         return Response.json({
-          error: 'Comparison evidence could not be built for both selected versions. Create a current Project Report for each version, then try again.',
+          error: 'Comparison evidence could not be built for both selected versions. Create a current Technical Report for each version, then try again.',
           missing_version_ids: missingEvidence,
         }, { status: 409 });
       }
@@ -325,16 +325,16 @@ export default async function(req) {
           diagnostic_summary: 'Comparison table could not be built: no rows.',
         });
         return Response.json({
-          error: 'Comparison evidence could not be built for both selected versions. Create a current Project Report for each version, then try again.',
+          error: 'Comparison evidence could not be built for both selected versions. Create a current Technical Report for each version, then try again.',
           comparison_versions: comparisonTable.versions,
         }, { status: 409 });
       }
     }
 
-    // ── SOURCE AUTHORITY: no current Project Report, no proposal ──
-    // A proposal is downstream of the version's Project Report, which is rendered
+    // ── SOURCE AUTHORITY: no current Technical Report, no proposal ──
+    // A proposal is downstream of the version's Technical Report, which is rendered
     // from the version's published engineering result. Every selected version is
-    // judged on its own canonical Project Report by the one shared readiness
+    // judged on its own canonical Technical Report by the one shared readiness
     // authority — the same verdict, for the same version, in the same words as
     // the Step 5 table. The engineering source is the PUBLISHED result alone: a
     // browser-session handoff is not visible here and so is never accepted as
@@ -365,7 +365,7 @@ export default async function(req) {
       const pointer = String(versionRecord?.published_fingerprint || '').trim();
       // The cache row is read for EVERY selected version, not only for one that
       // has a publication pointer: it holds the version's completed calculation
-      // authority, the calculated engineering result its Project Report renders.
+      // authority, the calculated engineering result its Technical Report renders.
       // Read through the service role, exactly as the version's own
       // published-engineering read reads it: the verdict below is then taken from
       // the same two publications the readiness card compares.
@@ -378,12 +378,12 @@ export default async function(req) {
     const readinessRows = resolvedVersionIds.map((versionId) => {
       const versionRecord = (projectVersions || []).find((version) => version.id === versionId) || null;
       const publication = versionPublicationById.get(versionId) || null;
-      // THE canonical saved Project Report — the only report source a proposal
+      // THE canonical saved Technical Report — the only report source a proposal
       // is gated on. No other saved report is consulted.
       const savedProjectReport = savedReportByKey.get(`${versionId}::project`) || null;
       // The version's calculated engineering result: the publication when it has
       // one, otherwise the completed calculation authority of the SAME design its
-      // Project Report was generated from — the rule the client applies too.
+      // Technical Report was generated from — the rule the client applies too.
       const calculationAuthority = resolveCalculationAuthority({
         cacheRecord: cacheRecordByVersionId.get(versionId) || null,
         savedProjectReport,
@@ -610,7 +610,7 @@ export default async function(req) {
 
     // ── ONE ATTEMPT BY THE APPROVED WRITER ──
     // The writer is given the frozen evidence pack built from the canonical
-    // Project Report evidence read above, and nothing else. The versions read for
+    // Technical Report evidence read above, and nothing else. The versions read for
     // the readiness gate ARE that evidence, so the pack is built from the same
     // frozen rows the gate judged rather than from a second read.
     //

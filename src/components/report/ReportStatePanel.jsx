@@ -107,7 +107,7 @@ function StateActions({ onReturn, onRetry, retryLabel = "Retry" }) {
 
 export default function ReportStatePanel({
   state,
-  reportLabel = "Visual Report",
+  reportLabel = "Technical Report",
   missing = [],
   nextAction = null,
   reason = null,

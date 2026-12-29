@@ -1,0 +1,140 @@
+{
+  "name": "DocumentApiSpend",
+  "type": "object",
+  "description": "COST-01C. Service-only append of safe numeric premium-writer usage per document operation. Admin read; only Guardian updates monitoring status. No prompt, text or credentials.",
+  "properties": {
+    "document_key": {
+      "type": "string"
+    },
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "technical_report",
+        "client_proposal"
+      ]
+    },
+    "stage": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "version_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "account_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "runtime_environment": {
+      "type": "string",
+      "enum": [
+        "preview",
+        "production"
+      ]
+    },
+    "calls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "requested_model": {
+            "type": "string"
+          },
+          "returned_model": {
+            "type": "string",
+            "nullable": true
+          },
+          "provider_response_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "explicit_no_breakpoints": {
+            "type": "boolean"
+          },
+          "usage": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "input_tokens": {
+                "type": "number",
+                "nullable": true
+              },
+              "output_tokens": {
+                "type": "number",
+                "nullable": true
+              },
+              "cached_input_tokens": {
+                "type": "number",
+                "nullable": true
+              },
+              "cache_write_tokens": {
+                "type": "number",
+                "nullable": true
+              },
+              "reasoning_tokens": {
+                "type": "number",
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "monitor_state": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "reviewed"
+      ],
+      "default": "pending"
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+    },
+    "estimate": {
+      "type": "object",
+      "nullable": true,
+      "properties": {}
+    }
+  },
+  "required": [
+    "document_key",
+    "document_type",
+    "stage",
+    "project_id",
+    "runtime_environment",
+    "calls",
+    "monitor_state",
+    "observed_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "__GUARDIAN_SERVICE_ONLY__"
+      }
+    }
+  }
+}

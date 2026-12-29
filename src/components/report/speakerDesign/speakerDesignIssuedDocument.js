@@ -51,7 +51,7 @@ import { asExportStorageError, buildExportStorageDiagnostic } from '@/components
  * states both outcomes, so the designer knows the report itself is safe.
  */
 export const SPEAKER_DESIGN_STORAGE_FAILURE_TITLE =
-  'Project Report saved, but Speaker Design PDF could not be created.';
+  'Technical Report saved, but Speaker Design PDF could not be created.';
 
 /**
  * The schedule as a detached print node, exactly as the panel prints it. Null

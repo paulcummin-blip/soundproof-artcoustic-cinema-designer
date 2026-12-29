@@ -65,7 +65,7 @@ export const DOCUMENTS_PREPARING_LINE =
 
 /** The one sentence a card with a missing document states. */
 export const DOCUMENTS_NOT_GENERATED_LINE =
-  'The Project Report or Speaker Design for this version has not been generated yet. Create it before continuing.';
+  'The Technical Report or Speaker Design for this version has not been generated yet. Create it before continuing.';
 
 /** The one action's label for the Project Report update. */
 export const DOCUMENTS_UPDATE_ACTION_LABEL = 'Update project documents';

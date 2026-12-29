@@ -54,7 +54,7 @@ export function resolveVersionSourceState({ version = null, savedReports = {}, v
   if (missingReports.length > 0) {
     return {
       state: PROPOSAL_LIBRARY_SOURCE_STATE.MISSING_SOURCE,
-      reason: `${versionName} needs a current Project Report`,
+      reason: `${versionName} needs a current Technical Report`,
     };
   }
 

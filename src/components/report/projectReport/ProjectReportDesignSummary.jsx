@@ -322,7 +322,7 @@ export default function ProjectReportDesignSummary({
           fontFamily: FONT_BODY,
         }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: '#8A1A1A' }}>
-            Project Report could not be completed
+            Technical Report could not be completed
           </div>
           <div style={{ fontSize: 12.5, color: '#625143', marginTop: 4, lineHeight: 1.5 }}>
             ADI was unable to complete the report. Your cinema design has been saved. Please try generating the report again.

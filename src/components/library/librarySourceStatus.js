@@ -116,7 +116,7 @@ export const LIBRARY_ARCHIVE_GROUP = Object.freeze({
 });
 
 const ARCHIVE_GROUP_LABEL = Object.freeze({
-  [LIBRARY_ARCHIVE_GROUP.REPORTS]: 'Project Reports',
+  [LIBRARY_ARCHIVE_GROUP.REPORTS]: 'Reports',
   [LIBRARY_ARCHIVE_GROUP.PROPOSALS]: 'Proposals',
 });
 

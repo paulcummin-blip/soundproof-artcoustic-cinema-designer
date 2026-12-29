@@ -190,7 +190,7 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
   // VIEW vs UPDATE vs GENERATE.
   //
   // VIEW: a saved report's OWN engineering fingerprint is resolved first: while a
-  // saved Project Report exists this page renders from that exact immutable
+  // saved Technical Report exists this page renders from that exact immutable
   // publication, so a later design change can mark it Update Needed but can never
   // alter it.
   //
@@ -567,9 +567,9 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
     || /publication is stale/i.test(authority.reportCompleteness?.reason || "");
 
   const STALE_PUBLICATION_BODY = "The saved engineering publication is stale. The bass fingerprint no longer matches the current version.";
-  const INCOMPLETE_ASSESSMENT_BODY = "The current assessment is incomplete. Complete the missing items before creating the Project Report.";
-  const PUBLISH_CURRENT_ASSESSMENT_ACTION = "Update the Project Report to publish the current assessment and refresh the report evidence.";
-  const COMPLETE_ASSESSMENT_ACTION = "Complete the missing assessment items in Room Designer, then create the Project Report.";
+  const INCOMPLETE_ASSESSMENT_BODY = "The current assessment is incomplete. Complete the missing items before creating the Technical Report.";
+  const PUBLISH_CURRENT_ASSESSMENT_ACTION = "Update the Technical Report to publish the current assessment and refresh the report evidence.";
+  const COMPLETE_ASSESSMENT_ACTION = "Complete the missing assessment items in Room Designer, then create the Technical Report.";
 
   // Missing keys during hydration are unknown, not unfinished calculations.
   // A missing historical publication is a publication problem even when its
@@ -643,7 +643,7 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
     ]
   );
 
-  // ── The Project Report's composition ────────────────────────────────────
+  // ── The Technical Report's composition ────────────────────────────────────
   // The automatic ADI Project Summary. Mounted before the page composition so
   // its status is available to the Project Summary page (failure card + Retry)
   // and to the export gate. One generation, no separate editorial pass.
@@ -1230,7 +1230,7 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
             color: "#213428",
             fontFamily: "Didact Gothic, Century Gothic, sans-serif",
           }}>
-            Project Report
+            Technical Report
           </h1>
           {projectDetails && (
             <p style={{
@@ -1289,7 +1289,7 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
             {generationFailed ? (failedRetry ? 'Retry report' : panelOwnsExportFailure ? 'Report not stored' : 'Report unavailable')
               : exporting ? 'Storing report…' : publication.status === 'complete' ? 'Report stored'
               : isometricCaptureFailed ? 'Illustration needed'
-              : adiRunning ? 'Writing project summary…' : 'Preparing Project Report…'}
+              : adiRunning ? 'Writing project summary…' : 'Preparing Technical Report…'}
           </Button>
         </div>
         {reportReady && !exportIntegrity.ready && !exporting && !isometricCaptureFailed && (
@@ -1364,13 +1364,13 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
             boxShadow: "0 2px 12px rgba(0, 0, 0, 0.06)",
             border: "1px solid #DCDBD6",
           }}>
-            Open a project from the Room Designer to view its Project Report.
+            Open a project from the Room Designer to view its Technical Report.
           </div>
         ) : generationFailed && panelOwnsExportFailure ? null : generationFailed ? (
           <div className="client-report-screen-only">
             <ReportStatePanel
               state={REPORT_STATE.FAILED}
-              reportLabel="Project Report"
+              reportLabel="Technical Report"
               reason={failedReason}
               onReturn={handleBackToProject}
               onRetry={failedRetry}
@@ -1382,13 +1382,13 @@ function GenerateClientReport({ reportIntent, onStored, selection }) {
           <div className="client-report-screen-only">
             <ReportStatePanel
               state={REPORT_STATE.NOT_READY}
-              reportLabel="Project Report"
+              reportLabel="Technical Report"
               missing={readiness.missing}
               nextAction={readiness.nextAction}
               reason={readiness.reason}
               onReturn={handleBackToProject}
               onRetry={(assessmentIncomplete || publicationStale) ? handleUpdateProjectReport : undefined}
-              retryLabel={assessmentIncomplete ? "Complete Assessment" : "Update Project Report"}
+              retryLabel={assessmentIncomplete ? "Complete Assessment" : "Update Technical Report"}
               diagnostics={gateDiagnostics}
             />
           </div>

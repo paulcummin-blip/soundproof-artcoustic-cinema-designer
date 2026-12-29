@@ -36,7 +36,7 @@ export const ISSUED_DOCUMENT_TYPE = Object.freeze({
 });
 
 export const ISSUED_DOCUMENT_LABEL = Object.freeze({
-  [ISSUED_DOCUMENT_TYPE.PROJECT]: 'Project Report',
+  [ISSUED_DOCUMENT_TYPE.PROJECT]: 'Technical Report',
   [ISSUED_DOCUMENT_TYPE.VISUAL]: 'Visual Report',
   [ISSUED_DOCUMENT_TYPE.TECHNICAL]: 'Technical Report',
   [ISSUED_DOCUMENT_TYPE.SYSTEM_DESIGN_SUMMARY]: 'System Design Summary',

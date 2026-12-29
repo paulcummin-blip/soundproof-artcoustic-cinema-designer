@@ -141,7 +141,7 @@ export default function DesignReviewActions({ projectId, versionId = null, price
         }}
       >
         <Eye style={{ width: 16, height: 16, color: "#625143" }} />
-        Project Report
+        Technical Report
       </button>
 
       <DesignReviewTechnicalReportButton

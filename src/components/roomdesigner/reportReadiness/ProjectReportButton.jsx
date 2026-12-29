@@ -141,7 +141,7 @@ export default function ProjectReportButton({
               className="bg-[#213428] text-white hover:bg-[#3E4349]"
               onClick={() => { setOpen(false); onUpdate?.(); }}
             >
-              Update Project Report
+              Update Technical Report
             </Button>
             <Button
               size="sm"

@@ -256,7 +256,7 @@ export default function ReportHeader({
                         }}
                     >
                         <Eye className="w-4 h-4" style={{ color: "#625143", flexShrink: 0 }} />
-                        <span>Visual Report</span>
+                        <span>Technical Report</span>
                     </Button>
                 </div>
 

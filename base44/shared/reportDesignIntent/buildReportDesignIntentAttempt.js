@@ -136,7 +136,7 @@ export async function buildReportDesignIntentAttempt({
     return blocked(
       DESIGN_INTENT_ATTEMPT_BLOCK.NO_REPORT,
       409,
-      'The Project Report has not been generated for this version yet, so there is no frozen evidence to write from.',
+      'The Technical Report has not been generated for this version yet, so there is no frozen evidence to write from.',
       DESIGN_INTENT_REFUSAL.NO_EVIDENCE,
     );
   }

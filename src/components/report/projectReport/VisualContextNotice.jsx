@@ -70,7 +70,7 @@ const ACTION = {
 
 /** The invite, when this version has no images the writing could use yet. */
 const INVITE = [
-  'For a Project Report that reads like a room rather than a list of equipment, add your cinema renders and '
+  'For a Technical Report that reads like a room rather than a list of equipment, add your cinema renders and '
   + 'other room images to the Project Library before generating the report.',
   'ADI writing uses them as concept visuals only: they help it describe the cinema as a complete space the '
   + 'client can picture spending time in. They are never read as evidence of finishes, furniture, style or '

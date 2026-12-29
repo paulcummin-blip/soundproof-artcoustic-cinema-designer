@@ -60,10 +60,10 @@ export function assessOccurrence(row = {}) {
       return result('claim_support','The writer described a change without supporting citations.',
         'The change claim failed validation.', 'The record does not establish whether the change occurred.',
         'Compare the sentence with the cited evidence for each design.');
-    if (/stale Project Report\. The design changed after it was generated/i.test(detail))
+    if (/stale (?:Project|Technical) Report\. The design changed after it was generated/i.test(detail))
       return result('stale_report','The report predates a design change.', 'The report freshness check rejected its use.',
         'Which design change caused the mismatch is unknown.', 'Compare the saved design revision with the report snapshot.');
-    const missing = detail.match(/missing Project Report parameter (P\d{1,2}) in its evidence/i);
+    const missing = detail.match(/missing (?:Project|Technical) Report parameter (P\d{1,2}) in its evidence/i);
     if (missing) return result('missing_parameter','The report evidence lacks '+missing[1]+'.',
       'The required parameter was absent from the report.', 'This does not establish that the engineering calculation is missing.',
       'Compare the report snapshot with the published parameter record for the same design.');

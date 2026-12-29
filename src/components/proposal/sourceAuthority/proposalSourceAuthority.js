@@ -5,7 +5,7 @@
  * built from, where that report is generated, and the URL a blocked version is
  * sent to.
  *
- * Sound Proof has ONE report — the Project Report. It carries the visual and
+ * Sound Proof has ONE report — the Technical Report. It carries the visual and
  * technical content, the P1–P21 evidence, the drawings, the products and the
  * bass evidence, and it is the only report source a proposal is gated on.
  *
@@ -34,11 +34,11 @@ export const PROPOSAL_SOURCE_REPORT_ROUTE = Object.freeze({
 
 /** The blocking message, shown verbatim whenever a proposal cannot be generated. */
 export const PROPOSAL_SOURCE_REQUIRED_MESSAGE =
-  'Create the Project Report for every selected version before creating a proposal. This ensures the proposal uses the current project data and RP22 results.';
+  'Create the Technical Report for every selected version before creating a proposal. This ensures the proposal uses the current project data and RP22 results.';
 
 /** The one-line rule, for documentation and tests. */
 export const PROPOSAL_SOURCE_RULE =
-  'No current Project Report = no proposal.';
+  'No current Technical Report = no proposal.';
 
 /**
  * The report page URL for a blocked version, carrying the project and version so

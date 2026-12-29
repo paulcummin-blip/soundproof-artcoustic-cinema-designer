@@ -209,7 +209,7 @@ export function useProposalReadiness({ projectId = null, versionIds = [] } = {})
           // shared canonical selection rule reads.
           shared ? sharedDesigns.map(entry => entry.project) : runReadinessRead('project details', () => base44.entities.Project.filter({ id: projectId })),
           shared ? sharedDesigns.map(entry => entry.version) : runReadinessRead('design versions', () => base44.entities.ProjectVersion.filter({ project_id: projectId })),
-          shared ? sharedDesigns.flatMap(entry => entry.snapshots) : runReadinessRead('Project Report snapshot', () => base44.entities.ReportSnapshot.filter(
+          shared ? sharedDesigns.flatMap(entry => entry.snapshots) : runReadinessRead('Technical Report snapshot', () => base44.entities.ReportSnapshot.filter(
             { project_id: projectId, version_id: { $in: ids } },
             { sort: '-generated_at', limit: 200 },
           )),

@@ -1,13 +1,13 @@
 /**
  * Per-version proposal readiness — the PROJECT REPORT is the only report source.
  *
- * Sound Proof has ONE report: the Project Report. It already contains the visual
+ * Sound Proof has ONE report: the Technical Report. It already contains the visual
  * and technical content, P1–P21 evidence, the drawings, the products and the bass
  * evidence, and it carries the reportEvidence a proposal reads. The separate
  * Visual Report and Technical Report are retired as proposal prerequisites: they
  * never satisfy readiness, never block it and are never named here.
  *
- * A version is proposal-ready when its canonical Project Report:
+ * A version is proposal-ready when its canonical Technical Report:
  *   1. exists
  *   2. is Current for the version's current engineering/design authority
  *   3. carries reportEvidence
@@ -25,18 +25,18 @@ import { validateReportEvidence } from '../../../../shared/reportEvidenceComplet
 
 /** The readiness state of one cell, one version or the whole gate. */
 export const READINESS_STATE = Object.freeze({
-  /** The Project Report is current and proposal-ready. */
+  /** The Technical Report is current and proposal-ready. */
   CURRENT: 'current',
-  /** A Project Report exists, but the design has changed since it was created. */
+  /** A Technical Report exists, but the design has changed since it was created. */
   STALE: 'stale',
-  /** No Project Report exists for this version. */
+  /** No Technical Report exists for this version. */
   MISSING: 'missing',
   /**
-   * A Project Report exists, but its evidence/parity is not proposal-ready.
+   * A Technical Report exists, but its evidence/parity is not proposal-ready.
    * The report is not missing and must never be described as missing.
    */
   INCOMPLETE: 'incomplete',
-  /** The saved Project Report could not be read. */
+  /** The saved Technical Report could not be read. */
   UNAVAILABLE: 'unavailable',
   CHECKING: 'checking',
 });
@@ -57,7 +57,7 @@ export const READINESS_SOURCE = Object.freeze({
 });
 
 /** The report's own name, everywhere readiness states it. */
-export const READINESS_REPORT_LABEL = 'Project Report';
+export const READINESS_REPORT_LABEL = 'Technical Report';
 
 /**
  * Whether a message left on screen is a readiness verdict — a statement about the
@@ -72,7 +72,7 @@ export const READINESS_REPORT_LABEL = 'Project Report';
 export function isReadinessRefusalMessage(message) {
   const text = typeof message === 'string' ? message.trim() : '';
   if (!text) return false;
-  return text.includes(READINESS_REPORT_LABEL);
+  return text.includes(READINESS_REPORT_LABEL) || text.includes('Project Report');
 }
 
 /** The one table column. */
@@ -80,13 +80,13 @@ export const READINESS_COLUMNS = Object.freeze([
   { key: READINESS_SOURCE.PROJECT, label: READINESS_REPORT_LABEL },
 ]);
 
-/** Where the Project Report lives, and how it is opened or updated. */
+/** Where the Technical Report lives, and how it is opened or updated. */
 export const PROJECT_REPORT_ROUTE = '/RP22ClientReport';
 
 /** The one action a blocked version offers. */
 export const READINESS_ACTION = Object.freeze({
   CREATE_UPDATED_REPORT: 'Create Updated Report',
-  CREATE_PROJECT_REPORT: 'Create Project Report',
+  CREATE_PROJECT_REPORT: 'Create Technical Report',
 });
 
 /** The action a blocked state offers: create, or create an updated one. */
@@ -102,15 +102,15 @@ export const PROPOSAL_READINESS_TITLE = 'Version readiness';
 
 /** Shown once every selected version reads Current. */
 export const PROPOSAL_READINESS_READY_COPY =
-  'Every selected version has its current Project Report. '
+  'Every selected version has its current Technical Report. '
   + 'The proposal will be generated from these versions.';
 
 /** The one-line rule, for documentation and tests. */
 export const PROPOSAL_READINESS_RULE =
-  'Every selected version must have a current Project Report = the proposal can be generated.';
+  'Every selected version must have a current Technical Report = the proposal can be generated.';
 
 /** The generic blocking clause, when a report state states nothing more exact. */
-export const PROPOSAL_READINESS_BLOCK_FALLBACK = 'needs a current Project Report';
+export const PROPOSAL_READINESS_BLOCK_FALLBACK = 'needs a current Technical Report';
 
 /**
  * The published-engineering result states, as read from the version pointer.
@@ -203,7 +203,7 @@ export function versionDisplayName({ version_name: name = null, version_number: 
 }
 
 /**
- * One Project Report cell's state, from the saved report and the fingerprint
+ * One Technical Report cell's state, from the saved report and the fingerprint
  * comparison the report page itself uses.
  *
  * @returns {string} READINESS_STATE
@@ -223,7 +223,7 @@ export function resolveReportCellState({ hasSaved = false, snapshotStatus = null
 /**
  * The proposal evidence a saved report carries, and whether a proposal may read
  * it:
- *   'none'        no evidence stored at all — the Project Report is Incomplete
+ *   'none'        no evidence stored at all — the Technical Report is Incomplete
  *                 for proposal use until it is created again.
  *   'incomplete'  evidence stored, but its parity check failed or it is missing
  *                 required facts.
@@ -296,7 +296,7 @@ export function isSavedReportRestorable(snapshot) {
   return !!payload && typeof payload === 'object' && !Array.isArray(payload) && Object.keys(payload).length > 0;
 }
 
-/** One saved Project Report → its readiness cell. */
+/** One saved Technical Report → its readiness cell. */
 export function resolveSavedReportCell({
   saved = null,
   currentFingerprints = null,
@@ -305,7 +305,7 @@ export function resolveSavedReportCell({
   // this saved report WITHOUT the design changing.
   presentationOnlyMove = false,
 } = {}) {
-  // No saved Project Report for this version: genuinely Not generated.
+  // No saved Technical Report for this version: genuinely Not generated.
   if (!isSavedReportRestorable(saved)) {
     return buildReadinessCell({ state: READINESS_STATE.MISSING });
   }
@@ -345,7 +345,7 @@ export function resolveSavedReportCell({
   return buildReadinessCell({
     state: READINESS_STATE.INCOMPLETE,
     generatedAt: saved.generated_at || null,
-    reason: 'This Project Report needs to be completed before this version can be used in a proposal.',
+    reason: 'This Technical Report needs to be completed before this version can be used in a proposal.',
   });
 }
 
@@ -357,13 +357,13 @@ export function buildBlockingSentence({ versionName, project } = {}) {
   if (!project || project.current || project.checking) return null;
   switch (project.state) {
     case READINESS_STATE.MISSING:
-      return `${versionName} needs a Project Report.`;
+      return `${versionName} needs a Technical Report.`;
     case READINESS_STATE.STALE:
-      return `${versionName} needs an updated Project Report.`;
+      return `${versionName} needs an updated Technical Report.`;
     case READINESS_STATE.INCOMPLETE:
-      return `${versionName}'s Project Report needs to be completed before this version can be used in a proposal.`;
+      return `${versionName}'s Technical Report needs to be completed before this version can be used in a proposal.`;
     case READINESS_STATE.UNAVAILABLE:
-      return `${versionName}'s Project Report could not be read.`;
+      return `${versionName}'s Technical Report could not be read.`;
     default:
       return `${versionName} ${PROPOSAL_READINESS_BLOCK_FALLBACK}.`;
   }
@@ -386,14 +386,14 @@ export function buildVersionBlockers({ versionName, project }) {
 }
 
 /**
- * One version's readiness row: ONE gating source, the Project Report.
+ * One version's readiness row: ONE gating source, the Technical Report.
  *
  * The row also carries the version's equipment checklist (its stored Speaker
  * Design PDF), stated BESIDE the report. It is never one of the blockers and
- * never changes `ready`: the Project Report alone decides whether a proposal may
+ * never changes `ready`: the Technical Report alone decides whether a proposal may
  * be generated.
  *
- * @returns {Object} row — the saved version name, the Project Report cell, the
+ * @returns {Object} row — the saved version name, the Technical Report cell, the
  *   checklist cell, the blocking reason and the sentence.
  */
 export function resolveVersionReadinessRow({ versionId, versionName, versionNumber = null, cells = {} }) {
@@ -418,11 +418,11 @@ export function resolveVersionReadinessRow({ versionId, versionName, versionNumb
 }
 
 /**
- * The ONE per-version readiness rule, from the version's saved Project Report.
+ * The ONE per-version readiness rule, from the version's saved Technical Report.
  *
  * @param {Object} params
  * @param {Object|null} params.version              the ProjectVersion record
- * @param {Object|null} params.savedProjectReport   the canonical Project Report snapshot
+ * @param {Object|null} params.savedProjectReport   the canonical Technical Report snapshot
  * @param {Object|null} params.currentFingerprints  the version's current authority
  * @returns {Object} readiness row
  */
@@ -497,13 +497,13 @@ export function resolveProposalReadinessGate({
     detail: ready
       ? PROPOSAL_READINESS_READY_COPY
       : checking
-        ? 'Checking each selected version’s Project Report…'
-        : 'Create the Project Report named above for that version, then return to this step.',
+        ? 'Checking each selected version’s Technical Report…'
+        : 'Create the Technical Report named above for that version, then return to this step.',
   };
 }
 
 /**
- * The one action a blocked version offers: the Project Report route for that
+ * The one action a blocked version offers: the Technical Report route for that
  * project and version. An updated report is requested for a report the design
  * has moved past or that needs completing.
  */

@@ -1,9 +1,9 @@
 /**
  * projectReportIdentity.js
  * ------------------------
- * THE identity of the consolidated Project Report.
+ * THE identity of the consolidated Technical Report.
  *
- * The Project Report is its own document: one name, one report type, one issued
+ * The Technical Report is its own document: one name, one report type, one issued
  * document type, one cover title and one filename token, stated from this module
  * so the cover, the masthead, the browser title, the exported filename, the saved
  * report snapshot and the Project Library's issued-document record can never
@@ -11,7 +11,7 @@
  *
  * It is never the legacy "visual" report type: `LEGACY_VISUAL_REPORT_TYPE` exists
  * only so a caller can recognise and refuse the old identity — nothing in the app
- * may present the Project Report as a Visual Report.
+ * may present the Technical Report as a Visual Report.
  *
  * Pure module: no React, no DOM.
  */
@@ -21,7 +21,7 @@ import { ISSUED_DOCUMENT_TYPE } from '@/components/library/issuedDocument/issued
 import { REPORT_PDF_TYPE } from '@/components/report/reportPdfTitle';
 
 /** The document's name, everywhere it is stated. */
-export const PROJECT_REPORT_TITLE = 'Project Report';
+export const PROJECT_REPORT_TITLE = 'Technical Report';
 
 /** The saved report snapshot type this document writes. */
 export const PROJECT_REPORT_SNAPSHOT_TYPE = REPORT_SNAPSHOT_TYPE.PROJECT;

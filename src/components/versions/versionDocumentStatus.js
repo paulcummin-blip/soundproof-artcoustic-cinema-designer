@@ -2,10 +2,10 @@
  * versionDocumentStatus.js
  * ------------------------
  * Per-version document status for the Room Designer version switcher: for each
- * design version, whether its saved Project Report is current or needs
+ * design version, whether its saved Technical Report is current or needs
  * updating, and where its newest proposal stands.
  *
- * Sound Proof has ONE report: the Project Report (ReportSnapshot
+ * Sound Proof has ONE report: the Technical Report (ReportSnapshot
  * report_type 'project'). The legacy Visual and Technical reports are retired
  * as status sources and are never consulted here. This derivation therefore
  * uses the SAME canonical report and the SAME fingerprint status authority the
@@ -43,9 +43,9 @@ import { identifyDesignChanges } from '@/components/documentWorkflow/documentFre
 const REPORT_TYPES = ['project'];
 
 export const NO_REPORTS_LABEL = 'No report yet';
-export const CURRENT_REPORTS_LABEL = 'Project Report current';
-export const REPORTS_NEED_UPDATING_LABEL = 'Project Report needs updating';
-export const REPORTS_VERIFICATION_UNAVAILABLE_LABEL = 'Project Report verification unavailable';
+export const CURRENT_REPORTS_LABEL = 'Technical Report current';
+export const REPORTS_NEED_UPDATING_LABEL = 'Technical Report needs updating';
+export const REPORTS_VERIFICATION_UNAVAILABLE_LABEL = 'Technical Report verification unavailable';
 export const REPORT_STATE = Object.freeze({
   CURRENT: 'current',
   STALE: 'stale',
@@ -211,7 +211,7 @@ export function deriveVersionDocumentStatus({
     statusByVersionId.set(versionId, {
       reportsState,
       reportsGenerated: generated,
-      // The dealer's words: a version's Project Report is current, the design
+      // The dealer's words: a version's Technical Report is current, the design
       // has moved on and it needs updating, or its validity could not be
       // verified. No internal state name is rendered.
       reportsLabel: generated.length === 0

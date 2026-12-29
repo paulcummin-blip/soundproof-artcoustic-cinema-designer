@@ -1,6 +1,5 @@
-/** Isolated frozen fixtures for the legacy report-evidence reader acceptance tests.
- * No SDK connection or entity mutation; the stand-in client only reads local rows.
- * The legacy pair represents the current reader, not the consolidated readiness contract.
+/** Isolated frozen fixtures for the consolidated Technical Report reader.
+ * The stand-in client honours the same project, version and type filters as storage.
  */
 import { buildReportEvidence } from '@/components/report/reportEvidenceAuthority.js';
 
@@ -171,41 +170,25 @@ export const row = ({
   },
 });
 
-export const pair = ({
-  versionId = 'v4',
-  fingerprint = FINGERPRINT,
-  technical = {},
-  visual = {},
-  technicalEvidence,
-  visualEvidence,
-  technicalFrozen,
-  visualFrozen,
-  technicalStatus = 'current',
-} = {}) => [
-  row({
-    type: 'technical',
-    versionId,
-    fingerprint,
-    status: technicalStatus,
-    evidence: technicalEvidence === undefined ? EVIDENCE({ versionId, fingerprint, reportType: 'technical', ...technical }) : technicalEvidence,
-    frozen: technicalFrozen === undefined ? FROZEN({ versionId }) : technicalFrozen,
-  }),
-  row({
-    type: 'visual',
-    versionId,
-    fingerprint,
-    evidence: visualEvidence === undefined ? EVIDENCE({ versionId, fingerprint, reportType: 'visual' }) : visualEvidence,
-    frozen: visualFrozen === undefined ? FROZEN({ versionId }) : visualFrozen,
-  }),
-];
+export const consolidated = ({
+  versionId = 'v4', fingerprint = FINGERPRINT, parameters = {}, evidence, frozen, status = 'current',
+} = {}) => {
+  const stored = evidence === undefined ? EVIDENCE({ versionId, fingerprint, reportType: 'project', ...parameters }) : evidence;
+  const projectEvidence = stored && {
+    ...stored, report_type: 'project', identity: { ...stored.identity, report_type: 'project' },
+  };
+  return row({ type: 'project', versionId, fingerprint, status, evidence: projectEvidence,
+    frozen: frozen === undefined ? FROZEN({ versionId }) : frozen });
+};
 
 export const VERSION = (id = 'v4', published = FINGERPRINT) => ({
-  id,
+  id, project_id: PROJECT,
   version_number: id === 'v4' ? 4 : 1,
   version_name: `Level ${id === 'v4' ? 4 : 1} version`,
   published_fingerprint: published,
 });
 
 export const fakeEntities = (rows) => ({
-  ReportSnapshot: { filter: async (query) => ({ items: rows.filter((item) => item.version_id === query.version_id) }) },
+  ReportSnapshot: { filter: async (query) => ({ items: rows.filter((item) =>
+    Object.entries(query).every(([key, value]) => item[key] === value)) }) },
 });

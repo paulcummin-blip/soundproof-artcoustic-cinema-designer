@@ -67,7 +67,7 @@ export default function ReportDependencyChecker({
   engineeringSummary,
   bassPerformance,
   onOpenBassSimulation,
-  reportLabel = "Visual Report",
+  reportLabel = "Technical Report",
 }) {
   const [bassPending, setBassPending] = useState(false);
   const [elapsed, setElapsed] = useState(0);

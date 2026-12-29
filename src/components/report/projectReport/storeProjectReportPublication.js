@@ -230,7 +230,7 @@ export async function retryPublicationDocument({
 } = {}) {
   if (key === PUBLICATION_DOCUMENT.PROJECT_REPORT) {
     if (!reportIdentity?.documentType || !reportSnapshot?.nodeHtml) {
-      return { ok: false, error: 'The Project Report composition is no longer available.' };
+      return { ok: false, error: 'The Technical Report composition is no longer available.' };
     }
     const filename = reportIdentity.filename?.endsWith('.pdf') ? reportIdentity.filename : `${reportIdentity.filename || 'export'}.pdf`;
     const key = pendingExportKey({ projectId: reportIdentity.projectId, documentType: reportIdentity.documentType, filename });
