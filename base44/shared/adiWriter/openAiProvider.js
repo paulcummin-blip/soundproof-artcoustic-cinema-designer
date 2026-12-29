@@ -1,3 +1,5 @@
+import { readWriterLimit } from './writerLimitDiagnostics.js';
+
 /**
  * openAiProvider.js (shared)
  * --------------------------
@@ -294,7 +296,7 @@ export async function callOpenAiProvider({
   reasoningEffort = 'high',
   strictSchema = null,
   maxOutputTokens = OPENAI_MAX_OUTPUT_TOKENS,
-  imageUrls = [], store = undefined,
+  imageUrls = [], store = undefined, onLimit = null,
   timeoutMs = 240000,
 } = {}) {
   if (!hasOpenAiCredential(apiKey)) {
@@ -368,6 +370,10 @@ export async function callOpenAiProvider({
     };
 
     if (!response.ok) {
+      if (response.status === 429 && typeof onLimit === 'function') {
+        try { onLimit(readWriterLimit(response, payload, { prompt, imageUrls })); }
+        catch { /* Diagnostics never change the original failure. */ }
+      }
       const message = payload?.error?.message || `HTTP ${response.status}`;
       return outcome({
         error: cleanError(`${response.status}: ${message}`),
