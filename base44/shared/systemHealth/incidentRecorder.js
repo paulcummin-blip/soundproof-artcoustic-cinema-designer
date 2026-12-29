@@ -32,6 +32,7 @@ import { sanitiseActingUser } from './actingUserIdentity.js';
  * Backend-only: receives the service-role SDK client from the calling function.
  */
 
+import { writerIncidentFields } from '../adiWriter/writerLimitDiagnostics.js';
 import { computeIncidentFingerprint } from './incidentFingerprint.js';
 import { FAILURE_TYPE } from './incidentMessages.js';
 import { classifyCause, determineUserImpact, readOperationDiagnostics } from './incidentDiagnostics.js';
@@ -564,7 +565,7 @@ export async function recordProposalGenerationIncident(serviceClient, details) {
     component, operation, error_code: errorCode, severity,
     account_id, project_id, version_id, runtime_environment,
     error_detail, component_stack, page_path: '/ProposalCentre',
-    diagnostic_summary: diagnosticSummary,
+    ...writerIncidentFields(details.writer, diagnosticSummary),
     test_run_id, operation_id,
     user_blocked, workaround_available,
     cause_classification, cause_summary,
