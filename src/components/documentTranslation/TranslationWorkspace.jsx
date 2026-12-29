@@ -10,24 +10,6 @@ const quiet = 'min-h-11 text-sm font-semibold underline disabled:opacity-50';
 
 export default function TranslationWorkspace({ document, onDirty }) {
   const t = useDocumentTranslation(document);
-  const [evidence,setEvidence]=useState('');
-  const [running,setRunning]=useState(false);
-  const trial=async(inspect)=>{
-    setRunning(true);
-    try{
-      const part=(index,inspect)=>t.call('costTrial',{locale:t.language,passages:t.english,index,inspect});
-      const state=await part(0,true);
-      const show=r=>r.completed+' of '+r.parts+' parts · '+r.document.calls+' calls · '+r.document.input+' input and '+r.document.output+' output tokens · '+r.document.pence+'p for this document · '+r.combined.pence+'p combined';
-      setEvidence(show(state));
-      if(inspect||state.completed)return;
-      for(let i=0;i<state.parts;i++){
-        setEvidence(prev=>prev+' · Testing part '+(i+1));
-        const done=await part(i,false);
-        setEvidence(prev=>prev+' · '+done.count+' passages · '+done.totalIssues+' issues · '+done.issues.join(' ')+' · '+show(done));
-        if(done.completed!==i+1)break;
-      }
-    }catch(e){setEvidence(prev=>prev+' '+e.message);}finally{setRunning(false)}
-  };
   const [edits, setEdits] = useState({});
   const [comparison, setComparison] = useState(null);
   const [panel, setPanel] = useState(null);
@@ -71,9 +53,6 @@ export default function TranslationWorkspace({ document, onDirty }) {
             <p>Same wording in a new revision · {comparison.repeat.reused} approved passages reused · estimated {comparison.repeat.estimated_pence}p</p>
             <p>Similar new project · {comparison.similar.standard} standard passages reused · estimated {comparison.similar.estimated_pence}p</p>
             {comparison.cold && <p>Without approved wording · estimated {comparison.cold.estimated_pence}p{comparison.cold.estimated_pence > comparison.cold.limit_pence ? ' · above the 50p limit' : ''}</p>}
-            {approved && t.language==='da' && document.projectId==='6b316007e6f92d0fcf94ab4f' && <div>
-            <button disabled={running} className={quiet} onClick={()=>trial(true)}>Read QA usage</button> · <button disabled={running} className={quiet} onClick={()=>trial(false)}>Test remaining passages with Astra · 47.5p combined maximum</button>
-            <p>{evidence}</p></div>}
             <p>Based on this document and the current glossary. No writing request was sent.</p>
           </div>}
         </div>
