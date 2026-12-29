@@ -185,3 +185,17 @@ test('only exact approved print labels can transfer, never similar figures or fr
     locale:'da',revision:'one',terms:{},identities:[],user:{id:'owner'},items,referenceOnly:true});
   assert.deepEqual(matches,{0:'Række 1 - Plads 2',3:'RP22-parameter 3'});
 });
+
+test('a short final pair can be included without losing wording or changing narrative order',async()=>{
+  const {compactBatches}=await import('../base44/shared/international/documentTranslation/reuse.js');
+  const {planBatches}=await import('../base44/shared/international/documentTranslation/service.js');
+  const pack=items=>planBatches(Object.fromEntries(items.map(({id,english})=>[id,english])),[]);
+  const items=Array.from({length:75},(_,i)=>({id:'s'+i,english:i<34?'A paragraph '+String(i).padStart(2,'0')+'a'.repeat(105)+'.':'Table caption '+i}));
+  const before=pack(items);
+  assert.deepEqual(before.map(b=>b.length),[33,40,2]);
+  const after=compactBatches(before,pack);
+  assert.equal(after.length,2);
+  assert.ok(after.every(batch=>batch.length<=40 && batch.reduce((n,i)=>n+i.english.length,0)<=4000));
+  assert.deepEqual(after.flat().filter(i=>i.english.endsWith('.')),items.slice(0,34));
+  assert.deepEqual(new Map(after.flat().map(i=>[i.id,i.english])),new Map(items.map(i=>[i.id,i.english])));
+});

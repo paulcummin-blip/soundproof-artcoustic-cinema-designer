@@ -51,9 +51,9 @@ export default function TranslationWorkspace({ document, onDirty }) {
           {comparison && <div role="status">
             {comparison.existing && <p>Open this translation · 0p</p>}
             <p>Same wording in a new revision · {comparison.repeat.reused} approved passages reused · estimated {comparison.repeat.estimated_pence}p</p>
-            <p>Similar new project · {comparison.similar.standard} standard passages reused · estimated {comparison.similar.estimated_pence}p</p>
+            <p>Similar new project · {comparison.similar.standard} standard passages reused · {comparison.similar.batches} parts · estimated {comparison.similar.estimated_pence}p</p>
             {comparison.cold && <p>Without approved wording · estimated {comparison.cold.estimated_pence}p{comparison.cold.estimated_pence > comparison.cold.limit_pence ? ' · above the 50p limit' : ''}</p>}
-            <p>Based on this document and the current glossary. No writing request was sent.</p>
+            <p>Estimates include translation and review. Corrections may cost extra. This check is free.</p>
           </div>}
         </div>
       )}

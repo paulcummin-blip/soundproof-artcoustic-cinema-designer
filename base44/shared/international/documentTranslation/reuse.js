@@ -68,6 +68,29 @@ export function forecast(batches) {
     estimated_pence: Math.ceil((8*input+40*output)*0.783/10000)};
 }
 
+// Reuse can leave a handful of short captions in a final paid batch. Only move
+// independent captions, never split or reorder prose. The original IDs restore
+// the printed order. Accept a change only if it removes an entire round trip.
+export function compactBatches(groups, pack) {
+  if (groups.length < 2 || groups.length > 4) return groups;
+  const positions=new Map(groups.flat().map((item,index)=>[item.id,index]));
+  const short=i=>i.english.length<=60 && !/[.!?]$/.test(i.english.trim());
+  const candidate=pack(groups.flat().filter(i=>!short(i)));
+  if (candidate.length>=groups.length) return groups;
+  const captions=groups.flat().filter(short).sort((a,b)=>b.english.length-a.english.length);
+  for(const item of captions) {
+    // The original splitter accepted at most this many items and characters.
+    // Check the completed groups again against that splitter below.
+    const targets=candidate.filter(group=>group.length<40 && group.reduce((n,p)=>n+p.english.length,item.english.length)<=4000);
+    const best=targets.sort((a,b)=>a.length-b.length)[0];
+    if(best) best.push(item);
+    else candidate.push([item]);
+    if(candidate.length>=groups.length) return groups;
+  }
+  if(candidate.some(group=>pack(group).length!==1)) return groups;
+  return candidate.map(batch=>batch.sort((a,b)=>positions.get(a.id)-positions.get(b.id)));
+}
+
 export async function translationPlan({master, store, user, locale, revision, terms, identities, planBatches, readParts, referenceOnly=false}) {
   const initial=planBatches(master.sections,identities);
   const old=initial.length ? await readParts(master,initial.length) : [];
@@ -78,12 +101,23 @@ export async function translationPlan({master, store, user, locale, revision, te
   const pending=initial.flat().filter(i=>!matches[i.id]);
   const labels=pending.filter(i=>STANDARD_ENGLISH.has(i.english) && i.english.length<=40 && !/[0-9.!?]/.test(i.english));
   const pack=items=>planBatches(Object.fromEntries(items.map(i=>[i.id,i.english])),identities);
-  const batches=count && labels.length>=20
+  const priorBatches=count && labels.length>=20
     ? [...pack(labels),...pack(pending.filter(i=>!labels.includes(i)))]
     : count ? pack(pending) : initial;
-  const plan=await digest([master.revision,locale,revision,matches,batches.map(b=>b.map(i=>i.id))]);
-  const partMaster=count ? {...master,revision:plan} : master;
-  const parts=count && batches.length ? await readParts(partMaster,batches.length) : count?[]:old;
+  const key=groups=>digest([master.revision,locale,revision,matches,groups.map(b=>b.map(i=>i.id))]);
+  let batches=priorBatches;
+  let plan=await key(batches);
+  let partMaster=count ? {...master,revision:plan} : master;
+  let parts=count && batches.length ? await readParts(partMaster,batches.length) : count?[]:old;
+  if(count && !parts.some(Boolean) && batches.length>1) {
+    const compact=compactBatches(batches,pack);
+    if(compact.length<batches.length) {
+      batches=compact;
+      plan=await key(batches);
+      partMaster={...master,revision:plan};
+      parts=await readParts(partMaster,batches.length);
+    }
+  }
   return {matches,partMaster,parts,batches,plan,cost:{...forecast(batches.filter((b,i)=>!parts[i])),
     reused:count,standard:initial.flat().filter(i=>matches[i.id] && isStandard(i.english)).length,
     completed:parts.filter(Boolean).length, limit_pence:50}};
