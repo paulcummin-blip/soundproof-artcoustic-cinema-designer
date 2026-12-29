@@ -1,1 +1,1 @@
-export * from '../base44/shared/subwooferBassCapabilities.js';
+export { SUBWOOFER_BASS_CAPABILITIES } from "./bassPlacement/stage1/stage1FamilyRegistry.js";

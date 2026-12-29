@@ -1,1 +1,1 @@
-export * from '../base44/shared/modelKeyNormaliser.js';
+export { normaliseModelKey, canonicalProductId, hasLegacySurroundSuffix, canonicaliseRoleModelMap } from "./bassPlacement/stage1/stage1FamilyRegistry.js";
