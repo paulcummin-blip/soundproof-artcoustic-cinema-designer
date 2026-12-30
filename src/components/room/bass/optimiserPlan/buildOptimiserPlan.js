@@ -105,7 +105,7 @@ function combinedTuning(result, instances) {
   });
 }
 
-function placementChanges({ positionResult, instances }) {
+function placementChanges({ positionResult, instances, lateralSymmetryVerified }) {
   const coordinates = positionResult?.positionCoordinates || positionResult?.coordinates;
   if (!Array.isArray(coordinates) || coordinates.length === 0) return [];
   const active = activeInstances(instances);
@@ -121,7 +121,7 @@ function placementChanges({ positionResult, instances }) {
     const dx = toX - fromX;
     const dy = toY - fromY;
     const distanceM = Math.sqrt(dx * dx + dy * dy);
-    if (distanceM < 0.01) return; // no movement — not a change
+    if (distanceM < (lateralSymmetryVerified ? 1e-9 : 0.01)) return;
     changes.push({
       lever: OPTIMISER_LEVER.PLACEMENT,
       subId: instance.id,
@@ -390,13 +390,15 @@ export function buildOptimiserPlan({
   const levers = {};
 
   if (positionResult) {
-    const changes = placementChanges({ positionResult, instances });
+    const lateralSymmetryVerified = positionResult.lateralSymmetryVerified === true;
+    const changes = placementChanges({ positionResult, instances, lateralSymmetryVerified });
     if (changes.length > 0) {
       // Stated with the layout's own quantities — one front subwoofer is never
       // called "front subs".
       const move = describePlacementMove({
         changes,
         roomDims,
+        lateralSymmetryVerified,
         layoutCounts: subwooferGroupCounts(instances, roomDims),
       });
       levers[OPTIMISER_LEVER.PLACEMENT] = {
@@ -419,6 +421,7 @@ export function buildOptimiserPlan({
         // The physical move in installer words — the designer never leads with
         // coordinates.
         movementLabel: move?.movementLabel || null,
+        lateralSymmetryVerified,
       };
     }
   }

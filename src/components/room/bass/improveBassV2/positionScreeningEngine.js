@@ -138,7 +138,7 @@ function buildZeroTuningSources(positions, bottomHeightM, subHeightM) {
   return positions.map((pos, i) => ({
     x: Number(pos.x),
     y: Number(pos.y),
-    z,
+    z: Number.isFinite(pos.z) ? pos.z : z,
     tuning: { delayMs: 0, gainDb: 0, polarity: 0 },
     sourceCurve: FLAT_SOURCE_CURVE,
   }));

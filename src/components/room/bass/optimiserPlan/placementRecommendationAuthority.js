@@ -141,12 +141,14 @@ export function resolvePlacementGate({
     changes: lever.changes || [],
     roomDims,
     layoutCounts: counts,
+    lateralSymmetryVerified: lever.lateralSymmetryVerified === true,
   });
   const verdict = assessPlacementPlausibility({
     effect: lever.effect || null,
     baseline: planView?.baseline || null,
     move,
     layoutCounts: counts,
+    lateralSymmetryVerified: lever.lateralSymmetryVerified === true,
     seats: seats || lever.seats || lever.effect?.seats || null,
     baselineSeats: baselineSeats || planView?.baseline?.seats || null,
   });

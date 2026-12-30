@@ -307,6 +307,7 @@ export function resolveOptimiserPlanStatus({
         practical: lever.practical ?? null,
         theoreticalReason: lever.theoreticalReason || null,
         movementLabel: lever.movementLabel || null,
+        lateralSymmetryVerified: lever.lateralSymmetryVerified === true,
         disabled,
         state,
         stateLabel: OPTIMISER_LEVER_STATE_LABEL[state] || state,
@@ -357,8 +358,9 @@ export function resolveOptimiserPlanStatus({
       const plausibility = assessPlacementPlausibility({
         effect: lever.effect || null,
         baseline: plan.baseline || null,
-        move: describePlacementMove({ changes: lever.changes || [], layoutCounts: counts }),
+        move: describePlacementMove({ changes: lever.changes || [], layoutCounts: counts, lateralSymmetryVerified: lever.lateralSymmetryVerified }),
         layoutCounts: counts,
+        lateralSymmetryVerified: lever.lateralSymmetryVerified,
       });
       if (plausibility.credibility !== PLACEMENT_CREDIBILITY.APPROVED) {
         lever.plausibility = {

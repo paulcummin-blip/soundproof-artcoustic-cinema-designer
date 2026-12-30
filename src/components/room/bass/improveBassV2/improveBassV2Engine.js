@@ -76,6 +76,8 @@ import {
 import { buildOptimisationDiagnosticsReport, logOptimisationDiagnosticsReport } from "./optimisationDiagnosticsReport.js";
 import { runCombinedOptimisation, identifyBestPositionCandidate } from "./combinedOptimisationSearch.js";
 import { runCoordinatedPhysicalSearch } from "./coordinatedPhysicalSearch.js";
+import { allowsAutomaticPlacement, automaticPositionPhases, requiresLateralSymmetry } from './lateralPlacementPolicy.js';
+import { eligibleCrossQuantityPlacements } from './eligibleCrossQuantityPlacements.js';
 import { enrichCoordinatedDiagnosticsWithEvaluations } from "./coordinatedDiagnosticsEnrichment.js";
 import { setCombinedResult } from "./improveBassV2Store.js";
 import { computeProxyCandidateMetrics, promoteProxyChallengers } from "./proxyCandidateMetrics.js";
@@ -84,7 +86,6 @@ import { buildCandidateLedger, buildProxyIndex } from "./candidateLedger.js";
 import {
   buildCandidateDesignContext,
   validationContextForCandidate,
-  MAX_CROSS_QUANTITY_CANDIDATES_PER_QUANTITY,
 } from "./candidateDesignContext.js";
 import { createCrossQuantityAuditTrail } from "./crossQuantityAuditTrail.js";
 import { V2_ENGINE_REVISION } from "./v2EngineRevision.js";
@@ -268,7 +269,8 @@ export function gatherCandidates({
   const groups = activeInstanceGroups(subwooferInstances);
 
   for (const finalist of stage2Finalists) {
-    if (isSamePlacement(finalist, currentFinalist, roomDims)) continue;
+    if (!allowsAutomaticPlacement(finalist.coordinates, roomDims, quantity) ||
+        isSamePlacement(finalist, currentFinalist, roomDims)) continue;
     // PRACTICAL PLACEMENT CONSTRAINT: only positions a cinema installer would
     // build enter the default search pool — each subwoofer on its own front or
     // rear wall. Theoretical positions (mid-room, side-wall midpoints, the
@@ -304,10 +306,9 @@ export function gatherCandidates({
   // main-thread binding and validation work with a different quantity.
   for (const crossQty of crossQuantityQuantities) {
     if (!Number.isFinite(Number(crossQty)) || crossQty <= 0 || crossQty === quantity) continue;
-    const crossFinalists = extractStage2Finalists(stage2Result, crossQty, roomDims);
-    const bounded = crossFinalists.filter(f => Number(crossQty) !== 4 ||
-      classifyPlacementPracticality({ coordinates: f.coordinates, roomDims }).practical)
-      .slice(0, MAX_CROSS_QUANTITY_CANDIDATES_PER_QUANTITY);
+    const bounded = eligibleCrossQuantityPlacements({ finalists: extractStage2Finalists(stage2Result, crossQty, roomDims),
+      quantity: crossQty, roomDims, selectedSubModel, subwooferBottomHeightM, seatingPositions, rspPosition,
+      frontOrientation, rearOrientation });
     for (const finalist of bounded) {
       const designContext = buildCandidateDesignContext({
         finalistId: finalist.id,
@@ -325,7 +326,7 @@ export function gatherCandidates({
         id: finalist.id,
         finalist,
         isCurrent: false,
-        rawTransfer: cached || null,
+        rawTransfer: requiresLateralSymmetry(crossQty) ? null : cached || null,
         practicality: PLACEMENT_PRACTICALITY.PRACTICAL,
         designContext,
       });
@@ -1451,7 +1452,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
         projectId, versionId, subwooferInstances, roomDims, stage2Result, placementFingerprint,
         crossQuantityQuantities,
         selectedSubModel, subwooferBottomHeightM, frontOrientation, rearOrientation,
-        seatingPositions, rspPosition,
+        seatingPositions: placementGate ? seatingPositions : null, rspPosition,
         crossover: integrationContext?.crossover || null,
         autoAlignEnabled: true,
       })
@@ -1623,9 +1624,8 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
     const attemptedConfirmationIds=new Set();
 
     // ── Stage 11B: Iterative position escalation ────────────────────────
-    // Symmetric → confirm → test materiality → only if not material:
-    // Asymmetric pair → confirm → test → only if not material:
-    // Individual → confirm → final winner selection.
+    // Two/four sources search only mirrored placements. Other quantities
+    // retain the existing ordered escalation and materiality stops.
     //
     // Each phase generates many candidates, fast-screens them, and promotes
     // only 2-3 into the expensive V2 pipeline. The funnel ensures
@@ -1646,6 +1646,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
       };
     } catch { /* registry lookup failed — use defaults */ }
 
+    const activeInstances = (subwooferInstances || []).filter(instance => instance.enabled !== false);
     const currentPositions = (snapshot.positions || []).map((p, index) => ({
       x: p.x,
       y: p.y,
@@ -1653,7 +1654,9 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
       // The installed model travels with the position, so the pair authority used
       // by the three-source placement search applies the same same-model rule the
       // grouping authority applies.
-      model: (snapshot.allInstances || []).filter((instance) => instance?.enabled !== false)[index]?.model || null,
+      model: snapshot.models[index] || null,
+      bottomHeightM: snapshot.bottomHeightM[index],
+      orientation: activeInstances[index]?.orientation,
     }));
     const currentGroups = activeInstanceGroups(subwooferInstances);
 
@@ -1663,7 +1666,8 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
       { name: "individual", label: "Testing final position options", confirmLabel: "Confirming final solution" },
     ];
 
-    for (const escPhase of escalationPhases) {
+    const activePositionPhases = automaticPositionPhases(currentPositions.length);
+    for (const escPhase of escalationPhases.filter(p => activePositionPhases.includes(p.name))) {
       // Placement gate: skip the entire physical escalation when the gate is
       // closed (electronics incomplete or any escalation metric already above
       // L1). The break exits the phase loop before any candidate generation.
@@ -1683,6 +1687,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
         phaseResult = runPositionScreenPhase(
           escPhase.name, currentPositions, roomDims, cabinetDims,
           seatingPositions, rspPosition, subwooferBottomHeightM, currentGroups,
+          { model: selectedSubModel, frontOrientation, rearOrientation },
         );
       } catch (err) {
         if (isFatalLifecycleError(err)) throw err;
@@ -1715,7 +1720,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
         1, 1);
       await yieldToUI();
 
-      if (phaseResult.promoted.length === 0) continue;
+      if (phaseResult.promoted.length === 0 && (escPhase.name !== 'symmetric' || allCandidates.length === 0)) continue;
 
       // ── Compute raw transfers for promoted local candidates (worker)
       for (const c of phaseResult.promoted) {
@@ -1803,9 +1808,11 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
         try {
           if (result) {
             const candidate=newPromoted[i];
+            if (!allowsAutomaticPlacement(result.coordinates, roomDims, candidate.finalist.sources.length)) continue;
             const bound=bindConfirmation(result,option?.tuning,candidate,"position");
             Object.assign(bound,{isPositionCandidate:true,positionPhase:candidate.phase,
-              movementDescription:candidate.movement,positionCoordinates:candidate.coordinates || result.coordinates,
+               lateralSymmetryVerified: requiresLateralSymmetry(candidate.finalist.sources.length),
+               movementDescription:candidate.movement,positionCoordinates:candidate.coordinates || result.coordinates,
               candidateOrigin:candidate.candidateOrigin || "global-placement"});
             if (optionIndex > 0) bound.candidateId = String(candidate.id || "position") + "::alt" + optionIndex;
             const check=validateCandidateForRun(bound,validationContextForCandidate(candidate,validationContext));
@@ -2178,10 +2185,12 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
         const coordinatedCrossQtyFinalists = {};
         for (const qty of [1, 2, 4]) {
           if (qty === installedQty) continue;
-          const finalists = extractStage2Finalists(stage2Result, qty, roomDims);
-          if (finalists.length > 0) {
-            coordinatedCrossQtyFinalists[qty] = finalists.slice(0, MAX_CROSS_QUANTITY_CANDIDATES_PER_QUANTITY);
-          }
+          const gathered = placementGate && crossQuantityQuantities.includes(qty)
+            ? allCandidates.filter(c => c.designContext?.quantity === qty).map(c => c.finalist)
+            : eligibleCrossQuantityPlacements({ finalists: extractStage2Finalists(stage2Result, qty, roomDims),
+              quantity: qty, roomDims, selectedSubModel, subwooferBottomHeightM, seatingPositions, rspPosition,
+              frontOrientation, rearOrientation });
+          if (gathered.length) coordinatedCrossQtyFinalists[qty] = gathered;
         }
         const coordinatedCtx = {
           worker, confirmationPool, controller, isCancelled: () => isCancelled(), isStale, metrics,
@@ -2361,7 +2370,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
     selection.electronicConfirmationLedger = buildElectronicConfirmationLedger(selection);
 
     // Stage 11B: Build per-phase exhaustion state from the unified winner
-    const positionOpt = buildPositionOptimisationState(phasesRun, funnel, existingAuthority, selection.winner, theoreticalExcluded);
+    const positionOpt = buildPositionOptimisationState(phasesRun, funnel, existingAuthority, selection.winner, theoreticalExcluded, currentPositions.length);
     if (evaluationIssues.length || calibrationDiagnostics.status === "incomplete") positionOpt.subOptimisationExhausted=false;
     selection.evaluationCounts={calibration:calibrationDiagnostics,...funnel};
     materialSubImprovementFound = positionOpt.materialSubImprovementFound;

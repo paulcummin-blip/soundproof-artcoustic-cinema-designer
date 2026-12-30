@@ -17,4 +17,4 @@
  * stages, runtime identity) changes. Read by V2RuntimeMetrics.toReport() and
  * attached to run results and persisted evidence.
  */
-export const V2_ENGINE_REVISION = "phase9b-observability-v1";
+export const V2_ENGINE_REVISION = "improve-bass-lateral-placement-v1";

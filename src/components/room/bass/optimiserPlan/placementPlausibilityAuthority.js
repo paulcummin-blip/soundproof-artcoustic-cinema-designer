@@ -260,6 +260,7 @@ export function assessPlacementPlausibility({
   layoutCounts = null,
   seats = null,
   baselineSeats = null,
+  lateralSymmetryVerified = false,
 } = {}) {
   const p20Delta = num(effect?.p20DeltaDb);
   const p19Delta = num(effect?.p19DeltaDb);
@@ -267,8 +268,10 @@ export function assessPlacementPlausibility({
   const improvementText = improvementDb != null && improvementDb > 0 ? deltaText(improvementDb) : null;
 
   const plausible = move ? move.practical !== false : true;
-  const unambiguous = move ? move.unambiguous !== false : true;
-  const symmetry = assessSymmetry({ move, layoutCounts });
+  // An exact, evaluated mirrored destination supersedes inferences from
+  // the number or direction of moves on each wall, not any acoustic check.
+  const unambiguous = lateralSymmetryVerified || move?.unambiguous !== false;
+  const symmetry = lateralSymmetryVerified ? { ok: true, code: null } : assessSymmetry({ move, layoutCounts });
   const damages = assessDamage({ effect, baseline, seats, baselineSeats, improvementDb });
 
   const base = {

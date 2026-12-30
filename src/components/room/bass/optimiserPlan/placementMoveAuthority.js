@@ -208,7 +208,7 @@ function listText(items) {
  *   { practical, theoreticalReason, movementLabel, wallStatement, movementMm, moves,
  *     movesByGroup, unambiguous }
  */
-export function describePlacementMove({ changes = [], roomDims = null, layoutCounts = null } = {}) {
+export function describePlacementMove({ changes = [], roomDims = null, layoutCounts = null, lateralSymmetryVerified = false } = {}) {
   const rows = (Array.isArray(changes) ? changes : [])
     .map((change) => {
       const fromX = num(change?.fromX);
@@ -271,9 +271,11 @@ export function describePlacementMove({ changes = [], roomDims = null, layoutCou
       : centre != null ? "toward the centre of the room" : "along the wall";
   const distancePhrase = movementMm != null ? `approximately ${activeLengthMm(movementMm)} ` : "";
 
-  const movementLabel = wallPhrase
-    ? `Move ${wallPhrase} — ${distancePhrase}${directionPhrase}.`
-    : `Move the subwoofers — ${distancePhrase}${directionPhrase}.`;
+  const movementLabel = lateralSymmetryVerified
+    ? `Move ${orderedGroups(rows).map(group => groupNoun(group, layoutCounts)).join(' and ')} to the evaluated positions.`
+    : wallPhrase
+      ? `Move ${wallPhrase} — ${distancePhrase}${directionPhrase}.`
+      : `Move the subwoofers — ${distancePhrase}${directionPhrase}.`;
 
   // ── The move as the designer has to carry it out ──
   // One entry per wall group: which subwoofers move, where they are now, where

@@ -28,6 +28,8 @@ import {
   splitPracticalCandidates,
 } from "./positionCandidateGenerator.js";
 import { generatePracticalWallLadderCandidates } from "./practicalWallSearch.js";
+import { allowsAutomaticPlacement, automaticPositionPhases, requiresLateralSymmetry } from './lateralPlacementPolicy.js';
+import { generateMirroredWallCandidates } from './mirroredPlacementCandidates.js';
 import {
   generateTriadSymmetricCandidates,
   generateTriadAsymmetricCandidates,
@@ -48,7 +50,7 @@ const MAX_PROMOTED_PER_PHASE = 3;
  * Run one position search phase: generate → screen → promote.
  * Returns only the 2-3 promoted candidates plus funnel metrics.
  */
-export function runPositionScreenPhase(phase, currentPositions, roomDims, cabinetDims, seatingPositions, rspPosition, subwooferBottomHeightM, groups = []) {
+export function runPositionScreenPhase(phase, currentPositions, roomDims, cabinetDims, seatingPositions, rspPosition, subwooferBottomHeightM, groups = [], mounts = {}) {
   const screeningPhysics = { qStrategy: "ab_corrected" };
   const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
 
@@ -57,7 +59,10 @@ export function runPositionScreenPhase(phase, currentPositions, roomDims, cabine
   // come from the three-source practical generators, which move the installed
   // pair as ONE variable while writing all three coordinates explicitly.
   const isTriad = currentPositions.length === 3;
-  if (phase === "symmetric") {
+  if (requiresLateralSymmetry(currentPositions.length)) {
+    if (phase === 'symmetric') candidates = generateMirroredWallCandidates({ currentPositions, roomDims, groups, cabinetDims,
+      rspPosition, bottomHeight: subwooferBottomHeightM, mounts });
+  } else if (phase === "symmetric") {
     // Local refinement around the current positions PLUS the practical wall
     // ladder (horizontal positions along each subwoofer's own wall, centre →
     // quarter → third → near-corner).
@@ -87,7 +92,8 @@ export function runPositionScreenPhase(phase, currentPositions, roomDims, cabine
   // from a group label or allow one bad row to poison the whole family.
   const expectedSourceCount = currentPositions.length;
   const completeCandidates = candidates.filter(
-    (candidate) => hasCompletePhysicalGeometry(candidate, expectedSourceCount),
+    (candidate) => hasCompletePhysicalGeometry(candidate, expectedSourceCount) &&
+      allowsAutomaticPlacement(candidate.coordinates, roomDims, expectedSourceCount),
   );
   const geometryRejected = candidates.length - completeCandidates.length;
 
@@ -219,7 +225,7 @@ export function checkPhaseMateriality(confirmedResults, existingAuthority) {
 /**
  * Build the detailed per-phase exhaustion state for the selection.
  */
-export function buildPositionOptimisationState(phasesRun, funnel, existingAuthority, finalWinner, theoreticalExcluded = []) {
+export function buildPositionOptimisationState(phasesRun, funnel, existingAuthority, finalWinner, theoreticalExcluded = [], quantity) {
   const state = {
     attempted: phasesRun.length > 0,
     symmetric: {
@@ -267,10 +273,8 @@ export function buildPositionOptimisationState(phasesRun, funnel, existingAuthor
 
   // Exhaustion: all attempted phases are exhausted AND no material improvement
   // If a material symmetric winner stopped escalation, that is NOT "exhausted"
-  const allAttemptedExhausted =
-    state.symmetric.attempted && state.symmetric.exhausted &&
-    state.asymmetricPair.attempted && state.asymmetricPair.exhausted &&
-    state.individual.attempted && state.individual.exhausted;
+  const phaseStates = { symmetric: state.symmetric, 'asymmetric-pair': state.asymmetricPair, individual: state.individual };
+  const allAttemptedExhausted = automaticPositionPhases(quantity).every(p => phaseStates[p].exhausted);
 
   state.subOptimisationExhausted = allAttemptedExhausted && !state.materialSubImprovementFound;
 

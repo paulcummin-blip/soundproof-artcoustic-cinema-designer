@@ -24,7 +24,7 @@ import { normaliseWallGroup, isInstalledOnPracticalWall } from "../best-layout/p
 const MID_FRACTION = 0.5;
 
 /** Mirrored pair offsets from the room centreline (fraction of room width). */
-const PAIR_OFFSETS = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4];
+export const PAIR_OFFSETS = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4];
 
 /** Single-subwoofer positions along its own wall. */
 const SINGLE_FRACTIONS = [0.5, 0.25, 0.75, 0.333, 0.667, 0.15, 0.85, 0.1, 0.9];

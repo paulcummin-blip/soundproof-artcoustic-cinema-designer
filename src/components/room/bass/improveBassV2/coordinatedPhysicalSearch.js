@@ -52,6 +52,7 @@
 
 import { runInWorker } from "./improveBassV2WorkerLifecycle.js";
 import { runPositionScreenPhase } from "./improveBassV2Escalation.js";
+import { allowsAutomaticPlacement, automaticPositionPhases } from './lateralPlacementPolicy.js';
 import { generateSeatingCandidates } from "./seatingPositionSearch.js";
 import { computeProxyCandidateMetrics } from "./proxyCandidateMetrics.js";
 import { isSamePlacement } from "./improveBassV2Engine.js";
@@ -214,7 +215,7 @@ export async function runCoordinatedPhysicalSearch(ctx) {
     subwooferInstances, roomDims, selectedSubModel,
     seatingPositions, rspPosition, subwooferBottomHeightM,
     currentFinalist,
-    crossQuantityFinalists,
+    crossQuantityFinalists, frontOrientation, rearOrientation,
     installedQuantity: diagnostics.installedQuantity,
     supportedQuantities: COORDINATED_SUPPORTED_QUANTITIES,
   });
@@ -327,6 +328,7 @@ export async function runCoordinatedPhysicalSearch(ctx) {
     for (let oi = 0; oi < perOffset.length; oi++) {
       const entry = perOffset[oi];
       const rawTransfer = entry?.rawTransfer;
+      if (rawTransfer && !allowsAutomaticPlacement(rawTransfer.coordinates || rawTransfer.sources, roomDims, placement.quantity)) continue;
       const offsetMm = entry?.offsetMm ?? seatingStates[oi]?.offsetMm;
       const movedSeats = seatingStates[oi]?.seatingPositions || [];
       if (!rawTransfer?.perSourcePerSeatComplexTransfers?.length) {
@@ -607,7 +609,7 @@ function gatherDiversePlacements({
   subwooferInstances, roomDims, selectedSubModel,
   seatingPositions, rspPosition, subwooferBottomHeightM,
   currentFinalist,
-  crossQuantityFinalists = {},
+  crossQuantityFinalists = {}, frontOrientation, rearOrientation,
   installedQuantity = null,
   supportedQuantities = [1, 2, 4],
 }) {
@@ -617,6 +619,8 @@ function gatherDiversePlacements({
     y: Number(p.position?.y) || 0,
     sourceId: p.id || null,
     model: p.model || null,
+    bottomHeightM: p.bottomHeightM,
+    orientation: p.orientation,
   }));
   const groups = activeInstances.map((i) => i?.legacyGroup || null);
 
@@ -645,13 +649,14 @@ function gatherDiversePlacements({
   // quantities by the selection policy.
   let generated = 0;
   if (installedQty > 0) {
-    const phases = ["symmetric", "asymmetric-pair", "individual"];
+    const phases = automaticPositionPhases(installedQty);
     for (const phase of phases) {
       let phaseResult;
       try {
         phaseResult = runPositionScreenPhase(
           phase, currentPositions, roomDims, cabinetDims,
           seatingPositions, rspPosition, subwooferBottomHeightM, groups,
+          { model: selectedSubModel, frontOrientation, rearOrientation },
         );
       } catch {
         continue;
@@ -686,7 +691,7 @@ function gatherDiversePlacements({
       ? crossQuantityFinalists[qty]
       : [];
     for (const finalist of finalists) {
-      if (!finalist?.sources?.length) continue;
+      if (!finalist?.sources?.length || !allowsAutomaticPlacement(finalist.coordinates, roomDims, qty)) continue;
       const key = coordKey(finalist, roomDims);
       // Dedup within this bucket and against the installed bucket.
       if (buckets[qty].some((p) => p._coordKey === key)) continue;

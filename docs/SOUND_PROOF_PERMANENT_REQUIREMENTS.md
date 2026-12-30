@@ -1511,6 +1511,7 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 - The Bass Seating Guide, Room Mode Optimiser, product assessment and Apply use the same front and rear heights, so assessed, applied, saved and reopened arrangements agree. Existing subwoofers keep their own height; new ones take the assessed height for the wall they stand on.
 - One authority: `src/components/utils/subwooferMounting.js`.
 - **Enforced by** `test/seat10h-installation.test.mjs` and `test/seat10h-height-consistency.test.mjs`.
+- Improve Bass automatic placement candidates for two or four subwoofers are mirrored about the room centreline in plan from generation and refinement through admission and confirmation. Front and rear arrangements remain independent; evaluate all feasible standard combinations, including front quarter-width with rear corners. Single-sub placement may be asymmetric. Keep each installed cabinet's mounting height, the existing physical constraints, unrestricted manual placement and assessment, and the existing Starting Layout and Bass Seating Guide controls. Authority: `improveBassV2/lateralPlacementPolicy.js` and `improveBassV2/mirroredPlacementCandidates.js`.
 
 ## 25. Direct movement of seats and subwoofers (SEAT-10K, 27 December 2026)
 
