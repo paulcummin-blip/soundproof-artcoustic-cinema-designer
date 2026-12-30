@@ -6,7 +6,6 @@ const sameSeat = (a, b) => a != null && b != null && String(a) === String(b);
 
 export default function RvSeatLayer({
   seatingPositions,
-  modeField,
   toPx,
   scale,
   exportMode,
@@ -63,7 +62,7 @@ export default function RvSeatLayer({
 
   return (
     <g className="seats-layer" style={{ pointerEvents: 'auto' }}>
-      {seatingPositions.map((seat, index) => {
+      {seatingPositions.map((seat) => {
         // accept either { x, y } or { position: { x, y } }
         const xM = Number(
           seat.x ??
@@ -77,12 +76,10 @@ export default function RvSeatLayer({
         );
 
         const [seatX, seatY] = toPx(xM, yM);
-        const inRed = modeField?.[index] >= 9; // Significant cancellation, not raw dB.
         const isPinned = hudPinnedSeatId === seat.id;
         const isSelected = sameSeat(selectedSeatId, seat.id);
         const isDimensional = sameSeat(dimensionSeatId, seat.id);
-        // The outline states seat priority only; the Bass Seating Guide states
-        // acoustic suitability through the fill only, so neither alters the other.
+        // Bass cancellation is shown by the background overlay only.
         const isPrimary = resolveSeatPriority(seat) === PRIMARY;
 
         const hitTargetProps = hasSeatGesture
@@ -145,7 +142,7 @@ export default function RvSeatLayer({
               cy={seatY}
               rx={RX_M * scale}
               ry={RY_M * scale}
-              fill={inRed ? '#92132C' : isSelected ? 'rgba(33,52,40,0.10)' : 'rgba(0,0,0,0)'}
+              fill={isSelected ? 'rgba(33,52,40,0.10)' : 'rgba(0,0,0,0)'}
               pointerEvents="none"
               stroke={isSelected ? '#213428' : isPrimary ? '#1B1A1A' : '#8A8A87'}
               strokeWidth={isPrimary || isPinned || isSelected ? 2 : 1}

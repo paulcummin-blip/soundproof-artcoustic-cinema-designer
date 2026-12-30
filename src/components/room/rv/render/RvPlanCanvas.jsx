@@ -657,7 +657,7 @@ export default function RvPlanCanvas({
             />
 
             {/* Layer 9: Draggable Seating Positions */}
-            <RvSeatLayer seatingPositions={seatsLive} modeField={guide?.depths} toPx={toPx} scale={scale} exportMode={exportMode} speakerPositionsView={speakerPositionsView} rowFrontWallLabelSeatIds={rowFrontWallLabelSeatIds} rowDistanceLabelSeatIds={rowDistanceLabelSeatIds} _overlays={_overlays} hudPinnedSeatId={hudPinnedSeatId} handleMouseDown={handleMouseDown} handleSeatClick={handleSeatClick} seatGesture={seatGesture} selectedSeatId={selectedSeatId} dimensionSeatId={dimensionSeatId} clampMlpY={clampMlpY} MLPMarker={MLPMarker} />
+            <RvSeatLayer seatingPositions={seatsLive} toPx={toPx} scale={scale} exportMode={exportMode} speakerPositionsView={speakerPositionsView} rowFrontWallLabelSeatIds={rowFrontWallLabelSeatIds} rowDistanceLabelSeatIds={rowDistanceLabelSeatIds} _overlays={_overlays} hudPinnedSeatId={hudPinnedSeatId} handleMouseDown={handleMouseDown} handleSeatClick={handleSeatClick} seatGesture={seatGesture} selectedSeatId={selectedSeatId} dimensionSeatId={dimensionSeatId} clampMlpY={clampMlpY} MLPMarker={MLPMarker} />
 
             {/* Seat snap-to-zero indicator */}
             {isSeatSnapping && mlpPoint && (() => {

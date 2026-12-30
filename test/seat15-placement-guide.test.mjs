@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildPlacementGuideCatalog,resolvePlacementGuide,GUIDE_PLANE_HEIGHT_M} from '../src/components/room/bass/seatingGuide/placementGuideCatalog.js';
 import {DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physics} from '../src/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot.js';
-import {prepareGuide} from '../src/components/room/bass/seatingGuide/guideField.js';
+import {guideGrid,prepareGuide} from '../src/components/room/bass/seatingGuide/guideField.js';
 import {computeNormalizedRoomTransfer} from '../src/components/room/bass/normalizedRoomTransferEngine.js';
 import {assessCurve,driveReference} from '../src/components/room/bass/seatingGuide/guideAssessment.js';
 import {bassInputAdapter} from '../src/components/utils/subwooferInstanceMigration.js';
@@ -44,6 +44,22 @@ test('map identity independent of seats, height, RSP, tuning; installed geometry
   assert.notEqual(resolvePlacementGuide(buildPlacementGuideCatalog(newHeight,physics),4,{}).current.key,r.current.key);
   assert.equal(buildPlacementGuideCatalog({...installed,subwooferInstances:[{...installed.subwooferInstances[0],model:'UNKNOWN'}]},physics),null);
 });
+test('UAT-01 floor plan: each rear preset produces a distinct completed 20–120 Hz field',()=>{
+  const roomDims={widthM:5,lengthM:6,heightM:2.4};
+  const catalog=buildPlacementGuideCatalog({...empty,roomDims},physics);
+  const fields=['quarter','third','corners'].map(rear=>{
+    const pick={location:'both',front:'quarter',rear};
+    const {current}=resolvePlacementGuide(catalog,4,{4:pick});
+    assert.deepEqual(current.layout,pick);
+    const setup=JSON.parse(current.key);
+    let final;
+    for(const pass of guideGrid(setup,prepareGuide(setup))) if(pass?.complete) final=pass;
+    assert.ok(final.standard.values.some(value=>value>=4));
+    return final.standard.values;
+  });
+  for(let i=0;i<fields.length;i++) for(let j=0;j<i;j++) assert.notDeepEqual(fields[i],fields[j]);
+});
+
 test('faster prepared guide repeats the original exact normalized transfer assessment',()=>{
   const c=buildPlacementGuideCatalog(installed,physics);const setup=JSON.parse(c.current.key);
   const listeners=[{x:1.04,y:.8,z:1.2},{x:5.05,y:4.31,z:1.2},{x:4.45,y:3.9,z:1.34},{x:7.6,y:6.25,z:1.2}];

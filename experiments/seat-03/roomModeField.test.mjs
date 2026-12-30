@@ -69,14 +69,14 @@ test('grid evaluates every point once, the raster preserves even a lone severe n
   assert.ok(alpha(95)>0 && alpha(95)<alpha(100));assert.equal(alpha(90),0);
 });
 
-test('actual plan seat markup: red only at significant cancellation, priority outlines stable at 60%, 100%, 200%, 400%',()=>{
+test('actual plan seat markup ignores cancellation; priority outlines are stable at 60%, 100%, 200%, 400%',()=>{
   const seats=fixture(1,'eight').seats;
-  for(const zoom of [0.6,1,2,4]) for(const modeField of [null,[8,9],[9,8],null]){
+  for(const zoom of [0.6,1,2,4]) for(const modeField of [null,[8,9],[9,8],[30,30]]){
     const output=renderToStaticMarkup(React.createElement('svg',null,React.createElement('g',{transform:`scale(${zoom})`},React.createElement(RvSeatLayer,{
       seatingPositions:[seats[1],seats[5]],modeField,toPx:(x,y)=>[100*x,100*y],scale:100,exportMode:'default',rowDistanceLabelSeatIds:new Set(),rowFrontWallLabelSeatIds:new Set(),
     }))));
     const ovals=output.match(/<ellipse[^>]+stroke-width="[12]"[^>]*>/g);
     assert.equal(ovals.length,2);assert.match(ovals[0],/stroke="#1B1A1A" stroke-width="2"/);assert.match(ovals[1],/stroke="#8A8A87" stroke-width="1"/);
-    ovals.forEach((o,i)=>assert.equal(o.includes('#92132C'),modeField?.[i]>=9));
+    ovals.forEach(o=>assert.match(o,/fill="rgba\(0,0,0,0\)"/));
   }
 });
