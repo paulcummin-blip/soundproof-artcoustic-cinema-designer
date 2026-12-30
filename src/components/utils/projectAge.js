@@ -33,6 +33,21 @@ export function formatAge(ageDays) {
   return `Age: ${ageDays} ${ageDays === 1 ? 'day' : 'days'}`;
 }
 
+// Presentation only: leave the day-based review and reporting helpers unchanged.
+export function formatProjectCardAge(createdDate, now = Date.now()) {
+  if (createdDate == null || createdDate === '') return null;
+  const elapsed = now - new Date(createdDate).getTime();
+  if (!Number.isFinite(elapsed)) return null;
+  const minutes = Math.floor(elapsed / 60_000);
+  const unit = (count, name) => `${count} ${name}${count === 1 ? '' : 's'}`;
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return unit(minutes, 'min');
+  const hours = Math.floor(minutes / 60);
+  if (hours < 3) return `${unit(hours, 'hr')} ${unit(minutes % 60, 'min')}`;
+  if (hours < 24) return unit(hours, 'hr');
+  return unit(Math.floor(elapsed / MS_PER_DAY), 'day');
+}
+
 /**
  * Age (in days) at which the next "Is this project still live?" review is due.
  *

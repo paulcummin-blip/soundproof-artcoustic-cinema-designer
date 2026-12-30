@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { base44 } from "@/api/base44Client";
-import { getAgeDays, formatAge } from "@/components/utils/projectAge";
+import ProjectCardSupportingDetail from "@/components/projects/ProjectCardSupportingDetail";
 import { DEFAULT_STATUSES, normalizeStatusId } from "@/components/projects/statusDefaults";
 import OpenVersionDropdown from "@/components/versions/OpenVersionDropdown";
 import { projectProposalsPath } from "@/components/proposal/proposalRoutes";
@@ -137,19 +137,6 @@ function buildSystemSummary(p, dolbyLabelMap) {
   return label.replace(/\s*[—-]\s*(P\d+|L[1-4]|Minimum|Recommended|Rec)\b.*$/i, "").trim();
 }
 
-// Build the supporting detail line from existing project data.
-function buildSupportingDetail(p) {
-  const parts = [];
-  if (p.target_spl != null) {
-    parts.push(`Target SPL ${p.target_spl} dB`);
-  }
-  const ageDays = getAgeDays(p.createdAt);
-  if (ageDays != null) {
-    parts.push(formatAge(ageDays));
-  }
-  return parts.join(" · ");
-}
-
 export default function ProjectCardPrototype({
   p,
   isAdmin = false,
@@ -261,7 +248,6 @@ export default function ProjectCardPrototype({
   const openArrowColor = darkenHex(openBtnColor, 0.92);
 
   const systemSummary = buildSystemSummary(p, dolbyLabelMap);
-  const supportingDetail = buildSupportingDetail(p);
 
   return (
     <div
@@ -383,18 +369,7 @@ export default function ProjectCardPrototype({
         )}
 
         {/* 4. Supporting detail */}
-        {supportingDetail && (
-          <div
-            style={{
-              fontSize: 12,
-              color: BRAND.muted,
-              fontWeight: 400,
-              lineHeight: 1.4,
-            }}
-          >
-            {supportingDetail}
-          </div>
-        )}
+        <ProjectCardSupportingDetail createdDate={p.originalCreatedDate} targetSpl={p.target_spl} color={BRAND.muted} />
 
         {/* 5. Status — recipients see the saved status without editing it. */}
         {isSharedRecipient && sharedStatusLabel && (

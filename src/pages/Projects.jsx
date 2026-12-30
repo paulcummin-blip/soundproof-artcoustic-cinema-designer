@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { isStrictMasterAdmin } from "@/lib/accountAccess";
 import { useProfessionalCapacity } from "@/lib/commercial/useProfessionalCapacity";
 import { useEffectivePromotion } from "@/lib/commercial/useEffectivePromotion";
-import { getAgeDays, formatAge, isAgeReviewDue } from "@/components/utils/projectAge";
+import { getAgeDays, isAgeReviewDue } from "@/components/utils/projectAge";
 import AgeReviewDialog from "@/components/projects/AgeReviewDialog";
 import ProjectCardPrototype from "@/components/projects/ProjectCardPrototype";
 import AccountStatusStrip from "@/components/projects/AccountStatusStrip";
@@ -419,6 +419,7 @@ export default function ProjectsPage() {
                 rear_subs_cfg: safeJson(p.rear_subs_cfg),
                 amplifier_power: p.amplifier_power ?? null,
                 notes: p.notes || "",
+                originalCreatedDate: rawP.created_date,
                 createdAt: Number.isFinite(new Date(p.created_date).getTime())
                   ? new Date(p.created_date).getTime()
                   : Date.now(),
@@ -463,6 +464,7 @@ export default function ProjectsPage() {
                 account: accountById[rawP.account_id] || null,
                 createdByName: creatorById[rawP.created_by_id]?.full_name || rawP.created_by_name || null,
                 status: normalizeStatusId(rawP.project_status || "Prospective"),
+                originalCreatedDate: rawP.created_date,
                 createdAt: Date.now(),
               };
             }
@@ -535,6 +537,7 @@ export default function ProjectsPage() {
       rear_subs_cfg: safeJson(s.rear_subs_cfg),
       amplifier_power: null,
       notes: "",
+      originalCreatedDate: s.created_date,
       createdAt: Number.isFinite(new Date(s.created_date).getTime())
         ? new Date(s.created_date).getTime()
         : Date.now(),
@@ -775,6 +778,7 @@ export default function ProjectsPage() {
       target_spl: newProject.target_spl ?? null,
       amplifier_power: newProject.amplifier_power ?? null,
       notes: newProject.notes || "",
+      originalCreatedDate: newProject.created_date,
       createdAt: new Date(newProject.created_date).getTime(),
       lifecycleStatus: newProject.lifecycle_status || "Draft",
       lastAgeReviewedAt: newProject.last_age_reviewed_at || null,
