@@ -1522,7 +1522,8 @@ Primary seats carry a dark grey outline matching the Seat Priority controls, sli
 
 - A designer's screen-width change returns the RSP to the 57.5° horizontal viewing angle, including after manual positioning, and moves the whole seating layout with it. Seat and row spacing are preserved; the room length limits the move as one block. A locked seating tab keeps its seats.
 - The designer may then move the RSP and seats freely. Opening a project and unrelated design changes never move seating.
-- One authority: `src/components/hooks/useScreenSizeReposition.js`.
+- UAT-04/04A: Moving only the acoustic RSP preserves the established screen plane, screen dimensions and seating. Viewing distances, angles, grades and ADI screen recommendations therefore do not change. Front-stage speakers keep aiming at the RSP and fit between the wall and fixed screen where possible; identify genuine clearance shortfalls without moving the screen. Explicit aim-mode and product edits still use the existing automatic front-stage clearance behaviour. The original screen dropdown keeps its 57.5° and whole-layout movement; ADI Apply keeps seating fixed.
+- Authorities: `src/components/hooks/useScreenSizeReposition.js` for screen width edits and `useRspScreenPlane.js` with `useFrontStageWallAlignment.js` for RSP-only clearance.
 - **Enforced by** `test/screen01a-reposition.test.mjs`.
 
 ## 27. Actionable health notifications (GUARDIAN-03, 28 December 2026)

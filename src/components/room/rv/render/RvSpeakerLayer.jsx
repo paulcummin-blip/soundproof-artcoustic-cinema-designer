@@ -27,6 +27,7 @@ export default function RvSpeakerLayer({
   widthM,
   lengthM,
   lcrAngleInfo,
+  keepLcrCentres,
   getCanonicalRole,
   bedLayerSpeakerMouseDownHandler,
   onSpeakerAimToggle,
@@ -143,7 +144,7 @@ export default function RvSpeakerLayer({
             halfDepth * Math.abs(Math.cos(yawRad)) +
             halfWidth * Math.abs(Math.sin(yawRad));
 
-          renderY = FRONT_WALL_GAP_M + projectedHalfExtentY;
+          if (!keepLcrCentres || !LCR_ROLES.includes(role)) renderY = FRONT_WALL_GAP_M + projectedHalfExtentY;
           renderX = speaker.position.x;
         } else if (isLeftWallMounted || isRightWallMounted) {
           renderX = sideWallX(

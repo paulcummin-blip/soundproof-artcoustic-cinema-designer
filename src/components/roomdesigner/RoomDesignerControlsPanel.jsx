@@ -49,6 +49,7 @@ export default function RoomDesignerControlsPanel({
   stableDimensions,
   _screen,
   setScreenGuarded,
+  fixedRspScreenPlaneM,
   seatingPositions,
   dolbyPreset,
   // Seating
@@ -302,6 +303,7 @@ export default function RoomDesignerControlsPanel({
               dimensions={stableDimensions}
               screen={_screen}
               onScreenChange={setScreenGuarded}
+              fixedRspScreenPlaneM={fixedRspScreenPlaneM}
               seatingPositions={seatingPositions}
               dolbyConfig={dolbyPreset}
               disabled={isFrozen('screen')} />

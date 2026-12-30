@@ -16,6 +16,7 @@ export function useScreenPlane({
   appState,
   onScreenPlaneChange,
   onScreenPlaneYChange,
+  fixedRspScreenPlaneM,
   isDraggingRef,
   readOnly = false,
 }) {
@@ -176,9 +177,11 @@ export function useScreenPlane({
   // receive the locked value when the screen is locked, regardless of what the
   // live geometry recalculates (e.g. due to lcrAngleInfo / speaker aiming changes).
   // Reports consume the published geometry; they do not become geometry writers.
+  const preserveForRsp = Number.isFinite(fixedRspScreenPlaneM);
   const resolvedScreenPlaneY = readOnly
     ? resolveRspScreenFrontPlaneM(appState?.screenFrontPlaneM, screen)
-    : (isLocked && Number.isFinite(lockedY)) ? lockedY : renderedScreenPlaneY;
+    : (isLocked && Number.isFinite(lockedY)) ? lockedY
+      : preserveForRsp ? fixedRspScreenPlaneM : renderedScreenPlaneY;
 
   // Readiness: LCR geometry must be available before publishing a live-computed
   // screen plane to appState. An empty LCR set (speakers not yet hydrated) or
@@ -202,7 +205,7 @@ export function useScreenPlane({
   const lastScreenFrontPlaneRef = useRef(null);
 
   useEffect(() => {
-    if (readOnly || !appState?.setScreenFrontPlaneM) return;
+    if (readOnly || preserveForRsp || !appState?.setScreenFrontPlaneM) return;
     if (!Number.isFinite(resolvedScreenPlaneY)) return;
 
     // Readiness guard: do not publish a live-computed screen plane until LCR
@@ -218,14 +221,14 @@ export function useScreenPlane({
     lastScreenFrontPlaneRef.current = v;
 
     appState.setScreenFrontPlaneM(v);
-  }, [readOnly, resolvedScreenPlaneY, appState?.setScreenFrontPlaneM, lcrGeometryReady]);
+  }, [readOnly, preserveForRsp, resolvedScreenPlaneY, appState?.setScreenFrontPlaneM, lcrGeometryReady]);
 
   // Push live plane up to RoomDesigner when it changes (debounced + change guard)
   const screenSendTimerRef = useRef(null);
   const lastSentRef = useRef(null);
 
   useEffect(() => {
-    if (readOnly || typeof onScreenPlaneChange !== 'function') return;
+    if (readOnly || preserveForRsp || typeof onScreenPlaneChange !== 'function') return;
     if (!Number.isFinite(resolvedScreenPlaneY)) return;
 
     // Round to 0.1mm to prevent float jitter
@@ -244,7 +247,7 @@ export function useScreenPlane({
     }, 1000);
 
     return () => clearTimeout(screenSendTimerRef.current);
-  }, [readOnly, resolvedScreenPlaneY, onScreenPlaneChange]);
+  }, [readOnly, preserveForRsp, resolvedScreenPlaneY, onScreenPlaneChange]);
 
   // NEW: Publish live screen plane Y to screen object for Live Metrics (immediate, no debounce)
   // Guard: suppress write-back while any speaker drag is active to prevent
@@ -252,7 +255,7 @@ export function useScreenPlane({
   const lastSentScreenPlaneYRef = useRef(null);
 
   useEffect(() => {
-    if (readOnly || typeof onScreenPlaneYChange !== 'function') return;
+    if (readOnly || preserveForRsp || typeof onScreenPlaneYChange !== 'function') return;
     if (!Number.isFinite(resolvedScreenPlaneY)) return;
 
     // Do not write screenPlaneY_m back to _screen while a speaker drag is active.
@@ -267,7 +270,7 @@ export function useScreenPlane({
     lastSentScreenPlaneYRef.current = rounded;
 
     onScreenPlaneYChange(rounded);
-  }, [readOnly, resolvedScreenPlaneY, onScreenPlaneYChange, isDraggingRef]);
+  }, [readOnly, preserveForRsp, resolvedScreenPlaneY, onScreenPlaneYChange, isDraggingRef]);
 
   // resolvedScreenPlaneY is computed early (before publish effects) — reuse it here.
   const resolvedZoneDepthM = (isLocked && Number.isFinite(lockedY))

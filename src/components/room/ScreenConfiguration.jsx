@@ -27,6 +27,7 @@ export default function ScreenConfiguration(props) {
   const {
     screen,
     onScreenChange,
+    fixedRspScreenPlaneM,
     subsBehindScreen = false,
     dimensions,
     seatingPositions = [],
@@ -588,7 +589,7 @@ export default function ScreenConfiguration(props) {
                   <div>
                     <div className="text-[#9CA3AF] text-[11px]">Distance from front wall to screen</div>
                     <div className="text-[#1B1A1A] text-sm font-medium">
-                      {fmt(screen?.screenPlaneY_m ?? 0)}
+                      {fmt(screenFrontPlaneM)}
                     </div>
                   </div>
                 </div>
@@ -660,6 +661,7 @@ export default function ScreenConfiguration(props) {
           placedSpeakers={placedSpeakers}
           subwoofers={subwoofers}
           screen={screen}
+          fixedRspScreenPlaneM={fixedRspScreenPlaneM}
           dimensions={dimensions}
           seatingPositions={seatingPositions}
           aimAtMLP={true}

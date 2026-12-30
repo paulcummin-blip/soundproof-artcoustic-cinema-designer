@@ -28,9 +28,10 @@ import { placeSubsForFrontWall } from "@/components/room/utils/placeSubs";
 import { debug } from "@/components/utils/consolePolyfill";
 import { safeGroup, safeTable } from "@/components/utils/safeLog"; // NEW: Import safe logging
 import { getSpeakerModelMeta } from "@/components/models/speakers/registry"; // NEW: For model metadata
-import { yHalfExtentM_physical, isRenderableSpeaker } from "@/components/room/rv/RenderPrimitives"; // PHYSICAL half-extent (no render stroke) for persisted geometry
+import { isRenderableSpeaker } from "@/components/room/rv/RenderPrimitives";
 import { calculateLcrConstraints } from "@/components/room/constraints/lcrConstraints";
-import { detectFrontStageMode } from "@/components/roomdesigner/utils/lcrHeightAuthority";
+import useFrontStageWallAlignment from "@/components/roomdesigner/useFrontStageWallAlignment";
+import useRspScreenPlane from "@/components/room/rsp/useRspScreenPlane";
 import { placeSubwoofers } from '@/components/room/placement/placeSubwoofers'; // NEW import // FIX: Added 'from' keyword
 import { computeFrontWideZonesStrict } from "@/components/utils/frontWideZones"; // NEW import
 import { SHOW_DEBUG_LOGS } from '../components/utils/diagnostics'; // NEW: Import SHOW_DEBUG_LOGS
@@ -1265,6 +1266,10 @@ function RoomDesignerWithState() {
     }
   }, [subWarnings, appState]);
 
+  const fixedRspScreenPlaneM = useRspScreenPlane({ app: appState, speakers: placedSpeakers, room: stableDimensions,
+    scope: JSON.stringify([resolvedProjectId, appState?.activeVersionId]), ready: loadState.phase === 'loaded' && appState?.isProjectHydrationReady });
+  const keepRspScreenPlane = Number.isFinite(fixedRspScreenPlaneM);
+
   // LCR re-clamp (compacted)
   useEffect(() => {
     if (isDraggingRef.current) return; // Skip while drag is active
@@ -1273,10 +1278,10 @@ function RoomDesignerWithState() {
       const getModelDims = (modelId) => getSpeakerModelMeta(modelId) || {};
       const constraints = calculateLcrConstraints({ placedSpeakers, zones: analysisResult.zones, room: stableDimensions, screen: stableScreen, getModelDims });
       let needsUpdate = false;
-      const updatedSpeakers = placedSpeakers.map((speaker) => { const constraint = constraints[speaker.role]; if (!constraint) return speaker; const currentX = speaker.position.x; const { minX, maxX } = constraint.clamp; if (currentX < minX || currentX > maxX) { needsUpdate = true; const newX = Math.max(minX, Math.min(maxX, currentX)); if (globalThis.__B44_LOGS) debug(`[Resize Re-clamp] Clamping ${speaker.role} X from ${currentX} to ${newX}`); return { ...speaker, position: { ...speaker.position, x: newX } }; } return speaker; });
+      const updatedSpeakers = placedSpeakers.map((speaker) => { const constraint = constraints[speaker.role]; if (!constraint || (keepRspScreenPlane && speaker.positionSource === 'user')) return speaker; const currentX = speaker.position.x; const { minX, maxX } = constraint.clamp; if (currentX < minX || currentX > maxX) { needsUpdate = true; const newX = Math.max(minX, Math.min(maxX, currentX)); if (globalThis.__B44_LOGS) debug(`[Resize Re-clamp] Clamping ${speaker.role} X from ${currentX} to ${newX}`); return { ...speaker, position: { ...speaker.position, x: newX } }; } return speaker; });
       if (needsUpdate) { if (globalThis.__B44_LOGS) debug('[Resize Re-clamp] Adjusting LCR positions.'); setSpeakers((prev) => mergePreserveOverheads(prev, updatedSpeakers, dolbyPreset)); }
     } catch (error) { if (globalThis.__B44_LOGS) console.warn('[Resize Re-clamp] Error:', error); }
-  }, [placedSpeakers, analysisResult?.zones, stableDimensions, stableScreen, setSpeakers, loadState.phase]);
+  }, [placedSpeakers, analysisResult?.zones, stableDimensions, stableScreen, setSpeakers, loadState.phase, keepRspScreenPlane]);
 
   // Speaker rescue on room resize (compacted)
   useEffect(() => {
@@ -1298,101 +1303,11 @@ function RoomDesignerWithState() {
   // a specific warning by <SeatBoundaryWarning /> in the controls panel, so the
   // designer can reposition them or regenerate seating explicitly.
 
-  // Ref to hold the latest required screen clearance computed during a speaker drag.
-  // Written on every mouse move, committed once when drag ends to avoid per-pixel jitter.
-  const pendingScreenReqRef = useRef(null);
-
-  // Commit pending screen clearance once when drag ends (placedSpeakers is the trigger proxy).
-  useEffect(() => {
-    if (isDraggingRef?.current) return;
-    const pending = pendingScreenReqRef.current;
-    if (!pending || !_setScreen) return;
-    pendingScreenReqRef.current = null;
-    const { req, mountMode } = pending;
-    if (mountMode === 'floating') {
-      if ((Number(_screen?.floatDepthM) || 0) < req) _setScreen(prev => ({ ...prev, floatDepthM: req }));
-    } else {
-      if ((Number(_screen?.speakerClearanceM) || 0) < req) _setScreen(prev => ({ ...prev, speakerClearanceM: req }));
-    }
-  }, [placedSpeakers, _screen, _setScreen]);
-
-  // Effect to lock LCR to front wall + z=1.2, and drive screen clearance.
-  // GUARD: skip during hydration/load — derived geometry must not persist
-  // unless the user has performed an authorised design action.
-  useEffect(() => {
-    if (loadState?.phase !== 'loaded') return;
-    if (_isFrozen && _isFrozen('speakers')) return;
-    if (!placedSpeakers || !placedSpeakers.length) return;
-    if (!mlpAnchorEffective) return;
-    const isDragging = isDraggingRef?.current;
-    const gapM = 0.01;
-    let needsUpdate = false;
-    let maxFrontExtentY = 0;
-    // Detect front stage mode so FL/FR use their own height authority
-    // (lcrLRHeightM) in center_only mode, not the centre/soundbar height.
-    const frontStageMode = detectFrontStageMode(placedSpeakers);
-    const lcrHeightMVal = Number.isFinite(appState?.splConfig?.lcrHeightM) ? appState.splConfig.lcrHeightM : 1.2;
-    const updated = placedSpeakers.map((spk) => {
-      const role = safeCanon(spk.role);
-      if (!['FL', 'FC', 'FR'].includes(role)) return spk;
-      const ms = String(spk.model ?? "").trim().toLowerCase();
-      if (!ms || ms === "off" || ms === "none") return spk;
-      const meta = getSpeakerModelMeta(spk.model) || {};
-      const depthM = Number(meta.depthM) || 0.082;
-      const widthM = Number(meta.widthM) || 0.27;
-      let targetYawDeg = 0;
-      if (lcrAimMode === "angled" && spk.position) {
-        const dx = mlpAnchorEffective.x - spk.position.x;
-        const dy = mlpAnchorEffective.y - spk.position.y;
-        targetYawDeg = Math.abs(Math.atan2(dx, dy) * 180 / Math.PI);
-      }
-      const halfExtentM = yHalfExtentM_physical(depthM, widthM, targetYawDeg);
-      const wallY = gapM + halfExtentM;
-      const actualCentreY = Number.isFinite(spk.position?.y) ? spk.position.y : wallY;
-      const willStayAtActual = spk.positionSource === 'user' && actualCentreY >= wallY - 0.001;
-      const finalCentreY = willStayAtActual ? actualCentreY : wallY;
-      if (finalCentreY + halfExtentM > maxFrontExtentY) maxFrontExtentY = finalCentreY + halfExtentM;
-      if (isDragging) return spk; // skip speaker position corrections during drag
-      if (willStayAtActual) return spk;
-      // In center_only mode, FL/FR z is managed by the LCRPanel auto-follow
-      // effect (lcrLRHeightM). This effect only corrects Y (wall position) for
-      // FL/FR; it must not snap their z to the centre/soundbar height.
-      if (frontStageMode === 'center_only' && (role === 'FL' || role === 'FR')) {
-        if (Math.abs((spk.position?.y ?? 0) - wallY) > 0.001) {
-          needsUpdate = true;
-          return { ...spk, position: { ...spk.position, y: wallY } };
-        }
-        return spk;
-      }
-      // FC (center_only) and all LCR (standard/integrated_lcr): correct Y + Z.
-      const lcrTargetZ = lcrHeightMVal;
-      if (Math.abs((spk.position?.y ?? 0) - wallY) > 0.001 || Math.abs((spk.position?.z ?? lcrTargetZ) - lcrTargetZ) > 0.001) {
-        needsUpdate = true;
-        return { ...spk, position: { ...spk.position, y: wallY, z: lcrTargetZ } };
-      }
-      return spk;
-    });
-    if (needsUpdate) setSpeakers((prev) => mergePreserveOverheads(prev, updated, dolbyPreset));
-    // Push screen front plane out to maintain >= 1cm clearance from the farthest LCR extent.
-    // Works for ALL mount modes: floating drives floatDepthM; baffle/recessed drives speakerClearanceM
-    if (maxFrontExtentY > 0 && _setScreen) {
-      const req = Math.round((maxFrontExtentY + gapM) * 1000) / 1000;
-      const mountMode = _screen?.mountMode || 'baffle';
-      if (isDragging) {
-        // During drag: store latest required value without writing state (prevents jitter).
-        // The commit effect above will flush it on drag end.
-        pendingScreenReqRef.current = { req, mountMode };
-        return;
-      }
-      pendingScreenReqRef.current = null;
-      if (mountMode === 'floating') {
-        if ((Number(_screen?.floatDepthM) || 0) < req) _setScreen(prev => ({ ...prev, floatDepthM: req }));
-      } else {
-        // baffle / recessed: speakerClearanceM IS the screen front plane in AppStateProvider
-        if ((Number(_screen?.speakerClearanceM) || 0) < req) _setScreen(prev => ({ ...prev, speakerClearanceM: req }));
-      }
-    }
-  }, [placedSpeakers, _isFrozen, setSpeakers, lcrAimMode, mlpAnchorEffective, _screen, _setScreen, appState?.splConfig?.lcrHeightM, loadState?.phase]);
+  const lcrScreenConflicts = useFrontStageWallAlignment({ ready: loadState.phase === 'loaded',
+    isFrozen: _isFrozen?.('speakers'), isDraggingRef, speakers: placedSpeakers, rsp: mlpAnchorEffective,
+    aimMode: lcrAimMode, screen: _screen, setScreen: _setScreen, setSpeakers, dolbyPreset,
+    lcrHeight: Number.isFinite(appState?.splConfig?.lcrHeightM) ? appState.splConfig.lcrHeightM : 1.2,
+    fixedPlane: fixedRspScreenPlaneM });
 
   // NEW: Effect to lock FC speaker to room centerline.
   // GUARD: skip during hydration/load — derived geometry must not persist.
@@ -1423,7 +1338,7 @@ function RoomDesignerWithState() {
     if (!placedSpeakers.length || _isFrozen && _isFrozen('speakers') || !mlpAnchorEffective) return;
     const aimLCR = lcrAimMode === "angled"; const aimFW = appState?.aimFrontWidesAtMLP || false; const aimSide = appState?.aimSideSurroundsAtMLP || false; const aimRear = appState?.aimRearSurroundsAtMLP || false;
     const yawToMLP = (spkPos, mlpPos) => { const dx = mlpPos.x - spkPos.x; const dy = mlpPos.y - spkPos.y; return Math.atan2(dx, dy) * 180 / Math.PI; };
-    const canRotateSafely = (pos, yawDeg, model) => { const meta = getSpeakerModelMeta(model); const w = meta?.widthM || 0.27; const d = meta?.depthM || 0.082; const yawRad = yawDeg * Math.PI / 180; const cosY = Math.cos(yawRad); const sinY = Math.sin(yawRad); const hw = w / 2; const hd = d / 2; const corners = [{ x: hw * cosY - hd * sinY, y: hw * sinY + hd * cosY }, { x: -hw * cosY - hd * sinY, y: -hw * sinY + hd * cosY }, { x: hw * cosY + hd * sinY, y: hw * sinY - hd * cosY }, { x: -hw * cosY + hd * sinY, y: -hw * sinY - hd * cosY }]; const buffer = 0.01; for (const c of corners) { const wx = pos.x + c.x; const wy = pos.y + c.y; if (wx < buffer || wx > stableDimensions.width - buffer || wy < buffer || wy > stableDimensions.length - buffer) return false; } return true; };
+    const canRotateSafely = (pos, yawDeg, model) => { const meta = getSpeakerModelMeta(model); const w = meta?.widthM || 0.27; const d = meta?.depthM || 0.082; const yawRad = yawDeg * Math.PI / 180; const cosY = Math.cos(yawRad); const sinY = Math.sin(yawRad); const hw = w / 2; const hd = d / 2; const corners = [{ x: hw * cosY - hd * sinY, y: hw * sinY + hd * cosY }, { x: -hw * cosY - hd * sinY, y: -hw * sinY + hd * cosY }, { x: hw * cosY + hd * sinY, y: hw * sinY - hd * cosY }, { x: -hw * cosY + hd * sinY, y: -hw * sinY - hd * cosY }]; const buffer = keepRspScreenPlane ? 0.01 - 1e-7 : 0.01; for (const c of corners) { const wx = pos.x + c.x; const wy = pos.y + c.y; if (wx < buffer || wx > stableDimensions.width - buffer || wy < buffer || wy > stableDimensions.length - buffer) return false; } return true; };
     const updated = placedSpeakers.map((spk) => {
       const canon = safeCanon(spk.role); if (!spk.position) return spk;
       let shouldAim = false;
@@ -1442,7 +1357,7 @@ function RoomDesignerWithState() {
     });
     const changed = updated.some((spk, i) => Math.abs((spk?.rotation?.y || 0) - (placedSpeakers[i]?.rotation?.y || 0)) > 0.001);
     if (changed) setSpeakers((prev) => preserveSurroundModels(prev, updated, appState));
-  }, [placedSpeakers, mlpAnchorEffective, lcrAimMode, appState?.aimFrontWidesAtMLP, appState?.aimSideSurroundsAtMLP, appState?.aimRearSurroundsAtMLP, stableDimensions.width, stableDimensions.length, _isFrozen, setSpeakers, loadState?.phase]);
+  }, [placedSpeakers, mlpAnchorEffective, lcrAimMode, appState?.aimFrontWidesAtMLP, appState?.aimSideSurroundsAtMLP, appState?.aimRearSurroundsAtMLP, stableDimensions.width, stableDimensions.length, _isFrozen, setSpeakers, loadState?.phase, keepRspScreenPlane]);
 
 
   // 7.x bed layout swap: inline (kept compact)
@@ -2214,6 +2129,11 @@ function RoomDesignerWithState() {
 
       {/* Persistent Workspace View selector — always visible across all three modes. */}
       <WorkspaceViewSelector viewMode={viewMode} onViewModeChange={setViewMode} />
+      {lcrScreenConflicts.length > 0 && (
+        <p role="status" className="mx-4 my-2 rounded border border-border bg-muted px-3 py-2 text-sm text-foreground">
+          Not enough clearance behind the screen for {lcrScreenConflicts.join(', ')} at the required aim.
+        </p>
+      )}
 
       <ViewModeLayout
         viewMode={viewMode}
@@ -2305,6 +2225,7 @@ function RoomDesignerWithState() {
                   onSetSpeakers={setSpeakers}
                   onSetSeatingPositions={appState?.setSeatingPositions}
                   onSetFrontSubs={appState?.setFrontSubsCfg} onSetRearSubs={appState?.setRearSubsCfg}
+                  fixedRspScreenPlaneM={fixedRspScreenPlaneM}
                   onScreenPlaneYChange={(y) => _setScreen?.((prev) => ({ ...prev, screenPlaneY_m: y }))}
                   overlays={overlaysForRendering}
                   roomElements={_roomElements}
@@ -2404,6 +2325,7 @@ function RoomDesignerWithState() {
             stableDimensions={stableDimensions}
             _screen={_screen}
             setScreenGuarded={setScreenGuarded}
+            fixedRspScreenPlaneM={fixedRspScreenPlaneM}
             seatingPositions={seatingPositions}
             dolbyPreset={dolbyPreset}
             handleGenerateSeating={handleGenerateSeating}

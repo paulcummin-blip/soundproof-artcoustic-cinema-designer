@@ -95,6 +95,7 @@ export default function RvPlanCanvas({
   SCREEN_THICKNESS_M,
   screenFrontPlaneM,
   screenPlaneMode,
+  keepLcrCentres,
   mlp,
   mlpPoint,
   seatingPositions,
@@ -704,6 +705,7 @@ export default function RvPlanCanvas({
               widthM={widthM}
               lengthM={lengthM}
               lcrAngleInfo={lcrAngleInfo}
+              keepLcrCentres={keepLcrCentres}
               getCanonicalRole={getCanonicalRole}
               bedLayerSpeakerMouseDownHandler={bedLayerSpeakerMouseDownHandler}
               onSpeakerAimToggle={onSpeakerAimToggle}

@@ -859,7 +859,7 @@ const byId = useEntitiesById({
     mlpDotY_m,
     appState,
     onScreenPlaneChange,
-    onScreenPlaneYChange: props.onScreenPlaneYChange,
+    onScreenPlaneYChange: props.onScreenPlaneYChange, fixedRspScreenPlaneM: props.fixedRspScreenPlaneM,
     isDraggingRef: isDraggingSpeakerRef,
     readOnly: props.geometryReadOnly === true,
   });
@@ -2393,7 +2393,7 @@ const idsClip = (ids && ids.clip) ? ids.clip : 'b44_clip_fallback';
         showScreen={showScreen}
         SCREEN_THICKNESS_M={SCREEN_THICKNESS_M}
         screenFrontPlaneM={screenFrontPlaneM}
-        screenPlaneMode={screenPlaneMode}
+        screenPlaneMode={screenPlaneMode} keepLcrCentres={Number.isFinite(props.fixedRspScreenPlaneM)}
         mlp={mlp}
         mlpPoint={mlpPoint}
         seatingPositions={seatingPositions}
