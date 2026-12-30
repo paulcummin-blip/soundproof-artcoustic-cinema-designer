@@ -1,5 +1,6 @@
 import { subwooferCabinetHalfExtents } from "@/components/room/rv/utils/subwooferCabinetFootprint";
 import React, { useMemo } from "react";
+import { Minus, Plus } from "lucide-react";
 import { hasPos } from "@/components/room/rv/RenderPrimitives";
 import RvMeasureLayer from "@/components/room/rv/render/RvMeasureLayer";
 import RvSpeakerLayer from "@/components/room/rv/render/RvSpeakerLayer";
@@ -907,12 +908,18 @@ export default function RvPlanCanvas({
       {exportMode === 'default' && (
         <div role="group" aria-label="Plan zoom controls"
           onPointerDown={e => e.stopPropagation()}
-          style={{position:'absolute',top:8,right:8,zIndex:20,display:'flex',alignItems:'center',gap:4,background:'#fff',border:'1px solid #DCDBD6',borderRadius:6,padding:4,boxShadow:'0 1px 3px rgba(0,0,0,.08)'}}>
+          className="absolute right-2 top-2 z-20 inline-flex items-center rounded border border-border bg-card text-xs font-semibold text-[color:var(--brand-green)]">
           <button type="button" aria-label="Zoom out plan" title="Zoom out" onClick={onZoomOut}
-            disabled={zoom <= 0.6} style={{width:44,height:44,fontSize:24}}>−</button>
-          <output aria-label="Plan zoom" style={{minWidth:44,textAlign:'center',fontSize:12}}>{Math.round(zoom * 100)}%</output>
+            disabled={zoom <= 0.6}
+            className="inline-flex items-center justify-center rounded px-2.5 py-1.5 leading-4 hover:bg-muted disabled:opacity-50 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11">
+            <Minus size={14} aria-hidden="true" />
+          </button>
+          <output aria-label="Plan zoom" className="min-w-8 text-center tabular-nums">{Math.round(zoom * 100)}%</output>
           <button type="button" aria-label="Zoom in plan" title="Zoom in" onClick={onZoomIn}
-            disabled={zoom >= 4} style={{width:44,height:44,fontSize:24}}>+</button>
+            disabled={zoom >= 4}
+            className="inline-flex items-center justify-center rounded px-2.5 py-1.5 leading-4 hover:bg-muted disabled:opacity-50 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11">
+            <Plus size={14} aria-hidden="true" />
+          </button>
         </div>
       )}
 
