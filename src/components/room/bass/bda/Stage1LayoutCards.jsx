@@ -526,17 +526,17 @@ export default function Stage1LayoutCards({
       {status === "complete" && projectId === "6b362fcaefc716b3e97a202a" &&
         typeof window !== "undefined" && window.location.hostname.startsWith("preview-sandbox--") && new URLSearchParams(window.location.search).get("project") === projectId &&
         <div data-uat07b-temporary-readonly="true">
-          <p>UAT07B ROOM {JSON.stringify(basePreviews?.comparisonContext?.roomDims)}</p>
-          <p>UAT07B RSP {JSON.stringify(basePreviews?.comparisonContext?.rspPosition)}</p>
-          <p>UAT07B PHYSICS {JSON.stringify(basePreviews?.comparisonContext?.physicsOptions)}</p>
-          {(basePreviews?.comparisonContext?.seatingPositions || []).map((seat, i)=><p key={i}>UAT07B SEAT {JSON.stringify(seat)}</p>)}
-          <p>UAT07B CENTRES {JSON.stringify(geometry?.centres)}</p>
-          {orderedOptions.filter(Boolean).map((o,i)=><React.Fragment key={o.evidenceKey}>
-            <p>UAT07B OPTION {i} {JSON.stringify({quantity:o.quantity,coordinates:o.coordinates,family:o.familyLabel,finalistId:o.finalistId,status:o.recommendation?.status,p19:o.recommendation?.evidence?.p19,p20:o.recommendation?.evidence?.p20,quality:o.recommendation?.evidence?.responseQuality?.primary,screening:o.screening,neutral:o.electronic?.neutral?.qualification ? {p19:o.electronic.neutral.qualification.p19,p20:o.electronic.neutral.qualification.p20,quality:o.electronic.neutral.qualification.responseQuality?.primary}:null,tuning:o.electronic?.tuning,reason:o.electronic?.reason})}</p>
-            <p>UAT07B FINDINGS {i} {JSON.stringify(o.practical?.findings)}</p>
-            <p>UAT07B PRIMARY {i} {JSON.stringify(o.practical?.seats?.filter(s=>s.priority==="primary"))}</p>
-            <p>UAT07B MARKERS {i} {JSON.stringify(previewMap.get(o.evidenceKey)?.nullMarkers)}</p>
-          </React.Fragment>)}
+          {[
+             ["ROOM",basePreviews?.comparisonContext?.roomDims],
+             ["RSP",basePreviews?.comparisonContext?.rspPosition],
+             ["PHYSICS",basePreviews?.comparisonContext?.physicsOptions],
+             ["SEATS",basePreviews?.comparisonContext?.seatingPositions],
+             ["CENTRES",geometry?.centres],
+             ...orderedOptions.filter(Boolean).flatMap((o,i)=>[
+               ["OPTION"+i,{quantity:o.quantity,coordinates:o.coordinates,family:o.familyLabel,finalistId:o.finalistId,status:o.recommendation?.status,p19:o.recommendation?.evidence?.p19,p20:o.recommendation?.evidence?.p20,quality:o.recommendation?.evidence?.responseQuality?.primary,seatQuality:o.recommendation?.evidence?.responseQuality?.perSeat,screening:o.screening,neutral:o.electronic?.neutral?.qualification ? {p19:o.electronic.neutral.qualification.p19,p20:o.electronic.neutral.qualification.p20,quality:o.electronic.neutral.qualification.responseQuality?.primary}:null,tuning:o.electronic?.tuning,reason:o.electronic?.reason}],
+               ["FINDINGS"+i,o.practical?.findings],["PRIMARY"+i,o.practical?.seats?.filter(s=>s.priority==="primary")],["MARKERS"+i,previewMap.get(o.evidenceKey)?.nullMarkers]
+             ])
+          ].flatMap(([key,value])=>(JSON.stringify(value??null).match(/.{1,320}/g)||[]).map((part,i)=><p key={key+i}>UAT07B {key} {i} {part}</p>))}
         </div>}
       <CollapsibleRegion open={showFull} instant={presentation.instant} data-stage1-comparison="true">
       <div className="space-y-6 pt-6">
