@@ -535,7 +535,7 @@ export default function Stage1LayoutCards({
             <p>UAT07B OPTION {i} {JSON.stringify({quantity:o.quantity,coordinates:o.coordinates,family:o.familyLabel,finalistId:o.finalistId,status:o.recommendation?.status,p19:o.recommendation?.evidence?.p19,p20:o.recommendation?.evidence?.p20,quality:o.recommendation?.evidence?.responseQuality?.primary,screening:o.screening,neutral:o.electronic?.neutral?.qualification ? {p19:o.electronic.neutral.qualification.p19,p20:o.electronic.neutral.qualification.p20,quality:o.electronic.neutral.qualification.responseQuality?.primary}:null,tuning:o.electronic?.tuning,reason:o.electronic?.reason})}</p>
             <p>UAT07B FINDINGS {i} {JSON.stringify(o.practical?.findings)}</p>
             <p>UAT07B PRIMARY {i} {JSON.stringify(o.practical?.seats?.filter(s=>s.priority==="primary"))}</p>
-            <p>UAT07B MARKERS {i} {JSON.stringify(previewMap.get(o.evidenceKey)?.primaryNullMarkers)}</p>
+            <p>UAT07B MARKERS {i} {JSON.stringify(previewMap.get(o.evidenceKey)?.nullMarkers)}</p>
           </React.Fragment>)}
         </div>}
       <CollapsibleRegion open={showFull} instant={presentation.instant} data-stage1-comparison="true">
