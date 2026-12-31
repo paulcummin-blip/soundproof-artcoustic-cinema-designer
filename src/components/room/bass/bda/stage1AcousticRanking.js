@@ -2,9 +2,8 @@
 // ---------------------------------------------------------------------------
 // Cross-quantity acoustic ranking of the Stage 1 recommendation cards.
 //
-// Keep the existing unrounded RSP, Primary and Secondary ordering unless the
-// approved practical cancellation comparison identifies a clearly better
-// preliminary placement. Quantity and cost never rank an arrangement.
+// UAT-08D: use the shared seat-led preliminary judgement. Quantity and cost
+// never rank an arrangement; the RSP is supporting evidence.
 //
 // Equivalence is stated, never used to reorder. Two arrangements are
 // "acoustically equivalent at the precision shown" when every row the dealer
@@ -16,12 +15,14 @@
 // criterion, threshold, RP22 grade or calculation.
 // ---------------------------------------------------------------------------
 
-import { bestAvailableScore, compareBestAvailable } from "../stage1/stage1AcousticQualification";
+import { bestAvailableScore } from "../stage1/stage1AcousticQualification";
 import { roundDb } from "./stage1QualificationDisplay";
-import { comparableCancellations, preferPracticalCancellation } from "./stage1CancellationJudgement";
+import { comparableCancellations, orderPreliminaryLayouts } from "./stage1CancellationJudgement";
 
 const shownKey = (evidence) => [
   roundDb(evidence?.p19?.deviationDb),
+  roundDb(evidence?.responseQuality?.primary?.worstDb),
+  roundDb(evidence?.responseQuality?.secondary?.worstDb),
   evidence?.p20?.primary ? roundDb(evidence.p20.primary.worstDb) : "none",
   evidence?.p20?.secondary ? roundDb(evidence.p20.secondary.worstDb) : "none",
 ].join("|");
@@ -35,16 +36,9 @@ const shownKey = (evidence) => [
  *   rank 1 is the best group; entries without usable evidence are absent.
  */
 export function rankAcousticEvidence(entries) {
-  const scored = (Array.isArray(entries) ? entries : [])
-    .map((e) => ({ ...e, score: bestAvailableScore(e?.evidence) }))
-    .filter((e) => e.score)
-    // Unrounded order. An exact tie keeps input order, which never reaches a
-    // label: exact ties display identically and share one rank below.
-    .sort((a, b) => compareBestAvailable(a.score, b.score));
-
-  const ordered = scored.map(e => e.option || e);
-  const preferred = preferPracticalCancellation(ordered[0], ordered);
-  if (preferred !== ordered[0]) scored.unshift(scored.splice(ordered.indexOf(preferred), 1)[0]);
+  const list = (Array.isArray(entries) ? entries : []).map(e => ({ ...e, score: bestAvailableScore(e?.evidence) })).filter(e => e.score);
+  const byOption = new Map(list.map(e => [e.option || e, e]));
+  const scored = orderPreliminaryLayouts([...byOption.keys()]).map(option => byOption.get(option));
 
   const groups = [];
   scored.forEach((e) => {

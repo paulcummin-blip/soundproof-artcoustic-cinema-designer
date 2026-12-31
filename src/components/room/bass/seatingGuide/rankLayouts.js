@@ -4,6 +4,7 @@ import { createSourceTransferStore } from '@/components/room/bass/stage1/stage1S
 import { STAGE1_REFINEMENT_POINTS_PER_OCTAVE as PPO } from '@/components/room/bass/stage1/stage1Constants';
 import { compareRefinedEvidence } from '@/components/room/bass/stage1/stage1ElectronicOptimisation';
 import { selectQualifiedCandidate } from '@/components/room/bass/stage1/stage1AcousticQualification';
+import { selectPreliminaryPlacement } from '../bda/stage1CancellationJudgement';
 import { finalistKey, verifiedFinalist } from '@/components/room/bass/stage1/stage1FinalistEvidence';
 
 export async function rankLayouts(candidates, {pool, quantity, fingerprint, seatingPositions}) {
@@ -18,5 +19,5 @@ export async function rankLayouts(candidates, {pool, quantity, fingerprint, seat
   evaluated.sort(compareRefinedEvidence);
   const {target, bestAvailable, status} = selectQualifiedCandidate(evaluated,
     f => finalistKey(f, quantity, fingerprint));
-  return {chosen: target || bestAvailable || evaluated[0] || null, status};
+  return {chosen: selectPreliminaryPlacement(target || bestAvailable || evaluated[0] || null, evaluated), status};
 }

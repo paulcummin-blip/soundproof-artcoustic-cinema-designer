@@ -100,11 +100,13 @@ const regionsOf = (curve, ceilingHz, topHz) => {
 };
 
 /** Existing broad-cancellation definition on every occupied seat and the average, clustered by frequency. */
-function broadFindings(frequencies, average, seats, ceilingHz) {
-  const events = [];
-  detectBroadCancellations(toCurve(frequencies, average)).forEach((d) => events.push({ ...d, avg: true }));
-  seats.forEach((s) => detectBroadCancellations(toCurve(frequencies, s.values))
-    .forEach((d) => events.push({ ...d, avg: false, seatId: s.seatId, priority: s.priority })));
+function broadFindings(frequencies, average, seats, ceilingHz, measured) {
+  const events = measured ? measured.map(e => ({ ...e, avg: e.scope === 'group' })) : [];
+  if (!measured) {
+    detectBroadCancellations(toCurve(frequencies, average)).forEach((d) => events.push({ ...d, avg: true }));
+    seats.forEach((s) => detectBroadCancellations(toCurve(frequencies, s.values))
+      .forEach((d) => events.push({ ...d, avg: false, seatId: s.seatId, priority: s.priority })));
+  }
   events.sort((a, b) => a.startHz - b.startHz);
   const clusters = [];
   for (const e of events) {
@@ -142,7 +144,7 @@ function broadFindings(frequencies, average, seats, ceilingHz) {
  *   sharedPeaks: Array<{ hz, heightDb }>
  * }} null when there is no usable seat response evidence (it is never estimated).
  */
-export function assessPracticalEvidence({ curves, roomDims = null } = {}) {
+export function assessPracticalEvidence({ curves, roomDims = null, cancellationEvents = null } = {}) {
   const frequencies = curves?.frequencies;
   if (!Array.isArray(frequencies) || frequencies.length < 8 || !Array.isArray(curves?.seats)) return null;
   const seats = curves.seats
@@ -160,7 +162,7 @@ export function assessPracticalEvidence({ curves, roomDims = null } = {}) {
   const shared = regionsOf(toCurve(frequencies, average), foundationCeilingHz, topHz);
   const rspValid = Array.isArray(curves.rsp) && curves.rsp.length === frequencies.length && curves.rsp.every(finite);
 
-  const findings = broadFindings(frequencies, rawAverage, seats.map((s) => ({ ...s, values: s.raw })), foundationCeilingHz);
+  const findings = broadFindings(frequencies, rawAverage, seats.map((s) => ({ ...s, values: s.raw })), foundationCeilingHz, cancellationEvents);
   // Keep the pre-existing peak diagnostic: peaks are not cancellations.
   const sharedPeaks = findSustainedDepressions(measureDepressionDepths(toCurve(frequencies, average.map((v) => -v))), 10)
     .map((p) => ({ hz: p.centreHz, heightDb: p.depthDb }));

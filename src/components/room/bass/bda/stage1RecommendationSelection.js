@@ -29,7 +29,8 @@ import { assessPracticalEvidence } from "./stage1PracticalEvidence";
 import { QUALIFICATION_CRITERIA_VERSION } from "../stage1/stage1AcousticQualification";
 import { finalistMethodCurrent } from "../stage1/stage1EvidenceMethod";
 import { allowsStage1AutomaticPlacement } from "../stage1/stage1AutomaticPlacementPolicy";
-import { primaryCancellationEvidence, selectPreliminaryPlacement } from "./stage1CancellationJudgement";
+import { selectPreliminaryPlacement } from "./stage1CancellationJudgement";
+import { PRELIMINARY_CANCELLATION_VERSION } from './stage1PrimaryNullMarkers';
 
 const QUANTITY_BUCKETS = [
   { quantity: 1, key: "one_sub_result" },
@@ -182,9 +183,11 @@ export function buildStage1Option(finalist, quantity, placementKind, fingerprint
     electronic: ready ? finalist.electronic || null : null,
     // 20–120 Hz qualified response of THIS finalist, only when keyed to it.
     qualificationCurves,
-    primaryCancellations: primaryCancellationEvidence(qualificationCurves),
-    // Practical context is read from the same keyed evidence, never estimated.
-    practical: qualificationCurves ? assessPracticalEvidence({ curves: qualificationCurves, roomDims: context.roomDims }) : null,
+    preliminaryAcoustics: ready ? finalist.preliminaryAcoustics : null,
+    primaryCancellations: ready ? finalist.preliminaryAcoustics?.primary ?? null : null,
+    // Older saved evidence can show its curves, but not assert a clipped cancellation.
+    practical: qualificationCurves ? assessPracticalEvidence({ curves: qualificationCurves, roomDims: context.roomDims,
+      cancellationEvents: finalist.preliminaryAcoustics?.occupied ?? [] }) : null,
     qualificationFailures: ready && finalist.qualification?.key === key
       ? (finalist.qualification.failures || []).map((f) => ({ parameter: f.parameter, group: f.group, hz: f.hz })) : [],
     placementKind,
@@ -222,14 +225,14 @@ export function buildStage1Recommendations(stage1State, context) {
     const verified = (f) => isFrontRearArrangement(f)
       && verifiedFinalist(f, bucket.quantity, runFingerprint, context.seatingPositions)
       && finalistMethodCurrent(f);
-    const savedAdvice = result?.preliminaryRecommendationId && [original, result.preliminaryRecommendationFinalist, ...finalists]
+    const savedAdvice = result?.preliminaryAdviceVersion === PRELIMINARY_CANCELLATION_VERSION && result.preliminaryRecommendationId && [original, result.preliminaryRecommendationFinalist, ...finalists]
       .find(f => f?.id === result.preliminaryRecommendationId);
     // Old caches can compare only their retained, fully assessed finalists.
     // Reading one never refreshes a design or writes a new cache.
     const chosen = bucket.quantity !== context.commissionedQuantity && original && verified(original) && result?.recommendationStatus !== "unable"
-      ? verified(savedAdvice) && savedAdvice.qualification?.status === original.qualification?.status
+      ? verified(savedAdvice) && savedAdvice.preliminaryAcoustics?.version === PRELIMINARY_CANCELLATION_VERSION
         ? savedAdvice
-        : selectPreliminaryPlacement(original, finalists.filter(verified))
+        : selectPreliminaryPlacement(original, [...finalists, result?.preliminaryRecommendationFinalist].filter(f => f && verified(f)))
       : original;
     const option = buildStage1Option(chosen, bucket.quantity, "practical", runFingerprint, context, result);
     if (option) {

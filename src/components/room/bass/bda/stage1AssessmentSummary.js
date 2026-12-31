@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import { buildComparisonModel } from "./stage1ComparisonModel";
+import { bestAcousticLayoutKeys } from './stage1LayoutCardCopy';
 import { practicalNoteClauses, preferenceLines, subs, subsList } from "./stage1PreferenceExplanation";
 
 const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -67,7 +68,14 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
   const primaryOnly = by("primary");
   const optimise = by("optimise");
   const unable = by("unable");
-  const pref = cols.map((c) => c.rec?.simplerLayout).find(Boolean) || null;
+  const basePreference = cols.map((c) => c.rec?.simplerLayout).find(Boolean) || null;
+  const hasCurrentEvidence = (options || []).filter(Boolean).every(o => o.preliminaryAcoustics);
+  const leadingKeys = hasCurrentEvidence ? bestAcousticLayoutKeys(options) : [];
+  const leader = leadingKeys.length === 1 ? cols.find(c => c.key === leadingKeys[0]) : null;
+  const pref = leadingKeys.length
+    ? { earned: [], notEarned: [], ...(basePreference?.preferredQuantity === leader?.quantity ? basePreference : {}),
+      preferredQuantity: leader && ['qualifies', 'primary'].includes(leader.state) ? leader.quantity : null }
+    : basePreference;
 
   const top = qualifying.length ? "qualifies" : primaryOnly.length ? "primary" : optimise.length ? "optimise" : null;
   if (!top) return ["Acoustic evidence is not yet available for these arrangements."];
@@ -80,7 +88,9 @@ export function buildAssessmentSummary(options, seatingPositions = []) {
     // available result; otherwise it stays in the detailed analysis.
     if (best.best && pref?.preferredQuantity === best.best.quantity) lines.push(...preferenceLines(pref));
   } else {
-    lines.push(...leadLines(top, by(top), pref), ...preferenceLines(pref));
+    if (leader && leader.state !== top) {
+      lines.push(`The highest-ranked seat performance is ${numeral(leader.quantity)}, limited by ${limitation(leader, model.metrics) || 'its provisional assessment'}.`);
+    } else lines.push(...leadLines(top, by(top), pref), ...preferenceLines(pref));
   }
 
   if (top === "qualifies" && primaryOnly.length) {

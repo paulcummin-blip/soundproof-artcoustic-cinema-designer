@@ -16,37 +16,48 @@ const REFERENCE_HALF_OCTAVE = 1;
 // above the median so a broad cancellation (or one near the edge of the range,
 // where the window is truncated) does not drag its own reference down.
 const REFERENCE_PERCENTILE = 0.6;
-const surroundingLevel = (values) => {
-  const v = values.slice().sort((a, b) => a - b);
-  return v[Math.min(v.length - 1, Math.floor(REFERENCE_PERCENTILE * v.length))];
-};
+export const PRELIMINARY_CANCELLATION_VERSION = 'uat08d-1';
+export const CANCELLATION_BANDS = { focus: [30, 60], standard: [20, 120], upper: [60, 120] };
+export const cancellationInBand = (e, [lo, hi]) => (e.startHz ?? e.centreHz) < hi && (e.endHz ?? e.centreHz) > lo;
 
-function inWindow(points, centreHz, halfOctave, pick) {
-  const lo = centreHz / 2 ** halfOctave;
-  const hi = centreHz * 2 ** halfOctave;
-  const out = [];
-  for (const p of points) if (p.frequency >= lo && p.frequency <= hi) out.push(pick(p));
-  return out;
+function lowerBound(values, value) {
+  let lo = 0, hi = values.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (values[mid] < value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
-/**
- * The depth of the response below its surrounding level at every point, using the
- * one definition of "depth" this module and the practical placement evidence share.
- * Any depth is reported (there is no threshold here): [{ frequency, depthDb }].
- */
+/** Existing light smoothing and surrounding percentile, with sliding windows.
+ * The sorted window is reused at every frequency for the interactive Guide. */
 export function measureDepressionDepths(curve) {
-  const points = (Array.isArray(curve) ? curve : [])
-    .filter((p) => Number.isFinite(p?.frequency) && p.frequency > 0 && Number.isFinite(p?.spl))
-    .slice().sort((a, b) => a.frequency - b.frequency);
+  if (!Array.isArray(curve) || curve.length < 3) return [];
+  const usable = p => Number.isFinite(p?.frequency) && p.frequency > 0 && Number.isFinite(p?.spl);
+  const points = curve.every((p, i) => usable(p) && (!i || p.frequency >= curve[i - 1].frequency))
+    ? curve : curve.filter(usable).sort((a, b) => a.frequency - b.frequency);
   if (points.length < 3) return [];
-  const smooth = points.map((p) => {
-    const vals = inWindow(points, p.frequency, SMOOTHING_HALF_OCTAVE, (q) => q.spl);
-    return { frequency: p.frequency, spl: vals.reduce((s, v) => s + v, 0) / vals.length };
+  let lo = 0, hi = 0;
+  const ratio = 2 ** SMOOTHING_HALF_OCTAVE;
+  const smooth = points.map(({ frequency }) => {
+    while (points[lo].frequency < frequency / ratio) lo++;
+    while (hi < points.length && points[hi].frequency <= frequency * ratio) hi++;
+    let sum = 0;
+    for (let i = lo; i < hi; i++) sum += points[i].spl;
+    return sum / (hi - lo);
   });
-  return smooth.map((p) => ({
-    frequency: p.frequency,
-    depthDb: Math.max(0, surroundingLevel(inWindow(smooth, p.frequency, REFERENCE_HALF_OCTAVE, (q) => q.spl)) - p.spl),
-  }));
+  lo = 0; hi = 0;
+  const sorted = [];
+  const referenceRatio = 2 ** REFERENCE_HALF_OCTAVE;
+  return points.map(({ frequency }, i) => {
+    while (hi < points.length && points[hi].frequency <= frequency * referenceRatio) {
+      const value = smooth[hi++];
+      sorted.splice(lowerBound(sorted, value), 0, value);
+    }
+    while (points[lo].frequency < frequency / referenceRatio) sorted.splice(lowerBound(sorted, smooth[lo++]), 1);
+    return { frequency, depthDb: Math.max(0, sorted[Math.floor(REFERENCE_PERCENTILE * sorted.length)] - smooth[i]) };
+  });
 }
 
 /** Cancellations in one curve: [{ centreHz, startHz, endHz, widthHz, depthDb }]. */
@@ -116,8 +127,8 @@ export function buildPrimaryNullMarkers(preview, measuredEvents) {
   return clusters.map(({ events: list }) => {
     const groupEvents = list.filter((e) => e.scope === "group");
     const seatCount = new Set(list.filter((e) => e.scope === "seat").map((e) => e.seatId)).size;
-    // A group-average null defines the marker; seats only support it.
-    const lead = groupEvents.length ? deepest(groupEvents) : deepest(list);
+    // The average may establish widespread scope, but never hide the worst seat.
+    const lead = deepest(list);
     const widespread = groupEvents.length > 0 || (seatCount >= 2 && seatCount * 2 >= primaryTotal);
     return {
       hz: lead.centreHz,
@@ -127,6 +138,8 @@ export function buildPrimaryNullMarkers(preview, measuredEvents) {
       seatCount,
       primaryTotal,
       widthHz: lead.widthHz,
+      startHz: lead.startHz,
+      endHz: lead.endHz,
     };
   }).sort((a, b) => a.hz - b.hz);
 }

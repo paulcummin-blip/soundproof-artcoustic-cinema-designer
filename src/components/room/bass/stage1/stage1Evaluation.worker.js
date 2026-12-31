@@ -62,8 +62,9 @@ self.onmessage = (event) => {
         returnResponseEvidence: message.returnResponseEvidence === true,
         sourceTransfers: message.sourceTransfers,
         electronic: message.electronic === true,
+        savedPreliminaryEvidence: message.savedPreliminaryEvidence === true,
       };
-      const hasOptions = options.pointsPerOctave !== undefined || options.returnResponseEvidence || options.sourceTransfers;
+      const hasOptions = options.pointsPerOctave !== undefined || options.returnResponseEvidence || options.sourceTransfers || options.savedPreliminaryEvidence;
       const result = evaluateCandidate(message.candidate, context, hasOptions ? options : undefined);
       self.postMessage({ type: "complete", requestId: message.requestId, result });
     } catch (err) {

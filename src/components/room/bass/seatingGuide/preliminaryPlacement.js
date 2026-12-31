@@ -38,9 +38,10 @@ export async function preliminaryPlacement(input, {turn, transfers = new Map()} 
       {pool, quantity, fingerprint: context.fingerprint, seatingPositions}));
     elapsedMs = performance.now() - started;
   } else {
-    const result = await runStage1SearchForQuantity({...search, pool, electronic:true});
-    if (result?.status !== 'complete' || !result.recommendationId) return null;
-    chosen = [result.recommendationFinalist, ...result.finalists].find(f => f?.id === result.recommendationId);
+    const result = await runStage1SearchForQuantity({...search, pool, electronic: true, preliminaryLayoutAdvice: true});
+    if (result?.status !== 'complete' || !result.preliminaryRecommendationId) return null;
+    chosen = [result.preliminaryRecommendationFinalist, result.recommendationFinalist, ...result.finalists]
+      .find(f => f?.id === result.preliminaryRecommendationId);
     status = result.recommendationStatus;
     elapsedMs = result.searchTimingMs;
   }
@@ -49,5 +50,6 @@ export async function preliminaryPlacement(input, {turn, transfers = new Map()} 
   if (chosen.electronic?.applied && !tuning) return null;
   const sources = chosen.sources.map((source, i) => ({id:`guide-${i+1}`, ...installation.centre(source),
     tuning:tuning?.[i] ?? {gainDb:0, delayMs:0, polarity:1, phaseControlDeg:0}}));
-  return {sources, layout:layoutOf(chosen.sources), status, elapsedMs};
+  return {sources, layout:layoutOf(chosen.sources), status: status === 'unable' ? status
+    : chosen.qualification.status === 'qualifies' ? 'recommended' : 'not_recommended', elapsedMs};
 }

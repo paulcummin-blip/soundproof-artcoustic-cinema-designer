@@ -32,7 +32,7 @@ export async function refineMissingResponse(bucket, option, context, signal, poo
         result.responseEvidence.key !== option.evidenceKey) {
       throw new Error("The worker returned incomplete or mismatched response evidence.");
     }
-    return { screening: result.screening, responseEvidence: result.responseEvidence, qualification: result.qualification || null, electronic: result.electronic || null };
+    return { screening: result.screening, responseEvidence: result.responseEvidence, qualification: result.qualification || null, preliminaryAcoustics: result.preliminaryAcoustics || null, electronic: result.electronic || null };
   } finally {
     pool.terminateAll();
   }

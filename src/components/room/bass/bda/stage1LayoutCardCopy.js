@@ -1,8 +1,8 @@
 import { presentationStateOf } from './stage1PresentationState';
-import { bestAvailableScore, compareBestAvailable } from '../stage1/stage1AcousticQualification';
+import { bestAvailableScore } from '../stage1/stage1AcousticQualification';
 import { roundDb } from './stage1QualificationDisplay';
 import { PRIMARY_NULL_SEVERE_DB } from './stage1PrimaryNullMarkers';
-import { comparableCancellations, preferPracticalCancellation } from './stage1CancellationJudgement';
+import { comparableCancellations, orderPreliminaryLayouts, seatLedMeasures } from './stage1CancellationJudgement';
 import { stage1CabinetFootprint } from './stage1CabinetFootprint';
 import { WALL_BUFFER_M } from '@/components/utils/subwooferInstanceMigration';
 
@@ -68,11 +68,7 @@ export function layoutPlacementLabel(label, option, roomDims) {
     .replace(/ · fallback$/, '').replace(/Boundary custom/i, 'Custom positions');
 }
 
-const visibleScore = o => {
-  const e = o.recommendation.evidence;
-  return [roundDb(e.p19?.deviationDb), roundDb(e.p20?.primary?.worstDb),
-    roundDb(e.p20?.secondary?.worstDb)].join('|');
-};
+const visibleScore = o => seatLedMeasures(o).filter((_, i) => i !== 4).map(roundDb).join('|');
 
 // Existing Stage 1 acoustic ranking, evaluated by evidence identity rather than
 // quantity (the starting design and an alternative can both use two subs).
@@ -82,16 +78,11 @@ const visibleScore = o => {
 export function bestAcousticLayoutKeys(options) {
   const list = (options || []).filter(Boolean);
   if (list.length < 2 || list.some(o => !o.ready || presentationStateOf(o) === 'unable' ||
-    !bestAvailableScore(o.recommendation?.evidence))) return [];
-  const qualifies = list.filter(o => presentationStateOf(o) === 'recommended');
-  const ranked = (qualifies.length ? qualifies : list).map(o => ({
-    option:o, score:bestAvailableScore(o.recommendation.evidence),
-  })).sort((a,b) => compareBestAvailable(a.score,b.score));
-  const preferred = preferPracticalCancellation(ranked[0].option, ranked.map(x => x.option));
-  const first = ranked.find(x => x.option === preferred);
-  return ranked.filter(x => (compareBestAvailable(x.score, first.score) === 0 ||
-    visibleScore(x.option) === visibleScore(first.option)) && comparableCancellations(x.option, preferred))
-    .map(x => x.option.evidenceKey);
+    o.primaryCancellations === null || !bestAvailableScore(o.recommendation?.evidence))) return [];
+  const ranked = orderPreliminaryLayouts(list);
+  const preferred = ranked[0];
+  return ranked.filter(option => visibleScore(option) === visibleScore(preferred) && comparableCancellations(option, preferred))
+    .map(option => option.evidenceKey);
 }
 
 const earnedFor = option => option?.comparison

@@ -29,6 +29,8 @@ import { finalistKey } from "./stage1FinalistEvidence";
 import { screenCandidate } from "./stage1Screening";
 import { qualifyStage1Response } from "./stage1AcousticQualification";
 import { optimiseStage1Electronics } from "./stage1ElectronicOptimisation";
+import { tuningFromElectronic } from './stage1ElectronicCarryForward';
+import { measurePreliminaryAcoustics } from '../bda/preliminaryAcoustics';
 
 /**
  * Build the engine options for Stage 1 screening (wider mode range than the
@@ -149,6 +151,9 @@ export function evaluateCandidate(candidate, context, options = {}) {
     ? options.pointsPerOctave
     : STAGE1_POINTS_PER_OCTAVE;
   const sources = candidateToSources(candidate, context.installation);
+  const savedTuning = options.savedPreliminaryEvidence ? tuningFromElectronic(candidate.electronic, sources.length) : null;
+  if (options.savedPreliminaryEvidence && candidate.electronic?.applied && !savedTuning) return null;
+  if (savedTuning) sources.forEach((source, i) => { source.tuning = savedTuning[i]; });
   // Source transfers calculated once for the run (see stage1SourceTransferKey). A
   // source with none supplied is calculated here, exactly as before. Electronic
   // optimisation re-sums these same transfers, so it needs every one of them.
@@ -176,6 +181,7 @@ export function evaluateCandidate(candidate, context, options = {}) {
     sourceTransferLookup,
   });
   if (transfer.status !== "complete") return null;
+  if (options.savedPreliminaryEvidence) return measurePreliminaryAcoustics(transfer, seatingPositions, savedTuning, sources.length);
   const screening = screenCandidate({ transferResult: transfer, seatingPositions, candidate });
   const result = { ...candidate, screening, transfer };
   if (options.returnResponseEvidence) {
@@ -190,6 +196,7 @@ export function evaluateCandidate(candidate, context, options = {}) {
       seatingPositions,
       key,
     });
+    result.preliminaryAcoustics = measurePreliminaryAcoustics(transfer, seatingPositions, null, sources.length);
     if (wantsElectronics) {
       return optimiseStage1Electronics({
         evaluated: result,

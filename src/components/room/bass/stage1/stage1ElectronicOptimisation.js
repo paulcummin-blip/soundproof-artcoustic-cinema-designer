@@ -27,6 +27,8 @@ import {
   symmetryGroups, buildSearchSpace, searchElectronicSettings, distanceAlignmentSeed,
 } from "./stage1ElectronicSearch";
 
+import { measurePreliminaryAcoustics } from '../bda/preliminaryAcoustics';
+
 export const ELECTRONIC_OPTIMISATION_VERSION = "adi-electronic-2";
 // An improvement smaller than this is noise, not a demonstrated gain.
 export const MATERIAL_IMPROVEMENT_DB = 0.25;
@@ -220,6 +222,7 @@ export function optimiseStage1Electronics({ evaluated, perSource, context, point
     screening,
     responseEvidence,
     qualification: chosen.qualification,
+    preliminaryAcoustics: measurePreliminaryAcoustics(chosen.transfer, seatingPositions, chosen.tuning, sources.length),
     electronic: {
       ...base, ...common,
       applied: true,

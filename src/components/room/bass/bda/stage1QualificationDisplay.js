@@ -135,9 +135,7 @@ export function buildRankingText(recommendation) {
   const parts = [];
   const tier = recommendation.tier;
   if (tier === "best_available") {
-    const secondary = recommendation.evidence?.p20?.secondary
-      ? `, Secondary ${formatDeviationDb(rank.score.secondary)}` : "";
-    parts.push(`Highest acoustic ranking among the arrangements shown: RSP/Primary ${formatDeviationDb(rank.score.main)}${secondary}.`);
+    parts.push('Highest-ranked preliminary placement among the arrangements shown, based on the occupied seats.');
     parts.push("The acoustic criteria are not met.");
   }
   if (rank.equivalentQuantities?.length) {

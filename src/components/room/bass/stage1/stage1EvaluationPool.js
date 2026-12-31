@@ -127,6 +127,7 @@ export function createStage1EvaluationPool({
           returnResponseEvidence: options.returnResponseEvidence === true,
           sourceTransfers: options.sourceTransfers || undefined,
           electronic: options.electronic === true,
+          savedPreliminaryEvidence: options.savedPreliminaryEvidence === true,
         });
       }
       catch (error) { fail(slot, `Stage 1 evaluation dispatch failed: ${error?.message || error}`); }

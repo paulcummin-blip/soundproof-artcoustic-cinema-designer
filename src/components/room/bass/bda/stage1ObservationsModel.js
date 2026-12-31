@@ -12,7 +12,7 @@
 // dips there; cancellations come from the depression evidence alone.
 // ---------------------------------------------------------------------------
 
-import { detectBroadCancellations, PRIMARY_NULL_DEEP_DB as BROAD_DEPTH_DB } from "./stage1PrimaryNullMarkers";
+import { PRIMARY_NULL_DEEP_DB as BROAD_DEPTH_DB } from "./stage1PrimaryNullMarkers";
 
 export const OBSERVATION_GROUPS = [
   { id: "target", label: "Response against the target" },
@@ -59,9 +59,7 @@ function depressionCell(events) {
 }
 
 function rspCancellations(option) {
-  const c = option?.qualificationCurves;
-  if (!c?.frequencies?.length || c.rsp?.length !== c.frequencies.length) return null;
-  return detectBroadCancellations(c.frequencies.map((frequency, i) => ({ frequency, spl: c.rsp[i] })));
+  return option?.preliminaryAcoustics?.rsp ?? null;
 }
 
 export function buildObservationsModel(suitability, options) {

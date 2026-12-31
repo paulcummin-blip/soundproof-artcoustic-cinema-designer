@@ -69,6 +69,7 @@ import {
   getStage1State,
 } from "../stage1/stage1PlacementStore";
 import { buildStage1Recommendations } from "./stage1RecommendationSelection";
+import { usePreliminaryPlacementView } from './usePreliminaryPlacementView';
 import { hasNoPrimarySeat } from "@/components/utils/seatPriorityAuthority";
 import { useCompletedPrimaryLed } from "../primaryLed/primaryLedStore";
 import { applyCommissionedSelection, COMMISSIONED_ADOPTION } from "../primaryLed/commissionedAuthority";
@@ -341,13 +342,16 @@ export function useEvaluatedPlacementRecommendations({
   // finalist's own keyed Stage 1 evidence. Until it completes (or for a restored
   // design) the saved Stage 1 recommendation stands. Same key as the runner.
   const commissioned = useCompletedPrimaryLed(`${projectId || "free"}::${versionId || "free"}`);
+  const placementView = usePreliminaryPlacementView(stage1EvidenceMatches ? stage1State : null, {
+    roomDims, rspPosition, seatingPositions, physicsOptions: physicsOptions || DEFAULT_BEST_SUB_LAYOUT_PHYSICS,
+  });
   const stage1Options = useMemo(() => {
     if (!stage1EvidenceMatches) return [];
-    const { state, adoption } = applyCommissionedSelection(stage1State, commissioned, seatingPositions);
+    const { state, adoption } = applyCommissionedSelection(placementView, commissioned, seatingPositions);
     const commissionedQuantity = [COMMISSIONED_ADOPTION.ADOPTED, COMMISSIONED_ADOPTION.AGREES].includes(adoption.status)
       ? adoption.quantity : null;
     return buildStage1Recommendations(state, { roomDims, seatingPositions, commissionedQuantity });
-  }, [stage1EvidenceMatches, stage1State, commissioned, roomDims, seatingPositions]);
+  }, [stage1EvidenceMatches, placementView, commissioned, roomDims, seatingPositions]);
 
   const stage1CandidateCount = useMemo(() => {
     if (!stage1EvidenceMatches) return 0;

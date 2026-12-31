@@ -126,7 +126,7 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
   const rspDrawn = !seatingPlotted || (interactiveLegend && !hidden.rsp);
   const seatsDrawn = interactiveLegend && !hidden.seats;
   const markers = (preview.markers || []).filter((m) => m.hz >= fMin && m.hz <= fMax);
-  const nullMarkers = (preview.nullMarkers || []).filter((m) => m.hz >= fMin && m.hz <= fMax);
+  const nullMarkers = (preview.nullMarkers || []).filter(m => (m.startHz ?? m.hz) <= fMax && (m.endHz ?? m.hz) >= fMin);
   const off = (key) => !interactiveLegend ? false : !!hidden[key];
 
   // The RSP is only a toggle when seating is plotted; otherwise it is the sole
@@ -173,14 +173,15 @@ export default function Stage1ResponseGraph({ preview, yMin, yMax, repair, width
         </g>
         {/* Significant Primary-seating nulls (Artcoustic diagnostic, not RP22) */}
         {nullMarkers.map((m, i) => {
-          const seatOnly = m.scope === "seat";
           const label = formatNullMarkerLabel(m);
+          const seatOnly = m.scope === 'seat';
+          const markerX = sx(Math.max(fMin, Math.min(fMax, m.hz)));
           return (
-            <g key={`null-${m.hz}-${i}`} data-null-marker={seatOnly ? "seat" : "group"} data-null-severe={m.severe ? "true" : "false"}>
-              <line x1={sx(m.hz)} x2={sx(m.hz)} y1={GRAPH_PADDING.top} y2={height - GRAPH_PADDING.bottom}
+            <g key={`null-${m.hz}-${i}`} data-null-marker={seatOnly ? 'seat' : 'group'} data-null-severe={m.severe ? 'true' : 'false'}>
+              <line x1={markerX} x2={markerX} y1={GRAPH_PADDING.top} y2={height - GRAPH_PADDING.bottom}
                 stroke="#8A2A1B" strokeOpacity={seatOnly ? 0.55 : 1} strokeWidth={m.severe ? 1.1 : 0.8}
                 strokeDasharray={seatOnly ? "1,2.5" : "2,2"} />
-              <text x={Math.min(sx(m.hz) + 2, width - label.length * 3.4)} y={GRAPH_PADDING.top + 7 + i * 7}
+              <text x={Math.min(markerX + 2, width - label.length * 3.4)} y={GRAPH_PADDING.top + 7 + i * 7}
                 fontSize="6.5" fill="#8A2A1B" fillOpacity={seatOnly ? 0.8 : 1} fontWeight={m.severe ? 700 : 400}>
                 {label}
               </text>

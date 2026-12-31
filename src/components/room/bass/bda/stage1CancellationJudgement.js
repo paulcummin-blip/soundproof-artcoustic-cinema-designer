@@ -1,8 +1,9 @@
-import { primaryCancellationEvents } from './stage1PrimaryNullMarkers';
+import { primaryCancellationEvents, CANCELLATION_BANDS, cancellationInBand } from './stage1PrimaryNullMarkers';
 import { bestAvailableScore, compareBestAvailable, QUALIFICATION_STATUS } from '../stage1/stage1AcousticQualification';
 import { MEANINGFUL_IMPROVEMENT_DB as material, PRIMARY_DETERIORATION_LIMIT_DB as primaryLimit } from './stage1SimplerLayoutPreference';
 
-// Use the same 20–120 Hz refined curves as the graph, before display normalisation.
+// Lightweight graph helper for a supplied response. Live placement advice uses
+// the full-axis events measured on the original transfer instead.
 export function primaryCancellationEvidence(curves) {
   const hz = curves?.frequencies;
   const primary = curves?.seats?.filter(s => s.priority === 'primary');
@@ -12,51 +13,61 @@ export function primaryCancellationEvidence(curves) {
   return primaryCancellationEvents(average, seats);
 }
 
-const profile = events => [
-  Math.max(0, ...events.filter(e => e.centreHz >= 30 && e.centreHz < 60).map(e => e.depthDb)),
-  Math.max(0, ...events.filter(e => e.centreHz >= 60 && e.centreHz <= 120).map(e => e.depthDb)),
-];
+const qualification = item => item?.qualification || item?.recommendation?.evidence || item?.evidence;
+const worst = (events, band) => Math.max(0, ...events
+  .filter(e => e.scope !== 'group' && cancellationInBand(e, band)).map(e => e.depthDb));
+const profile = events => [worst(events, CANCELLATION_BANDS.focus), worst(events, CANCELLATION_BANDS.upper)];
 const difference = (before, after, limit) => Number.isFinite(before) && Number.isFinite(after) && after - before >= limit;
+const read = item => item?.preliminaryAcoustics?.primary ?? item?.primaryCancellations ?? null;
 
-function protectsExistingPerformance(baseline, candidate) {
-  const a = baseline.qualification || baseline.recommendation?.evidence;
-  const b = candidate.qualification || candidate.recommendation?.evidence;
-  if (!a || !b || ![a, b].every(e => Number.isFinite(e.p19?.deviationDb) && Number.isFinite(e.p20?.primary?.worstDb) && Number.isFinite(e.responseQuality?.primary?.worstDb))) return false;
-  if (difference(a.p19.deviationDb, b.p19.deviationDb, primaryLimit) ||
-      difference(a.p20.primary.worstDb, b.p20.primary.worstDb, primaryLimit) ||
+export function protectsPlacementSeats(baseline, candidate) {
+  const a = qualification(baseline), b = qualification(candidate);
+  if (!a || !b || ![a, b].every(e => Number.isFinite(e.p20?.primary?.worstDb) && Number.isFinite(e.responseQuality?.primary?.worstDb))) return false;
+  if (difference(a.p20.primary.worstDb, b.p20.primary.worstDb, primaryLimit) ||
       difference(a.responseQuality.primary.worstDb, b.responseQuality.primary.worstDb, primaryLimit) ||
       difference(a.p20.secondary?.worstDb, b.p20.secondary?.worstDb, material)) return false;
-  // Normalised 20–80 Hz RSP transfer is comparable for equal source counts, not
-  // a product output/headroom claim. The existing electronic output gates stand.
+  // Existing equal-count useful-output comparison. Different cabinet counts
+  // are not a capability claim; electronic output gates are unchanged.
   return (baseline.quantity ?? baseline.sources?.length) !== (candidate.quantity ?? candidate.sources?.length) ||
     !difference(candidate.screening?.efficiencyIndicator, baseline.screening?.efficiencyIndicator, material);
 }
-
-const read = item => 'primaryCancellations' in item ? item.primaryCancellations
-  : primaryCancellationEvidence(item.qualification?.curves ?? item.qualificationCurves);
 
 export function comparableCancellations(a, b) {
   const av = read(a), bv = read(b);
   return !av || !bv || profile(av).every((depth, i) => Math.abs(depth - profile(bv)[i]) < material);
 }
 
-// Anchor every comparison to the previous winner, never a chain of small losses.
-// Compare worst qualified depth in each band; a material loss in one band is not
-// traded for a gain in another. Equivalent benefits keep the existing order.
+// Expose the exact seat-first evidence to both ranking and presentation.
+export function seatLedMeasures(item) {
+  const e = qualification(item);
+  return [e?.responseQuality?.primary?.worstDb, e?.p20?.primary?.worstDb,
+    e?.responseQuality?.secondary?.worstDb, e?.p20?.secondary?.worstDb,
+    Number.isFinite(item?.preliminaryAcoustics?.usefulOutputDb) ? -item.preliminaryAcoustics.usefulOutputDb : null,
+    e?.p19?.deviationDb];
+}
+
+export function compareSeatLed(a, b) {
+  const bv = seatLedMeasures(b);
+  for (const [i, value] of seatLedMeasures(a).entries()) {
+    if (Number.isFinite(value) && Number.isFinite(bv[i]) && value !== bv[i]) return value - bv[i];
+  }
+  return 0;
+}
+
+// Anchor gains to the current choice. Low-bass takes precedence; an upper-bass
+// improvement cannot buy a material loss in the foundation. An individual seat
+// carries its own evidence even when the group average does not show the dip.
 export function preferPracticalCancellation(baseline, ordered) {
-  if (!baseline) return baseline;
   const before = read(baseline);
   if (!before?.length) return baseline;
   const reference = profile(before);
-  if (!reference.some(Boolean)) return baseline;
-  let best = baseline;
-  let gains = [false, false];
+  let best = baseline, gains = [false, false];
   for (const candidate of ordered) {
-    if (candidate === baseline || !protectsExistingPerformance(baseline, candidate)) continue;
+    if (candidate === baseline || !protectsPlacementSeats(baseline, candidate)) continue;
     const events = read(candidate);
     if (!events) continue;
     const after = profile(events);
-    if (after.some((depth, i) => depth - reference[i] >= material)) continue;
+    if (after[0] - reference[0] >= material) continue;
     const improved = reference.map((depth, i) => depth - after[i] >= material);
     if (Number(improved[0]) > Number(gains[0]) || (improved[0] === gains[0] && improved[1] && !gains[1])) {
       best = candidate;
@@ -66,11 +77,54 @@ export function preferPracticalCancellation(baseline, ordered) {
   return best;
 }
 
+// Formal qualification is still shown, including P19. An otherwise seat-qualified
+// arrangement is not demoted in preliminary placement solely for missing P19.
+export function meetsSeatingCriteria(item) {
+  const q = qualification(item);
+  const status = q?.status ?? (item?.recommendation?.status === 'recommended' ? QUALIFICATION_STATUS.QUALIFIES : null);
+  return status === QUALIFICATION_STATUS.QUALIFIES || (q?.failures?.length > 0 && q.failures.every(f => f.group === 'rsp' && f.parameter === 'P19'));
+}
+
 export function selectPreliminaryPlacement(baseline, practical) {
-  const status = baseline?.qualification?.status;
+  const status = qualification(baseline)?.status;
   if (![QUALIFICATION_STATUS.QUALIFIES, QUALIFICATION_STATUS.DOES_NOT_QUALIFY].includes(status)) return baseline;
-  const scored = practical.filter(f => f.qualification?.status === status)
-    .map(f => ({ f, score: bestAvailableScore(f.qualification) })).filter(x => x.score);
-  if (status === QUALIFICATION_STATUS.DOES_NOT_QUALIFY) scored.sort((a, b) => compareBestAvailable(a.score, b.score));
-  return preferPracticalCancellation(baseline, scored.map(x => x.f));
+  const safe = practical.filter(f => [QUALIFICATION_STATUS.QUALIFIES, QUALIFICATION_STATUS.DOES_NOT_QUALIFY].includes(qualification(f)?.status)
+    && (!meetsSeatingCriteria(baseline) || meetsSeatingCriteria(f)));
+  const seatingQualified = safe.filter(meetsSeatingCriteria);
+  if (seatingQualified.length && !meetsSeatingCriteria(baseline)) {
+    return orderPreliminaryLayouts(seatingQualified)[0] ?? baseline;
+  }
+  return chooseSeatLedPlacement(baseline, safe);
+}
+
+export function chooseSeatLedPlacement(baseline, comparable) {
+  if (!baseline) return baseline;
+  const safe = [baseline, ...comparable.filter(f => f !== baseline && protectsPlacementSeats(baseline, f))];
+  const measured = item => read(item) ? profile(read(item))[0] : null;
+  const known = safe.map(measured).filter(Number.isFinite);
+  const bestDepth = known.length ? Math.min(...known) : null;
+  // Use the established material margin and require comparable evidence before
+  // a detected cancellation can reverse an otherwise supported decision.
+  const options = (bestDepth === null || measured(baseline) === null ? safe : safe.filter(item => {
+    const depth = measured(item);
+    return depth !== null && depth - bestDepth < material;
+  })).sort(compareSeatLed);
+  const first = options[0] ?? baseline;
+  return preferPracticalCancellation(first, options);
+}
+
+// One order for preliminary recommendation summaries and cards. The former
+// numeric order remains the safeguard anchor, not the recommendation itself.
+export function orderPreliminaryLayouts(items) {
+  const remaining = items.map(item => ({ item, score: bestAvailableScore(qualification(item)) }))
+    .filter(x => x.score).sort((a, b) => Number(meetsSeatingCriteria(b.item)) - Number(meetsSeatingCriteria(a.item)) || compareBestAvailable(a.score, b.score));
+  const result = [];
+  while (remaining.length) {
+    const baseline = remaining[0].item;
+    const comparable = remaining.filter(x => meetsSeatingCriteria(x.item) === meetsSeatingCriteria(baseline));
+    const winner = chooseSeatLedPlacement(baseline, comparable.map(x => x.item));
+    result.push(winner);
+    remaining.splice(remaining.findIndex(x => x.item === winner), 1);
+  }
+  return result;
 }

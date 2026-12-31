@@ -3,6 +3,7 @@ import { prepareModeBank } from '@/bass/core/rewBassEngine';
 import { REW_SOURCE_CURVES } from '@/components/room/bass/rewSourceCurves';
 import { canUseExactRoomPreviewBatch, prepareExactRoomPreviewTransferEvaluator } from '@/components/room/bass/exactRoomPreviewBatch';
 import { assessCurve, driveReference } from '@/components/room/bass/seatingGuide/guideAssessment';
+import { STAGE1_REFINEMENT_POINTS_PER_OCTAVE } from '../stage1/stage1Constants';
 
 // One immutable source setup per worker. Keep the original mode bank and full
 // frequency axis even for the narrow view. No RSP, product response or EQ.
@@ -26,7 +27,7 @@ export function prepareGuide({ roomDims, physicsOptions, subsForSimulation }) {
       if (index !== seatIndex || responseData.length !== result.frequencies.length || !Number.isFinite(reference)) {
         throw Error('Incomplete guide point');
       }
-      return assessCurve(responseData, reference, includeFocusSamples);
+      return assessCurve(responseData, reference, includeFocusSamples, pointsPerOctave / STAGE1_REFINEMENT_POINTS_PER_OCTAVE);
     });
   };
 }

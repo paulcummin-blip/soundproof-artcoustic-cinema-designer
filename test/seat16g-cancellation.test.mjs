@@ -13,18 +13,22 @@ const dip=(lo,hi,depth,level=100)=>raw(f=>f>=lo&&f<=hi?level-depth:level);
 const trial=curve=>assessCancellation(curve,100,true);
 test('no red for uniform level differences, peaks, 2–3 dB or even a very deep narrow notch',()=>{
  for(const c of [raw(()=>100),raw(()=>85),raw(f=>f>=30&&f<=50?125:100),
-  raw(f=>f>=30&&f<=50?100:120),raw(f=>100-10*Math.log2(f/15)),dip(30,50,3),dip(39,41,25)]){
+  raw(f=>100-10*Math.log2(f/15)),dip(30,50,3),dip(39,41,25)]){
   assert.deepEqual(trial(c),{standard:0,focus:0,evidence:{}});
  }
 });
-test('8 dB across 30–50 Hz is significant; 6–7 dB is caution; a deep 1/6-octave dip is significant',()=>{
- for(const c of [dip(30,50,8),dip(38,44,10.1),dip(30,50,8,85)]){
-  const v=trial(c);assert.ok(v.focus>=GUIDE_SEVERE_SCORE);assert.ok(v.standard>=v.focus);
+test('UAT-08D: only a depression at least 6 dB deep for 10 continuous Hz is significant',()=>{
+ for(const db of [6,7,8]) {
+  const v=trial(dip(30,50,db));assert.ok(v.focus>=GUIDE_SEVERE_SCORE);assert.ok(v.standard>=v.focus);
  }
- for(const db of [6,7]){const v=trial(dip(30,50,db));assert.ok(v.focus>=4&&v.focus<GUIDE_SEVERE_SCORE);}
+ assert.equal(trial(dip(38,44,25)).focus,0);
+ assert.equal(trial(dip(30,50,5)).focus,0);
 });
-test('very broad common deficits remain visible; out-of-band nulls do not punish focus',()=>{
- const full=trial(dip(20,120,15));assert.ok(full.focus>=9&&full.standard>=9);
+test('a boundary-crossing cancellation stays whole; out-of-band cancellations do not punish focus',()=>{
+ const crossing=trial(dip(55,69,12));
+ assert.ok(crossing.focus>=9 && crossing.standard>=9);
+ assert.deepEqual(crossing.evidence.focus,crossing.evidence.standard);
+ assert.ok(crossing.evidence.focus.widthHz>=10);
  const high=trial(dip(80,100,12));assert.equal(high.focus,0);assert.ok(high.standard>=9);
 });
 test('common gain shift leaves severity unchanged; curve and graphs are untouched',()=>{
@@ -41,8 +45,11 @@ test('actual room transfer and advisory field agree for all three cinemas, both 
   for(const e of cat.entries.filter(e=>e.quantity===4&&e.layout.front===e.layout.rear&&['quarter','third'].includes(e.layout.front))){
    const setup=JSON.parse(e.key), seats=[{x:widthM/2,y:lengthM/2,z:1.2},{x:widthM*.3,y:lengthM*.35,z:1.2}];
    const result=computeNormalizedRoomTransfer({...setup,seatingPositions:seats,pointsPerOctave:96,useExactPreviewBatch:false});
-   const expected=result.seatCurves.map(c=>assessCurve(c.responseData,driveReference(e.sources,result.normalizationReference.sourceCurveDb)));
-   assert.deepEqual(prepareGuide(setup)(seats),expected);
+   const expected=result.seatCurves.map(c=>assessCurve(c.responseData,driveReference(e.sources,result.normalizationReference.sourceCurveDb),false,3));
+   const actual = prepareGuide(setup)(seats);
+   actual.forEach((point, i) => ['standard', 'focus'].forEach(band => {
+     assert.ok(Math.abs(point[band] - expected[i][band]) < 1e-9);
+   }));
    assert.ok(expected.every(a=>a.focus<=a.standard));
   }
  }

@@ -14,11 +14,12 @@ export function guideDepth(shortfall) {
   return Math.floor(Math.max(0, shortfall));
 }
 
-// The depth-and-bandwidth trial applies ONLY to placement guidance. Preserve
-// the original smoothed spectrum for the existing ancillary comparison data.
+// Use the shared cancellation rule for risk. Keep the original smoothed
+// spectrum for the Guide's ancillary consistency comparison.
 export const CONSISTENCY_SAMPLE_STEP = 4;
-export function assessCurve(curve, reference, includeFocusSamples = false) {
-  const scores = assessCancellation(curve, reference);
+export function assessCurve(curve, reference, includeFocusSamples = false, cancellationStride = 1) {
+  const comparable = cancellationStride === 1 ? curve : curve.filter((_, i) => i % cancellationStride === 0);
+  const scores = assessCancellation(comparable, reference);
   if (!includeFocusSamples) return scores;
   const focusSamples = [];
   let focusIndex = 0;

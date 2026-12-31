@@ -90,16 +90,14 @@ export function buildRecommendationVerdict(result, finalist, evidenceKey, ready)
 export function markAcousticRanking(options) {
   const list = (options || []).filter((o) => o?.recommendation);
   const anyQualifies = list.some((o) => o.recommendation.status === RECOMMENDATION_STATUS.RECOMMENDED);
-  const ranks = anyQualifies
-    ? new Map()
-    : rankAcousticEvidence(
-      list.filter((o) => o.ready && o.recommendation.status === RECOMMENDATION_STATUS.NOT_RECOMMENDED)
-        .map((o) => ({ quantity: o.quantity, evidence: o.recommendation.evidence, option: o })),
-    );
+  const assessed = list.filter(o => o.ready && o.recommendation.status !== RECOMMENDATION_STATUS.UNABLE);
+  const ranks = assessed.some(o => o.primaryCancellations === null) ? new Map()
+    : rankAcousticEvidence(assessed.map(o => ({ quantity: o.quantity, evidence: o.recommendation.evidence, option: o })));
   list.forEach((o) => {
     const rec = o.recommendation;
-    const acousticRank = !anyQualifies && rec.status === RECOMMENDATION_STATUS.NOT_RECOMMENDED && o.ready
-      ? ranks.get(o.quantity) || null : null;
+    const rank = ranks.get(o.quantity);
+    const acousticRank = rec.status === RECOMMENDATION_STATUS.NOT_RECOMMENDED && (!anyQualifies || rank?.rank === 1)
+      ? rank || null : null;
     const top = acousticRank?.rank === 1;
     let tier;
     if (rec.status === RECOMMENDATION_STATUS.UNABLE) tier = "unable";

@@ -149,7 +149,7 @@ export function buildStage1PreviewFromQualification(option) {
     secondaryCount: secondary.length,
     frequencies: c.frequencies,
     // Primary-seating nulls (presentation diagnostic) for the standard graph.
-    nullMarkers: buildPrimaryNullMarkers({ primaryAverage: averageCurves(primary), seats: previewSeats }, option.primaryCancellations),
+    nullMarkers: buildPrimaryNullMarkers({ primaryAverage: averageCurves(primary), seats: previewSeats }, option.primaryCancellations === null ? [] : option.primaryCancellations),
     // Qualification-failure frequencies: Engineering Mode only.
     markers: (option.qualificationFailures || []).filter((f) => Number.isFinite(f.hz))
       .map((f) => ({ hz: f.hz, parameter: f.parameter, group: f.group })),

@@ -38,6 +38,7 @@ import { dedupeByPhysicalArrangement, buildPhysicalArrangementFingerprint } from
 import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
 import { compactRefinedCandidates } from "./stage1RefinedRetention";
 import { selectPreliminaryPlacement } from "../bda/stage1CancellationJudgement";
+import { PRELIMINARY_CANCELLATION_VERSION } from '../bda/stage1PrimaryNullMarkers';
 import { createSourceTransferStore } from "./stage1SourceTransferStore";
 import {
   STAGE1_ADAPTIVE_SEARCH_VERSION,
@@ -633,6 +634,7 @@ export async function runStage1SearchForQuantity({
     responseEvidence: f.responseEvidence || null,
     // ADI-03 provisional acoustic qualification (compact, keyed to the evidence).
     qualification: f.qualification || null,
+    preliminaryAcoustics: f.preliminaryAcoustics || null,
     // ADI electronic optimisation: the demonstrated settings and the neutral evidence
     // the principal evidence above was optimised from. Null without a refinement pass.
     electronic: f.electronic || null,
@@ -654,8 +656,8 @@ export async function runStage1SearchForQuantity({
   // assessed) practical candidate rather than the top screening rank.
   const target = qualified.target || qualified.bestAvailable || practical[0] || refinementPool.find(isFrontRearArrangement);
   const retained = finalists.some(f => f.id === target?.id);
-  // Separate advice for Subwoofer Layout only. Guide, search, tuning and the
-  // commissioning shortlist still consume the original result and selection.
+  // Guide and Layout share preliminary advice from the verified refinements.
+  // The original qualification, tuned evidence and commissioning shortlist stay intact.
   const preliminary = preliminaryLayoutAdvice && (qualified.target || qualified.bestAvailable)
     ? selectPreliminaryPlacement(target, practical) : target;
   const preliminaryRetained = finalists.some(f => f.id === preliminary?.id);
@@ -675,6 +677,7 @@ export async function runStage1SearchForQuantity({
     recommendationId: target?.id ?? null,
     recommendationFinalist: target && !retained ? compact(target) : null,
     ...(preliminaryLayoutAdvice ? {
+      preliminaryAdviceVersion: PRELIMINARY_CANCELLATION_VERSION,
       preliminaryRecommendationId: preliminary?.id ?? null,
       ...(preliminary !== target && !preliminaryRetained ? { preliminaryRecommendationFinalist: compact(preliminary) } : {}),
     } : {}),
