@@ -239,7 +239,7 @@ test("the preference module reads acoustic evidence only: no output level, produ
     assert.doesNotMatch(source, /efficiency|transferLevel|rspLevel|\bspl\b|price|cost|capab|amplifier/i, file);
   }
 });
-test("the card distinguishes a clear acoustic benefit without crowning equivalent layouts", () => {
+test("legacy consistency-only evidence cannot endorse a layout without full UAT-11 assessment", () => {
   const cases = [
     [set(option(2, qual(2.47, 0.82, 3.58), "recommended"), option(4, qual(2.47, 0.82, 3.58), "recommended")), [2, 4]],
     [set(option(2, qual(3, 3, 5.5), "recommended"), option(4, qual(2.9, 0.9, 5.4), "recommended")), [4]],
@@ -253,12 +253,13 @@ test("the card distinguishes a clear acoustic benefit without crowning equivalen
       rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
     }));
     const marked = () => view.root.findAll(n => n.type === "div" && n.props["data-stage1-acoustic-distinction"] === "Recommended placement");
-    assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), preferred || []);
+    assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), []);
+    assert.match(JSON.stringify(view.toJSON()), /Complete the placement assessment/);
     const other = view.root.findAll(n => n.type === "div" && n.props["data-stage1-card-quantity"] != null).find(n => !preferred?.includes(n.props["data-stage1-card-quantity"]));
     if (other) {
       const select = other.findAll(n => n.type === "button" && n.children.includes("Select layout"))[0];
       if (select && !select.props.disabled) Renderer.act(() => select.props.onClick());
-      assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), preferred || []);
+      assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), []);
     }
     view.unmount();
   }

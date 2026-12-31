@@ -14,7 +14,7 @@ const events = o => o?.preliminaryAcoustics?.primary ?? o?.primaryCancellations;
 const output = o => o?.preliminaryAcoustics?.usefulOutputDb ?? o?.screening?.efficiencyIndicator;
 const entry = o => ({quantity:o.quantity,evidence:evidence(o),practical:o.practical});
 const finite = Number.isFinite;
-const severe = (o,previews) => events(o)?.some(e=>e.depthDb>=PRIMARY_NULL_SEVERE_DB) ||
+const severe = (o,previews) => events(o)?.some(e=>cancellationInBand(e,CANCELLATION_BANDS.standard)&&e.depthDb>=PRIMARY_NULL_SEVERE_DB) ||
   previews?.get(o.evidenceKey)?.nullMarkers?.some(m=>m.severe);
 
 function hasEvidence(o) {
@@ -66,14 +66,21 @@ function compare(before,after) {
   const primaryCancellationWorse=[CANCELLATION_BANDS.focus,CANCELLATION_BANDS.upper]
     .some(band=>bandDepth(after,band)-bandDepth(before,band)>=material);
   const worsens=(i,limit)=>finite(a[i])&&finite(b[i])&&b[i]-a[i]>=limit;
-  const concern= !safe ? (worsens(0,primaryLimit) ? 'but bass response is less even at Primary seats'
+  const practicalConcern=standings.find(x=>x.kind==='concern');
+  const newFinding=differences?.concerns?.find(x=>x.id.startsWith('cancellation.'));
+  const concernText = newFinding
+    ? 'but a significant '+(newFinding.id.endsWith('foundation')?'low-bass':'upper-bass')+' cancellation is introduced'
+    : practicalConcern?.side==='consistency' ? 'but low bass is less consistent across the seating area'
+    : practicalConcern ? 'but the '+(practicalConcern.region==='foundation'?'low-bass':'upper-bass')+' response is less smooth'+
+      (practicalConcern.side.startsWith('primary')?' at Primary seats':practicalConcern.side.startsWith('secondary')?' at Secondary seats':' across the seating area')
+    : null;
+  const concern= !safe ? (worsens(0,primaryLimit) ? 'but individual Primary-seat response is less smooth'
     : worsens(1,primaryLimit) ? 'but bass is less consistent at Primary seats'
     : worsens(3,material) ? 'but bass is less consistent at Secondary seats'
     : 'but predicted useful output is lower')
     : primaryCancellationWorse ? 'but Primary-seat cancellations become deeper'
     : secondaryResponseWorse ? 'but Secondary-seat response becomes less even'
-    : standings.some(x=>x.kind==='concern') || differences?.concerns?.length
-      ? 'but other bass cancellations or seating variations need attention' : null;
+    : concernText;
   // Missing evidence is never equivalence. Mutual protection, existing
   // material margins, no practical differences and no earned gain in either
   // direction are required. RSP alone is not a placement objective.
@@ -82,7 +89,9 @@ function compare(before,after) {
   const spread=practical.consistency;
   const comparableSpread=before.practical.seats.length===1&&after.practical.seats.length===1 ||
     (finite(spread.deltaDb)&&finite(spread.meanDeltaDb)&&Math.abs(spread.deltaDb)<material&&Math.abs(spread.meanDeltaDb)<material);
-  const equivalent=meetsSeatingCriteria(before)===meetsSeatingCriteria(after) &&
+  const signatures=o=>o.preliminaryAcoustics.occupied.filter(e=>e.scope!=='group')
+    .map(e=>[String(e.seatId),e.priority,...[CANCELLATION_BANDS.focus,CANCELLATION_BANDS.upper].map(band=>Number(cancellationInBand(e,band)))].join(':')).sort().join('|');
+  const equivalent=signatures(before)===signatures(after) && meetsSeatingCriteria(before)===meetsSeatingCriteria(after) &&
     comparableSeats&&comparableSpread&&safe&&protectsPlacementSeats(after,before)&&
     (before.quantity!==after.quantity || (finite(output(before))&&finite(output(after)))) &&
     comparableCancellations(before,after) && !standings.length &&
@@ -95,7 +104,7 @@ function compare(before,after) {
 
 const absoluteBenefit = o => {
   if(!events(o).some(e=>cancellationInBand(e,CANCELLATION_BANDS.focus)))
-    return 'No significant low-bass cancellations predicted at Primary seats.';
+    return 'Good low-bass foundation for calibration at Primary seats.';
   return 'Consistent bass predicted across the seating area.';
 };
 const comparativeBenefit = ({gain,observedGain,concern}) => {

@@ -58,22 +58,22 @@ test('acoustic rank is identity-based, not quantity or cheaper preference; curre
   const other=option('same-count',2,6,5,7);
   const four=option('four',4,5,3,5);
   assert.deepEqual(bestAcousticLayoutKeys([start,other,four]),['start']);
-  assert.equal(buildLayoutCardCopy(start,[start,other,four],'four',true).badge,'Recommended placement');
+  assert.deepEqual(buildLayoutCardCopy(start,[start,other,four],'four',true),{},'legacy evidence is insufficient for a commercial endorsement');
   const tied=option('tie',4,2.1,2.1,3.1);
   assert.deepEqual(new Set(bestAcousticLayoutKeys([start,tied])),new Set(['start','tie']));
   assert.equal(bestAcousticLayoutKeys([start,{...other,ready:false}]).length,0);
   const clearly=option('best',2,1,1,2);
-  assert.equal(buildLayoutCardCopy(clearly,[other,four,clearly],'four',true).badge,'Recommended placement');
+  assert.deepEqual(buildLayoutCardCopy(clearly,[other,four,clearly],'four',true),{});
 });
 test('placement advice is not a final performance verdict; a failed or severe-cancellation layout is never recommended',()=>{
   const start=option('start',4,2,12,13,15,{isCurrent:true});
   start.recommendation.status='not_recommended';
   const b=option('other',2,3,15,16,14);
   b.recommendation.status='not_recommended';
-  assert.equal(buildLayoutCardCopy(start,[start,b],null,true).badge,'Highest-ranked placement');
+  assert.deepEqual(buildLayoutCardCopy(start,[start,b],null,true),{});
   start.recommendation.status='recommended';
-  assert.equal(buildLayoutCardCopy(start,[start,b],null,true,{nullMarkers:[{severe:true}]}).badge,'Highest-ranked placement');
-  assert.equal(buildLayoutCardCopy(start,[start,b],null,true).badge,'Recommended placement');
+  assert.deepEqual(buildLayoutCardCopy(start,[start,b],null,true,{nullMarkers:[{severe:true}]}),{});
+  assert.deepEqual(buildLayoutCardCopy(start,[start,b],null,true),{});
 });
 test('descriptions are based on wall geometry and comparison keeps real values and failure state without repeated warnings',()=>{
   const coords=mixed.sources.map(({xNorm,yNorm})=>({x:xNorm*5,y:yNorm*6,placement:yNorm===0?'front':'rear'}));

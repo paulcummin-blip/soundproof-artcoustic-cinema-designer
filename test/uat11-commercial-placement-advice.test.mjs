@@ -40,7 +40,7 @@ const cases=[
   ['C marginal numerical gain',start(),alt({pr:2.8,pc:1.8,sc:2.8,rsp:1}),['start','four'],null],
   ['D meaningful Primary cancellation improvement',start({depth:12}),alt({depth:0}),['four'],/low-bass cancellations/],
   ['E meaningful consistency improvement',start({pc:4.5,spread:5}),alt({pc:1.5,spread:2}),['four'],/consistent bass predicted at Primary seats/],
-  ['F material trade-off',start({pc:4.5}),alt({pc:1.5,pr:4.5}),['start'],/but bass response is less even at Primary seats/],
+  ['F material trade-off',start({pc:4.5}),alt({pc:1.5,pr:4.5}),['start'],/but individual Primary-seat response is less smooth/],
   ['G all limited',start({qualified:false,depth:18}),alt({qualified:false,depth:16}),[],null],
 ];
 for(const [name,a,b,expected,benefit] of cases) test(name+' — existing evidence, rendered endorsements and exact selection',()=>{
