@@ -1,19 +1,10 @@
 import { presentationStateOf } from './stage1PresentationState';
 import { bestAvailableScore } from '../stage1/stage1AcousticQualification';
 import { roundDb } from './stage1QualificationDisplay';
-import { PRIMARY_NULL_SEVERE_DB } from './stage1PrimaryNullMarkers';
 import { comparableCancellations, orderPreliminaryLayouts, seatLedMeasures } from './stage1CancellationJudgement';
 import { stage1CabinetFootprint } from './stage1CabinetFootprint';
 import { WALL_BUFFER_M } from '@/components/utils/subwooferInstanceMigration';
-
-const BENEFIT = {
-  primaryResponse: 'Improved bass response at Primary seats.',
-  primary: 'Greater consistency at Primary seats.',
-  secondary: 'Greater consistency at Secondary seats.',
-  foundation: 'Stronger low bass across the seating area.',
-  upperBass: 'Smoother upper-bass response.',
-  consistency: 'Greater seating consistency below 80 Hz.',
-};
+import { buildCommercialPlacementAdvice } from './stage1CommercialPlacementAdvice';
 
 // Use coordinates instead of opaque search-family names. Never label a custom
 // position as a standard quarter/third when the source isn't actually there.
@@ -85,32 +76,9 @@ export function bestAcousticLayoutKeys(options) {
     .map(option => option.evidenceKey);
 }
 
-const earnedFor = option => option?.comparison
-  ? (option.comparison.better ? option.comparison.earned : null)
-  : !option?.isCurrent && option?.recommendation?.simplerLayout?.earned?.find(gain => gain.to === option.quantity);
-
-
+// Compatibility for isolated consumers; the rendered comparison computes the
+// complete card set once so all endorsement outlines share the same evidence.
 export function buildLayoutCardCopy(option, options, preferredKey, assessmentReady, responsePreview = null) {
-  if (!assessmentReady || !option?.ready || !option.recommendation?.evidence ||
-      presentationStateOf(option) === 'unable') return {};
-  const best = bestAcousticLayoutKeys(options);
-  const contenders = options.filter(o => o && o.evidenceKey !== option.evidenceKey);
-  const qualifies = presentationStateOf(option) === 'recommended';
-  // A ranking is not a claim that a layout is calibration-ready. Existing
-  // broad cancellation evidence can also qualify a recommendation's wording.
-  const severePrimaryCancellation = responsePreview?.nullMarkers?.some(m => m.severe) || option.primaryCancellations?.some(f =>
-    f.depthDb >= PRIMARY_NULL_SEVERE_DB);
-  const badge = best.includes(option.evidenceKey)
-    ? qualifies && !severePrimaryCancellation ? 'Recommended placement' : 'Highest-ranked placement'
-    : '';
-  const earned = earnedFor(option);
-  // Where multiple alternatives demonstrate the same improvement, give the
-  // words to the strongest measured example. The figures remain visible.
-  const peers = options.filter(o => o && earned?.metricId && earnedFor(o)?.metricId === earned.metricId)
-    .sort((a,b) => (earnedFor(b)?.improvementDb || 0) - (earnedFor(a)?.improvementDb || 0));
-  const benefit = peers[0]?.evidenceKey === option.evidenceKey ? BENEFIT[earned?.metricId] : '';
-  const description = option.isCurrent && best.includes(option.evidenceKey) &&
-    contenders.every(o => o.comparison?.after != null && !o.comparison.better)
-    ? 'No clear placement improvement from the alternatives.' : benefit || '';
-  return { badge, description };
+  const previews = new Map(option && responsePreview ? [[option.evidenceKey,responsePreview]] : []);
+  return buildCommercialPlacementAdvice(options, assessmentReady, previews).cards.get(option?.evidenceKey) || {};
 }

@@ -1590,9 +1590,10 @@ The Subwoofer Layout selection presents the actual ADI arrangement count, exact
 plans and response graphs, and only concise acoustic benefits supported by the
 existing assessment. Distinguish a strongest option only where there is clear
 evidence; do not portray equivalent options as inferior or the current design
-as acoustically perfect. Use one bold Artcoustic green outline for the active
-selection and an explicit Selected state, without changing how a layout is
-applied. Keep all numerical comparison evidence and the expandable analysis;
+as acoustically perfect. UAT-11 supersedes the outline rule: a bold Artcoustic green outline
+denotes evidence-supported acoustic endorsement; the filled Selected button
+alone denotes the designer's selected layout. Multiple genuinely comparable
+placements can share endorsement. Do not change how a layout is applied. Keep all numerical comparison evidence and the expandable analysis;
 use neutral metric labels, green for the strongest displayed results and red
 for recorded design-limit concerns. This is presentation only: it does not
 change drawing geometry, ranking, options, qualification or optimisation.
@@ -1641,3 +1642,30 @@ areas. Never combine worst-case heights or average acoustic scores. Exact curren
 XYZ listener evidence refines the existing softened ink near occupied positions;
 seat symbols and acoustic judgement remain unchanged. No platform construction
 model, additional controls, revised placement ranking or RP22 changes.
+
+
+## 32. Commercial up front. Technical in the background. (UAT-11)
+
+Sound Proof leads with commercially useful, natural design advice: what to
+do, why, and what benefit it delivers. Put detailed engineering evidence
+behind the advice, accessible in existing detailed analysis and technical
+reports. All claims must be supported by actual evidence. Never suppress a
+material limitation, weaken a safeguard, promise unverified calibrated
+performance, or invent a benefit. Preserve the designer's freedom to choose.
+
+For Subwoofer Layout, the existing unrounded seat-led evidence, materiality,
+cancellation judgement, and seating protections support the displayed
+advice; neither card copy nor outlines change an acoustic rank or verdict.
+A green outline signifies endorsement and the filled Selected button
+signifies selection. Share the outline across genuinely comparable layouts
+without adding equivalence labels; a numerical advantage alone is not a
+reason to change a good installation. Show a material benefit relative to the
+starting design and disclose meaningful trade-offs. If evidence is missing or
+no layout gives a satisfactory foundation, withhold unsupported endorsement.
+Preserve the arrangement count, drawings, curves, cancellation markers,
+detailed analysis and UAT-10 integrated product selection.
+
+**Enforced by** `stage1CommercialPlacementAdvice.js`, `Stage1LayoutCards.jsx`,
+`Stage1SelectionSummary.jsx`, `test/uat11-commercial-placement-advice.test.mjs`
+and `test/permanent-requirements-guard.test.mjs`. All other application
+surfaces follow this standing principle; UAT-11 changes only Subwoofer Layout.

@@ -44,7 +44,8 @@ import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1ChallengingRoomAdvisory from "./Stage1ChallengingRoomAdvisory";
 import { showChallengingRoomAdvisory } from "./stage1RecommendationVerdict";
 import { presentationStateOf } from "./stage1PresentationState";
-import { buildLayoutCardCopy, layoutPlacementLabel } from "./stage1LayoutCardCopy";
+import { layoutPlacementLabel } from "./stage1LayoutCardCopy";
+import { buildCommercialPlacementAdvice } from "./stage1CommercialPlacementAdvice";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
@@ -171,12 +172,12 @@ function Stage1Card({
   }
   return (
     <div data-stage1-card-quantity={option.quantity} data-stage1-selected={highlightSelection ? "true" : undefined}
-      data-stage1-acoustic-distinction={copy.badge || undefined}
+      data-stage1-acoustic-distinction={copy.endorsed ? "Recommended placement" : undefined}
+      data-stage1-endorsed={copy.endorsed ? "true" : undefined}
       className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card p-4"
-      style={highlightSelection ? { borderColor:"var(--brand-green)", boxShadow:"inset 0 0 0 2px var(--brand-green)" } : undefined}>
+      style={copy.endorsed ? { borderColor:"var(--brand-green)", boxShadow:"inset 0 0 0 2px var(--brand-green)" } : undefined}>
       <div className="min-h-8 text-[11px] font-semibold leading-4 text-[color:var(--brand-green)]">
-        {copy.badge || (option.isCurrent ? "Starting layout" : "")}
-        {copy.badge && option.isCurrent && <span className="block font-normal text-muted-foreground">Starting layout</span>}
+        {option.isCurrent ? "Starting layout" : ""}
       </div>
       <div className="text-[16px] font-semibold leading-5 text-foreground font-report-heading">
         {LAYOUT_TITLES[option.quantity] || `${option.quantity} Subwoofers`}
@@ -184,6 +185,7 @@ function Stage1Card({
       <div className="h-8 text-[12px] leading-4 text-muted-foreground">
         {layoutPlacementLabel(option.familyLabel, option, roomDims)}
       </div>
+      {copy.description && <p data-stage1-benefit="true" className="mb-1 text-[12px] leading-relaxed text-foreground">{copy.description}</p>}
       <div className="mt-3">
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} layout illustration`}
@@ -221,7 +223,6 @@ function Stage1Card({
           />
         </Stage1HoverEnlarge>
       </div>
-      {copy.description && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{copy.description}</p>}
       <div className="mt-auto flex items-center gap-2 pt-5">
         <button type="button" onClick={() => onSelect(highlightSelection ? null : optionKey)}
           disabled={!option.ready || (highlightSelection && !canCancelSelection)}
@@ -339,7 +340,7 @@ export default function Stage1LayoutCards({
   const waiting = status === "waiting";
 
   const assessmentReady = (status === "complete" || status === "incomplete") && !pending && !failed;
-  const preferredKey = assessmentReady ? comparison.preferredKey : null;
+  const advice = useMemo(() => buildCommercialPlacementAdvice(orderedOptions, assessmentReady, previewMap), [orderedOptions, assessmentReady, previewMap]);
   const defaultSelection = resolveHighlightedLayoutKey(orderedOptions, null, isApplied);
   const highlightedKey = resolveHighlightedLayoutKey(orderedOptions, selectedKey, isApplied);
   const selectedOption=orderedOptions.find(o=>o?.evidenceKey===highlightedKey);
@@ -352,8 +353,6 @@ export default function Stage1LayoutCards({
   const modelChanges=WALL_GROUPS.some(g=>modelCounts[g]&&activeModels[g]!==modelDefaults[g]);
   const incompleteInstalled=selectedMode==='installed'&&WALL_GROUPS.some(g=>modelCounts[g]&&!modelDefaults[g]);
   const needsApply=selectedMode!=='installed'||modelChanges||incompleteInstalled;
-  const allPlacementTargetsUnmet = assessmentReady && orderedOptions.filter(Boolean).length > 0 &&
-    orderedOptions.filter(Boolean).every(o => ["primary", "optimise"].includes(presentationStateOf(o)));
   const showRoomAdvisory = assessmentReady && !current && showChallengingRoomAdvisory(orderedOptions) &&
     !orderedOptions.some((option) => presentationStateOf(option) === "primary");
 
@@ -441,6 +440,7 @@ export default function Stage1LayoutCards({
                 summary={summary}
                 diagram={diagramOf(summary.snapshot)}
                 roomDims={roomDims}
+                endorsed={advice.cards.get(summary.snapshot.option?.evidenceKey)?.endorsed === true}
                 onExpand={() => presentation.toggle(true)}
               />
             </div>
@@ -452,6 +452,7 @@ export default function Stage1LayoutCards({
       <div className="space-y-6 pt-6">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
 
+      {advice.message && <p data-stage1-placement-advice="true" className="text-[12px] text-muted-foreground">{advice.message}</p>}
       <div className="grid gap-4" style={{gridTemplateColumns: orderedOptions.length === 4 ? "repeat(auto-fit,minmax(min(100%,max(320px,calc(50% - 8px))),1fr))" : "repeat(auto-fit,minmax(min(100%,260px),1fr))"}}>
         {discovering && [0, 1, 2].map((q) => (
           <div key={q} className="h-24 animate-pulse rounded-lg border border-dashed border-[#C9C2B8] bg-[#F8F7F4]" />
@@ -472,7 +473,7 @@ export default function Stage1LayoutCards({
               responsePreview={option ? previewMap.get(option.evidenceKey) || null : null}
               responseYMin={stage1Previews?.yMin}
               responseYMax={stage1Previews?.yMax}
-              copy={buildLayoutCardCopy(option, orderedOptions, preferredKey, assessmentReady, option ? previewMap.get(option.evidenceKey) : null)}
+              copy={advice.cards.get(option?.evidenceKey) || {}}
               highlightSelection={highlightedKey === key}
               canCancelSelection={highlightedKey === key && highlightedKey !== defaultSelection}
               onSelect={key => {
@@ -525,7 +526,6 @@ export default function Stage1LayoutCards({
       )}
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
-          {allPlacementTargetsUnmet && <p className="text-[12px] text-muted-foreground">Further bass optimisation is needed. Review the cancellation evidence in the detailed acoustic analysis.</p>}
           <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} comparisonTable>
             {showRoomAdvisory && <Stage1ChallengingRoomAdvisory />}
           </Stage1DetailedAnalysis>

@@ -31,13 +31,13 @@ export function ToggleControl({ onToggle, children, className = "", ...rest }) {
   );
 }
 
-export default function Stage1SelectionSummary({ summary, diagram, onExpand, roomDims }) {
+export default function Stage1SelectionSummary({ summary, diagram, onExpand, roomDims, endorsed = false }) {
   const { state, snapshot } = summary;
   const valid = state === SELECTION_STATE.VALID;
   const count = snapshot.candidateCount;
   return (
     <div
-      className="flex flex-wrap items-center gap-4 rounded-lg border border-[#213428] bg-white p-3 shadow-[0_0_0_1px_#213428]"
+      className={`flex flex-wrap items-center gap-4 rounded-lg border bg-white p-3 ${valid && endorsed ? "border-[#213428] shadow-[0_0_0_1px_#213428]" : "border-border"}`}
       data-stage1-selection-summary={state}
     >
       <div className="w-24 shrink-0 [&_svg]:h-28">{diagram}</div>
