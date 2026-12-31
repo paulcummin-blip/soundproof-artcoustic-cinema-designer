@@ -158,6 +158,7 @@ function Stage1Card({
   highlightSelection,
   canCancelSelection,
   copy,
+  reserveBenefitSpace,
   onSelect,
   isApplied,
   optionKey,
@@ -171,7 +172,7 @@ function Stage1Card({
     );
   }
   return (
-    <div data-stage1-card-quantity={option.quantity} data-stage1-selected={highlightSelection ? "true" : undefined}
+    <div data-stage1-card-quantity={option.quantity} data-stage1-evidence-key={option.evidenceKey} data-stage1-selected={highlightSelection ? "true" : undefined}
       data-stage1-acoustic-distinction={copy.endorsed ? "Recommended placement" : undefined}
       data-stage1-endorsed={copy.endorsed ? "true" : undefined}
       className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card p-4"
@@ -185,7 +186,7 @@ function Stage1Card({
       <div className="h-8 text-[12px] leading-4 text-muted-foreground">
         {layoutPlacementLabel(option.familyLabel, option, roomDims)}
       </div>
-      {copy.description && <p data-stage1-benefit="true" className="mb-1 text-[12px] leading-relaxed text-foreground">{copy.description}</p>}
+      {reserveBenefitSpace && <div className="min-h-[3.25rem]">{copy.description && <p data-stage1-benefit="true" className="mb-1 text-[12px] leading-relaxed text-foreground">{copy.description}</p>}</div>}
       <div className="mt-3">
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} layout illustration`}
@@ -474,6 +475,7 @@ export default function Stage1LayoutCards({
               responseYMin={stage1Previews?.yMin}
               responseYMax={stage1Previews?.yMax}
               copy={advice.cards.get(option?.evidenceKey) || {}}
+              reserveBenefitSpace={[...advice.cards.values()].some(c=>c.description)}
               highlightSelection={highlightedKey === key}
               canCancelSelection={highlightedKey === key && highlightedKey !== defaultSelection}
               onSelect={key => {
