@@ -1633,3 +1633,11 @@ Bass placement serves the occupied seats: find favourable seating, find favourab
 The Guide and Subwoofer Layout use the existing Layout detector on comparable full-precision 32-samples-per-octave transfer data, before applying the selected band. A significant event is at least 6 dB below the surrounding response continuously over at least 10 Hz, both inclusive. Individual Primary events are retained regardless of the average. This replaces the Guide-only SEAT-16G trial method, not its palette, bands, softened overlay, or base height. Keep all acoustic physics, existing electronic protection and decisions, final RP22 and output limits, placement geometry, editing and saved engineering authority unchanged. Nothing about the Artcoustic placement criterion constitutes an RP22 judgement.
 
 **Enforced by** `stage1PrimaryNullMarkers.js`, `preliminaryAcoustics.js`, `stage1CancellationJudgement.js`, `guideCancellation.js` and `test/uat08d-seat-led-placement.test.mjs`.
+
+UAT-09B supersedes only the fixed base-height presentation in §31: calculate
+the unchanged Guide field at each distinct occupied absolute ear height, reuse
+identical height planes, and present one plan with local height-specific seating
+areas. Never combine worst-case heights or average acoustic scores. Exact current
+XYZ listener evidence refines the existing softened ink near occupied positions;
+seat symbols and acoustic judgement remain unchanged. No platform construction
+model, additional controls, revised placement ranking or RP22 changes.
