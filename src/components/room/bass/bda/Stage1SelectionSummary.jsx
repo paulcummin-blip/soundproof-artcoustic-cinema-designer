@@ -7,14 +7,10 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
 import { SELECTION_STATE } from "./stage1SelectionPresentation";
+import { layoutPlacementLabel } from "./stage1LayoutCardCopy";
 
 const TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 3: "3 Subwoofers", 4: "4 Subwoofers" };
-const TONE = {
-  recommended: "text-[#3F6B52]",
-  primary: "text-[#3F6B52]",
-  optimise: "text-[#8C6D2F]",
-  unable: "text-[#8C6D2F]",
-};
+
 
 // A div button rather than <button>: the comparison sits inside a read-only
 // fieldset for shared projects, and reviewing it must stay possible there.
@@ -50,12 +46,8 @@ export default function Stage1SelectionSummary({ summary, diagram, onExpand }) {
         <div className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
           {TITLES[snapshot.quantity] || `${snapshot.quantity} Subwoofers`}
         </div>
-        {snapshot.familyLabel && <div className="truncate text-[11px] text-[#8A7B6A]">{snapshot.familyLabel}</div>}
-        {valid ? (
-          <div className={`mt-1 text-[12px] font-medium ${TONE[snapshot.assessmentState] || "text-[#625143]"}`} data-selection-assessment="true">
-            {snapshot.assessmentLabel}
-          </div>
-        ) : (
+        {snapshot.familyLabel && <div className="text-[11px] text-muted-foreground">{layoutPlacementLabel(snapshot.familyLabel)}</div>}
+        {!valid && (
           <div className="mt-1 text-[12px] font-medium text-[#8C6D2F]" data-selection-reassess="true">
             {state === SELECTION_STATE.REASSESSING
               ? "Reassessment required. ADI is updating the assessment."

@@ -1586,6 +1586,16 @@ reversible conversation with the client. ADI recommends; the designer decides.
 `test/ux001-continuous-design-freedom.test.mjs`, with hosted interaction acceptance
 required for changed design workflows.
 
+The Subwoofer Layout selection presents the actual ADI arrangement count, exact
+plans and response graphs, and only concise acoustic benefits supported by the
+existing assessment. Distinguish a strongest option only where there is clear
+evidence; do not portray equivalent options as inferior or the current design
+as acoustically perfect. Use one bold Artcoustic green outline for the active
+selection and an explicit Selected state, without changing how a layout is
+applied. Keep all numerical comparison evidence and the expandable analysis;
+use neutral metric labels, green for the strongest displayed results and red
+for recorded design-limit concerns. This is presentation only: it does not
+change drawing geometry, ranking, options, qualification or optimisation.
 
 ## 29. Preliminary cancellation guidance (SEAT-16G trial, 28 December 2026)
 

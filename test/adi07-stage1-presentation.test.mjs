@@ -149,7 +149,9 @@ test("cards show the four labels and the table says full-area qualification is n
   const json = JSON.stringify(view.toJSON());
   assert.ok(json.includes("Good performance at primary seating"));
   assert.ok(json.includes("Acoustic suitability"));
-  assert.ok(/[Ss]econdary seating could be improved/.test(json));
+  assert.ok(!/could be improved/i.test(json));
+  assert.ok(!json.includes('"data-comparison-row":"qualification"'));
+  assert.ok(json.includes("Outside design limit"));
   assert.ok(!json.includes("Acoustic qualification"), "dealer-facing wording is Acoustic suitability");
   assert.ok(!json.includes("Qualifies"), "no certificate wording");
   assert.ok(!json.includes("data-stage1-challenging-advisory"), "no challenging-room alarm when the primary area performs well");
@@ -208,7 +210,7 @@ test("room-specific guidance appears once, inside the detailed analysis (Enginee
 test("the idle header states no instruction; only a state that needs saying is stated", () => {
   const render = (status) => {
     const view = Renderer.create(React.createElement(Cards, {
-      status, options: primaryOnly(), roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
+      status, stage1CandidateCount: 261, options: primaryOnly(), roomDims: { widthM: 4.5, lengthM: 6, heightM: 2.4 },
       seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }], rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
     }));
     const json = JSON.stringify(view.toJSON());
@@ -217,8 +219,9 @@ test("the idle header states no instruction; only a state that needs saying is s
   };
   const ready = render("complete");
   assert.ok(ready.includes("Choose Subwoofer Layout"));
+  assert.ok(ready.includes('"ADI has evaluated ","261"," potential subwoofer ","arrangements"," for your room."'));
   assert.ok(!ready.includes("Model-independent placement recommendations"), "no standing instruction paragraph");
-  assert.ok(render("discovering").includes("ADI is calculating the best subwoofer locations for this room and your chosen seating layout."));
+  assert.ok(render("discovering").includes("ADI is evaluating subwoofer arrangements."));
   assert.ok(!render("discovering").includes("Discovering model-independent layouts"));
   assert.ok(!ready.includes("ADI has identified the recommended subwoofer locations"), "no recommended arrangement: not claimed");
   assert.ok(render("waiting").includes("Enter room dimensions and seating"));
@@ -238,7 +241,8 @@ test("none qualify: best available stated without implying success; one short ad
   }));
   const html = JSON.stringify(view.toJSON());
   assert.ok(html.includes("data-stage1-challenging-advisory"), "existing constructive guidance retained");
-  assert.ok(html.includes("Could be improved"));
+  assert.ok(!/could be improved/i.test(html));
+  assert.ok(html.includes("Outside design limit"));
   const advisory = view.root.findAll((n) => n.props?.["data-stage1-challenging-advisory"]);
   assert.equal(advisory.length, 1, "a single advisory paragraph");
   // The room-specific limit and the WaveForming dependency moved into the detailed analysis.

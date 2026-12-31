@@ -145,7 +145,7 @@ for (const [widthM,lengthM,heightM,rows,columns] of [[3.6,5.2,2.35,1,2],[4.5,6,2
     assert.equal(view.root.findAllByType("title").filter(n=>n.children[0]==="Reference seating position (RSP)").length,3);
     assert.equal(view.root.findAllByType("title").filter(n=>String(n.children[0]).startsWith("Seat ")).length,3*seatingPositions.length);
     const buttons = () => view.root.findAllByType("button");
-    act(()=>buttons().filter(b=>b.children.includes("Select"))[2].props.onClick());
+    act(()=>buttons().filter(b=>b.children.includes("Select layout"))[2].props.onClick());
     act(()=>buttons().find(b=>b.children[0]==="Apply ").props.onClick());
     assert.equal(applied.filter(s=>s.enabled!==false).length,4);
     view.unmount();

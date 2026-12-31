@@ -24,9 +24,9 @@ export const OBSERVATION_GROUPS = [
 
 const VALUE_ROWS = [
   { id: "rsp", group: "target", label: "Reference position (RSP)", sub: "Departure from target" },
-  { id: "primaryResponse", group: "target", label: "Primary seat", sub: "Worst seat, departure from target" },
-  { id: "primary", group: "seating", label: "Primary seats", sub: "Worst seat vs RSP" },
-  { id: "secondary", group: "seating", label: "Secondary seats", sub: "Worst seat vs RSP" },
+  { id: "primaryResponse", group: "target", label: "Primary seats", sub: "Maximum deviation from target" },
+  { id: "primary", group: "seating", label: "Primary seats", sub: "Maximum deviation from reference position" },
+  { id: "secondary", group: "seating", label: "Secondary seats", sub: "Maximum deviation from reference position" },
 ];
 
 const DEPRESSION_ROWS = [
@@ -47,7 +47,7 @@ function valueCell(cell, measure) {
     wholeDb: cell.wholeDb || 0,
     limit: measure.limit,
     verdict,
-    label: verdict === "improve" ? "Could be improved" : verdict === "good" ? "Good performance" : "",
+    label: verdict === "improve" ? "Outside design limit" : "",
   };
 }
 
@@ -56,7 +56,7 @@ function depressionCell(cell) {
   if (cell.value >= BROAD_DEPTH_DB) {
     return {
       kind: "value", valueText: cell.text, hz: cell.hz, wholeDb: cell.value,
-      limit: BROAD_DEPTH_DB, verdict: "improve", label: "Could be improved",
+      limit: BROAD_DEPTH_DB, verdict: "improve", label: "Review during calibration",
     };
   }
   // Below the existing broad-cancellation depth: not presented as a concern, and

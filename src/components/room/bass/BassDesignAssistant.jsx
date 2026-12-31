@@ -331,7 +331,7 @@ export default function BassDesignAssistant({
         title="Subwoofer Layout"
         sectionKey="layout"
         state={sectionStates[SECTION.LAYOUT]}
-        summary={layoutSummary || "Choose the best subwoofer positions for this room"}
+        summary={layoutSummary}
         open={sections.open[SECTION.LAYOUT]}
         onToggle={() => sections.toggle(SECTION.LAYOUT)}
       >

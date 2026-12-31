@@ -42,9 +42,11 @@ import { stage1CabinetFootprint } from "./stage1CabinetFootprint";
 import Stage1HoverEnlarge from "./Stage1HoverEnlarge";
 import Stage1SearchStatus from "./Stage1SearchStatus";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
-import Stage1RecommendationStatus from "./Stage1RecommendationStatus";
 import Stage1ComparisonTable from "./Stage1ComparisonTable";
-import Stage1AssessmentSummary from "./Stage1AssessmentSummary";
+import Stage1ChallengingRoomAdvisory from "./Stage1ChallengingRoomAdvisory";
+import { showChallengingRoomAdvisory } from "./stage1RecommendationVerdict";
+import { presentationStateOf } from "./stage1PresentationState";
+import { buildLayoutCardCopy, layoutPlacementLabel } from "./stage1LayoutCardCopy";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
@@ -155,7 +157,8 @@ function Stage1Card({
   responseYMin,
   responseYMax,
   isSelected,
-  isRecommended,
+  highlightSelection,
+  copy,
   onSelect,
   isApplied,
   onConfirmApply,
@@ -172,33 +175,21 @@ function Stage1Card({
     );
   }
   return (
-    <div data-stage1-card-quantity={option.quantity} data-adi-recommended={isRecommended ? "true" : undefined}
-      className={`flex h-full flex-col rounded-lg border p-5 transition-colors ${
-      isRecommended ? "bg-[#F2F6F2]" : "bg-white"
-    } ${
-      isSelected || isApplied
-        ? "border-[#213428] shadow-[0_0_0_1px_#213428]"
-        : isRecommended ? "border-[#A8BFAE] hover:border-[#789780]" : "border-[#E2DED7] hover:border-[#BFB9AE]"
-    }`}>
-      <div className="flex min-h-[44px] items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
-            {option.isCurrent && <span className="block text-[12px] text-[#3F6B52]">Your Current Design</span>}
-            {LAYOUT_TITLES[option.quantity] || String(option.quantity)+' Subwoofers'}
-          </div>
-          {option.familyLabel && (
-            <div className="text-[11px] text-[#8A7B6A] truncate">{option.familyLabel}</div>
-          )}
-        </div>
-        {(isRecommended || isApplied) && (
-          <div className="shrink-0 text-right">
-            {isRecommended && <span className="block text-[11px] font-semibold text-[#3F6B52]">ADI recommendation</span>}
-            {isApplied && <span className="block text-[11px] font-medium text-[#3F6B52]">Applied</span>}
-          </div>
-        )}
+    <div data-stage1-card-quantity={option.quantity} data-stage1-selected={highlightSelection ? "true" : undefined}
+      data-stage1-acoustic-distinction={copy.badge || undefined}
+      className={`flex h-full flex-col rounded-lg border bg-card p-5 ${highlightSelection
+        ? "border-transparent ring-[3px] ring-inset ring-[var(--brand-green)]"
+        : "border-border"}`}>
+      <div className="min-h-[20px] truncate text-[11px] font-semibold leading-4 text-[color:var(--brand-green)]">
+        {[copy.badge, option.isCurrent && (option.planned ? "Starting layout" : "Current layout")].filter(Boolean).join(" · ")}
       </div>
-      <Stage1RecommendationStatus recommendation={option.recommendation} />
-      <div className="mt-4">
+      <div className="text-[16px] font-semibold leading-5 text-foreground font-report-heading">
+        {LAYOUT_TITLES[option.quantity] || `${option.quantity} Subwoofers`}
+      </div>
+      <div className="h-8 text-[12px] leading-4 text-muted-foreground">
+        {option.familyLabel && <span className="line-clamp-2" title={layoutPlacementLabel(option.familyLabel)}>{layoutPlacementLabel(option.familyLabel)}</span>}
+      </div>
+      <div className="mt-3">
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} layout illustration`}
           renderEnlarged={() => (
@@ -234,23 +225,20 @@ function Stage1Card({
           />
         </Stage1HoverEnlarge>
       </div>
-      {option.comparison && <p className="mt-3 text-[12px] text-[#625143]">{option.comparison.text}</p>}
-      <div className="mt-auto flex items-center gap-2 pt-6">
-        {isSelected && !isApplied ? (
-          <>
-            <button type="button" onClick={onConfirmApply} disabled={!canApply}
-              className="flex-1 rounded-md bg-[#213428] px-3 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#3E4349] disabled:cursor-not-allowed disabled:opacity-50">
-              Apply {option.quantity}-sub layout
-            </button>
-            <button type="button" onClick={() => onSelect(null)}
-              className="rounded-md border border-[#D9D5CE] px-3 py-2 text-[12px] text-[#625143] hover:bg-[#F3F1EC]">
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button type="button" onClick={() => onSelect(optionKey)} disabled={isApplied || !option.ready}
-            className="w-full rounded-md border border-[#D9D5CE] px-3 py-2 text-[12px] font-medium text-[#1B1A1A] hover:bg-[#F3F1EC] disabled:opacity-50">
-            {isApplied ? "Current layout" : option.isCurrent ? "Keep this layout" : "Select"}
+      {copy.description && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{copy.description}</p>}
+      <div className="mt-auto flex items-center gap-2 pt-5">
+        <button type="button" onClick={() => onSelect(isSelected ? null : optionKey)} disabled={isApplied || !option.ready}
+          aria-label={isSelected ? "Selected, cancel selection" : undefined}
+          title={isSelected ? "Cancel selection" : undefined}
+          className={`min-h-9 rounded-md border px-3 py-2 text-[12px] font-medium ${isSelected ? "shrink-0" : "w-full"} ${highlightSelection
+            ? "border-[var(--brand-green)] bg-[var(--brand-green)] text-white"
+            : "border-border text-foreground hover:bg-muted disabled:text-muted-foreground"}`}>
+          {highlightSelection ? "Selected" : isApplied ? "Current layout" : "Select layout"}
+        </button>
+        {isSelected && !isApplied && (
+          <button type="button" onClick={onConfirmApply} disabled={!canApply}
+            className="min-h-9 flex-1 rounded-md border border-[var(--brand-green)] px-3 py-2 text-[12px] font-semibold text-[var(--brand-green)] hover:bg-muted disabled:opacity-50">
+            Apply {option.quantity}-sub layout
           </button>
         )}
       </div>
@@ -433,11 +421,11 @@ export default function Stage1LayoutCards({
   const discovering = status === "discovering";
   const waiting = status === "waiting";
 
-  const preferredKey = pending || failed || discovering || waiting || status==="unavailable" ? null : comparison.preferredKey;
-  // Stated only when at least one arrangement actually qualified as Recommended;
-  // when none qualifies the existing best-available guidance speaks instead.
-  const hasRecommendedLocations = !discovering && !waiting && status !== "unavailable"
-    && orderedOptions.some((o) => o?.recommendation?.status === "recommended");
+  const assessmentReady = (status === "complete" || status === "incomplete") && !pending && !failed;
+  const preferredKey = assessmentReady ? comparison.preferredKey : null;
+  const activeSelection = orderedOptions.some((option) => option?.evidenceKey === selectedKey && !isApplied(option)) ? selectedKey : null;
+  const showRoomAdvisory = assessmentReady && !current && showChallengingRoomAdvisory(orderedOptions) &&
+    !orderedOptions.some((option) => presentationStateOf(option) === "primary");
 
   // ── Completed selection: compact summary vs full comparison (view state only) ──
   const signature = useMemo(() => instancesSignature(subwooferInstances), [subwooferInstances]);
@@ -478,28 +466,19 @@ export default function Stage1LayoutCards({
           >i</span>
         </h4>
         <CollapsibleRegion open={showFull} instant={presentation.instant}>
-        {/* Only a state that needs saying is stated; a ready set speaks for itself. */}
-        {(status === "unavailable" || waiting || discovering || current || pending || failed || hasRecommendedLocations) && (
-          <p className="mt-1 text-[12px] text-[#625143]" data-stage1-status-message={discovering ? "calculating" : hasRecommendedLocations ? "ready" : undefined}>
-            {status === "unavailable"
-              ? (waitingReason || "Saved placement evidence could not be verified.")
-              : waiting
-                ? "Enter room dimensions and seating to discover layouts."
-                : discovering
-                  ? "ADI is calculating the best subwoofer locations for this room and your chosen seating layout."
-                  : pending ? "Assessing your current layout against the same seats and room."
-                  : failed ? "Your current layout could not be assessed. The layouts below are ADI search results only."
-                  : current ? comparison.advice
-                  : "ADI has identified the recommended subwoofer locations for this room and your chosen seating layout."}
+        {(status === "unavailable" || waiting || discovering || pending || failed) && (
+          <p className="mt-1 text-[12px] text-muted-foreground" data-stage1-status-message={discovering ? "calculating" : undefined}>
+            {status === "unavailable" ? (waitingReason || "Saved placement evidence could not be verified.")
+              : waiting ? "Enter room dimensions and seating to discover layouts."
+              : discovering ? "ADI is evaluating subwoofer arrangements."
+              : pending ? "Assessing your current layout."
+              : "The current layout could not be assessed. Only ADI search results are shown."}
           </p>
         )}
-        {current && <p className="mt-1 text-[11px] text-[#625143]">{current.planned ? 'Your starting layout comes from the Bass Seating Guide. ' : ''}All layouts show predicted bass after the same ADI optimisation, before product selection and calibration.</p>}
         {discovering && <Stage1SearchStatus progress={stage1Progress} />}
         {Number.isFinite(stage1CandidateCount) && stage1CandidateCount > 0 && !discovering && (
           <p className="mt-1.5 text-[12px] text-[#625143]">
-            {stage1CandidateCount >= 100
-              ? <>ADI has evaluated <span className="font-bold text-[#1B1A1A]">{stage1CandidateCount}</span> potential subwoofer arrangements for your room.</>
-              : <>ADI has evaluated {stage1CandidateCount} potential subwoofer arrangements for your room.</>}
+            ADI has evaluated {stage1CandidateCount} potential subwoofer {stage1CandidateCount === 1 ? "arrangement" : "arrangements"} for your room.
           </p>
         )}
         </CollapsibleRegion>
@@ -547,6 +526,7 @@ export default function Stage1LayoutCards({
         ))}
         {!discovering && orderedOptions.map((option, index) => {
           const key = optionKeyFor(option);
+          const applied = isApplied(option);
           return (
             <Stage1Card
               key={option?.evidenceKey || index}
@@ -560,13 +540,14 @@ export default function Stage1LayoutCards({
               responsePreview={option ? previewMap.get(option.evidenceKey) || null : null}
               responseYMin={stage1Previews?.yMin}
               responseYMax={stage1Previews?.yMax}
-              isRecommended={option?.ready === true && option.evidenceKey === preferredKey}
-              isSelected={selectedKey === key}
+              copy={buildLayoutCardCopy(option, orderedOptions, preferredKey, assessmentReady)}
+              highlightSelection={activeSelection ? activeSelection === key : applied}
+              isSelected={activeSelection === key}
               onSelect={key => {
                 setSelectedKey(key);
                 if (key) onLayoutPreview?.();
               }}
-              isApplied={isApplied(option)}
+              isApplied={applied}
               onConfirmApply={() => handleConfirmApply(option)}
               canApply={option?.ready === true}
             />
@@ -580,8 +561,8 @@ export default function Stage1LayoutCards({
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
-          <Stage1ComparisonTable designPreferredKey={preferredKey} options={orderedOptions} seatingPositions={seatingPositions} />
-          {!current && !pending && !failed && <Stage1AssessmentSummary options={orderedOptions} seatingPositions={seatingPositions} />}
+          <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} />
+          {showRoomAdvisory && <Stage1ChallengingRoomAdvisory />}
           <Stage1DetailedAnalysis searchOnly={!!current} options={baseOptions} seatingPositions={seatingPositions} />
         </>
       )}

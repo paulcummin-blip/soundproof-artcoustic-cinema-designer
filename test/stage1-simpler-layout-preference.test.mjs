@@ -239,11 +239,11 @@ test("the preference module reads acoustic evidence only: no output level, produ
     assert.doesNotMatch(source, /efficiency|transferLevel|rspLevel|\bspl\b|price|cost|capab|amplifier/i, file);
   }
 });
-test("the card uses the same ADI preference as the comparison, independent of selection", () => {
+test("the card distinguishes a clear acoustic benefit without crowning equivalent layouts", () => {
   const cases = [
-    [reference(), 2],
+    [reference(), null],
     [set(option(2, qual(3, 3, 5.5), "recommended"), option(4, qual(2.9, 0.9, 5.4), "recommended")), 4],
-    [set(option(1, qual(2, 2, 2), "recommended")), 1],
+    [set(option(1, qual(2, 2, 2), "recommended")), null],
     [set(option(2, qual(8, 8, 8, fail("P19", "rsp", 8, 60)), "recommended")), null],
   ];
   for (const [options, preferred] of cases) {
@@ -252,11 +252,11 @@ test("the card uses the same ADI preference as the comparison, independent of se
       seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }],
       rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
     }));
-    const marked = () => view.root.findAll(n => n.type === "div" && n.props["data-adi-recommended"] === "true");
+    const marked = () => view.root.findAll(n => n.type === "div" && n.props["data-stage1-acoustic-distinction"] === "Best acoustic performance");
     assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), preferred == null ? [] : [preferred]);
     const other = view.root.findAll(n => n.type === "div" && n.props["data-stage1-card-quantity"] != null).find(n => n.props["data-stage1-card-quantity"] !== preferred);
     if (other) {
-      const select = other.findAll(n => n.type === "button" && n.children.includes("Select"))[0];
+      const select = other.findAll(n => n.type === "button" && n.children.includes("Select layout"))[0];
       if (select && !select.props.disabled) Renderer.act(() => select.props.onClick());
       assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), preferred == null ? [] : [preferred]);
     }

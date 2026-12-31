@@ -31,9 +31,9 @@ export const SUITABILITY_GROUPS = [
 
 const MEASURE_LABEL = {
   rsp: { label: "Reference position (RSP)", sub: "Deviation from target" },
-  primaryResponse: { label: "Primary seat response", sub: "Worst Primary seat from target" },
-  primary: { label: "Primary seating consistency", sub: "Worst Primary seat vs RSP" },
-  secondary: { label: "Secondary seating consistency", sub: "Worst Secondary seat vs RSP" },
+  primaryResponse: { label: "Primary seat response", sub: "Maximum deviation from target" },
+  primary: { label: "Primary seating consistency", sub: "Maximum deviation from reference position" },
+  secondary: { label: "Secondary seating consistency", sub: "Maximum deviation from reference position" },
 };
 
 function limitFor(id, columns) {
@@ -56,9 +56,9 @@ export function buildSuitabilityModel(options, seatingPositions = []) {
     quantity: c.quantity,
     state: c.state,
     // The comparison model names the all-met state "qualifies"; the dealer label is keyed "recommended".
-    label: PRESENTATION_LABEL[c.state === "qualifies" ? "recommended" : c.state],
+    label: c.state === "optimise" ? "Outside design limits" : PRESENTATION_LABEL[c.state === "qualifies" ? "recommended" : c.state],
     detail: c.state === "primary"
-      ? "Secondary seating could be improved"
+      ? "Secondary seating outside the provisional limit"
       : presentationDetailOfRecommendation(c.rec),
     rec: c.rec,
     rows: c.rows,

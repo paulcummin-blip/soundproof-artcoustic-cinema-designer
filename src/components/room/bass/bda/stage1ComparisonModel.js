@@ -22,10 +22,10 @@ import { toneForFigure } from "./stage1ToneStyle";
 // consistency row rather than being implied by it. Response quality is evidence
 // the preference reads, not a qualification criterion: it has no pass/fail limit.
 export const COMPARISON_METRICS = [
-  { id: "rsp", label: "Reference position response", sub: "RSP deviation from target", short: "reference position response" },
-  { id: "primaryResponse", label: "Primary seat response", sub: "Worst Primary seat from target", short: "primary seat response against the target", evidenceOnly: true },
-  { id: "primary", label: "Primary seating consistency", sub: "Worst Primary seat vs RSP", short: "primary seating consistency" },
-  { id: "secondary", label: "Secondary seating consistency", sub: "Worst Secondary seat vs RSP", short: "secondary seating consistency" },
+  { id: "rsp", label: "Reference position response", sub: "Deviation from target", short: "reference position response" },
+  { id: "primaryResponse", label: "Primary seat response", sub: "Maximum deviation from target", short: "primary seat response against the target", evidenceOnly: true },
+  { id: "primary", label: "Primary seating consistency", sub: "Maximum deviation from reference position", short: "primary seating consistency" },
+  { id: "secondary", label: "Secondary seating consistency", sub: "Maximum deviation from reference position", short: "secondary seating consistency" },
 ];
 
 /** The unrounded deviation behind one metric, from the option's own evidence. */

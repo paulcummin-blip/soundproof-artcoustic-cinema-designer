@@ -60,8 +60,8 @@ test("dealer-facing states read as design advice; qualification tiers are unchan
     option(4, qual({ p19: 2, primary: 2, secondary: 3 })),
   );
   const model = buildSuitabilityModel(opts, []);
-  assert.deepEqual(model.columns.map((c) => c.label), [PRESENTATION_LABEL.primary, PRESENTATION_LABEL.optimise, PRESENTATION_LABEL.recommended]);
-  assert.equal(model.columns[0].detail, "Secondary seating could be improved");
+  assert.deepEqual(model.columns.map((c) => c.label), [PRESENTATION_LABEL.primary, "Outside design limits", PRESENTATION_LABEL.recommended]);
+  assert.equal(model.columns[0].detail, "Secondary seating outside the provisional limit");
   assert.equal(model.columns[1].detail, "Primary seating and secondary seating could be improved");
   assert.equal(presentationDetailOfRecommendation(opts[2].recommendation), "");
   assert.deepEqual(opts.map((o) => o.recommendation.status), ["not_recommended", "not_recommended", "recommended"]);
