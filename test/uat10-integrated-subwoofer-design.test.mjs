@@ -124,3 +124,49 @@ test('selection, model draft, cancel, apply once, then reflect manual configurat
   assert.equal(view.root.findByProps({'data-integrated-sub-apply':'true'}).props.disabled,true);
   view.unmount();
 });
+
+import { mirrorInstancesToCfg } from '@/components/utils/subwooferInstanceCompatibility';
+import { serializeProject } from '@/components/utils/serializeProject';
+import { canonicalSubwooferOrientations, validateInstances } from '@/components/utils/subwooferInstanceMigration';
+
+test('canonical apply mirrors quantities and models; saved payload reopens with exact acoustic coordinates',()=>{
+  const result=run([...f,...r]);assert.equal(result.valid,true,result.reason);
+  const mirror=mirrorInstancesToCfg(result.instances,cfg,cfg);
+  assert.deepEqual([mirror.front.count,mirror.rear.count,mirror.front.model,mirror.rear.model],[2,2,'sub3-12','sub2-12']);
+  const saved=serializeProject({name:'Disposable fixture',roomDims:room,subwooferInstances:result.instances,
+    frontSubsCfg:mirror.front,rearSubsCfg:mirror.rear});
+  const restored=canonicalSubwooferOrientations(JSON.parse(JSON.stringify(saved.subwooferInstances)),mirror.front,mirror.rear,true);
+  assert.equal(validateInstances(restored).valid,true);
+  assert.deepEqual(bassInputAdapter(restored,{}),bassInputAdapter(result.instances,{}));
+});
+test('reselecting the identical physical installation is a true no-op',()=>{
+  const before=run(f).instances.map(i=>({...i,gainDb:-2,delayMs:3,positionSource:'manual'}));
+  const result=run(f,{instances:before});
+  assert.equal(result.valid,true,result.reason);assert.equal(result.unchanged,true);
+  assert.equal(result.instances,before);
+});
+test('a genuine front loudspeaker cabinet clash blocks the proposed installation',()=>{
+  const result=run([front(2.5)],{designState:{speakerSystem:{placedSpeakers:[{
+    role:'FC',model:'Q4-3',position:{x:2.5,y:0.1,z:1.1}
+  }]}}});
+  assert.equal(result.valid,false,result.reason);assert.match(result.reason,/clash/);
+});
+test('stale assessment, changed manual model and project identity cannot apply an old draft',()=>{
+  const opts=[option([...f,...r])]; let view,commits=0;
+  const props={status:'complete',options:opts,roomDims:room,subwooferInstances:[],frontSubsCfg:cfg,rearSubsCfg:cfg,
+    stage1Fingerprint:'fixed',projectId:'test-project',versionId:'test-version',seatingPositions:[],commitInstances:()=>commits++};
+  const render=p=>React.createElement(Cards,p);
+  Renderer.act(()=>{view=Renderer.create(render(props));});
+  const choose=()=>Renderer.act(()=>view.root.findByProps({'data-stage1-card-quantity':4}).findByType('button').props.onClick());
+  choose();
+  Renderer.act(()=>view.root.findByProps({'data-integrated-sub-model':'front'}).props.onChange({target:{value:'sub3-12'}}));
+  Renderer.act(()=>view.update(render({...props,stage1Fingerprint:'changed'})));
+  assert.equal(view.root.findAllByProps({'data-integrated-subwoofer-models':'true'}).length,0);
+  choose();
+  Renderer.act(()=>view.root.findByProps({'data-integrated-sub-apply':'true'}).props.onClick());
+  assert.equal(commits,0);
+  assert.match(view.root.findByProps({role:'alert'}).props.children,/changed/);
+  Renderer.act(()=>view.update(render({...props,projectId:'other-project'})));
+  assert.equal(view.root.findAllByProps({'data-integrated-subwoofer-models':'true'}).length,0);
+  view.unmount();
+});

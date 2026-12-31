@@ -154,7 +154,6 @@ function Stage1Card({
   responsePreview,
   responseYMin,
   responseYMax,
-  isSelected,
   highlightSelection,
   canCancelSelection,
   copy,
@@ -300,6 +299,7 @@ export default function Stage1LayoutCards({
   const currentDraft=draft?.scope===draftScope?draft:null;
   const selectedKey=currentDraft?.key??null;
   const resetDraft=()=>{setDraft(null);setApplyError(null);};
+  useEffect(()=>{setApplyError(null);},[draftScope]);
 
   const handleConfirmApply = (option, mode, models) => {
     setApplyError(null);
@@ -350,7 +350,7 @@ export default function Stage1LayoutCards({
   const activeModels={...modelDefaults,...(currentDraft?.key===highlightedKey?currentDraft.models:{})};
   const modelsChosen=WALL_GROUPS.every(g=>!modelCounts[g]||activeModels[g]);
   const modelChanges=WALL_GROUPS.some(g=>modelCounts[g]&&activeModels[g]!==modelDefaults[g]);
-  const incompleteInstalled=selectedMode==='installed'&&subwooferInstances?.some(i=>i.enabled!==false&&!i.model);
+  const incompleteInstalled=selectedMode==='installed'&&WALL_GROUPS.some(g=>modelCounts[g]&&!modelDefaults[g]);
   const needsApply=selectedMode!=='installed'||modelChanges||incompleteInstalled;
   const allPlacementTargetsUnmet = assessmentReady && orderedOptions.filter(Boolean).length > 0 &&
     orderedOptions.filter(Boolean).every(o => ["primary", "optimise"].includes(presentationStateOf(o)));
@@ -475,7 +475,6 @@ export default function Stage1LayoutCards({
               copy={buildLayoutCardCopy(option, orderedOptions, preferredKey, assessmentReady, option ? previewMap.get(option.evidenceKey) : null)}
               highlightSelection={highlightedKey === key}
               canCancelSelection={highlightedKey === key && highlightedKey !== defaultSelection}
-              isSelected={highlightedKey === key && !applied}
               onSelect={key => {
                 setApplyError(null);
                 setDraft(key?{scope:draftScope,key,models:{}}:null);

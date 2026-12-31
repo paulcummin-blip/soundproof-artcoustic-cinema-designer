@@ -28,7 +28,17 @@ export function installedDesignIdentity(instances) {
   return JSON.stringify(active(instances).map(i=>JSON.stringify([
     i.id,groupOf(i),subwooferModelKey(i.model),i.orientation??null,i.rotationDeg??0,
     i.position?.x,i.position?.y,i.bottomHeightM,i.positionSource??null,
-    i.gainDb??0,i.delayMs??0,i.polarity??1,
+    i.gainDb??0,i.delayMs??0,i.polarity??1,i.phaseControlDeg??i.phaseAdjust??0,
+  ])).sort());
+}
+
+// Physical no-op: don't change IDs, saved tuning, placement provenance or
+// trigger recalculation solely because the same installation was reselected.
+function physicalIdentity(instances) {
+  const mm=v=>Number.isFinite(v)?Math.round(v*1000000):null;
+  return JSON.stringify(active(instances).map(i=>JSON.stringify([
+    groupOf(i),subwooferModelKey(i.model),i.orientation||'vertical',i.rotationDeg??0,
+    mm(i.position?.x),mm(i.position?.y),mm(i.bottomHeightM),
   ])).sort());
 }
 
@@ -44,8 +54,7 @@ export function defaultLayoutModels(instances, frontCfg, rearCfg) {
     const group=active(instances).filter(i=>groupOf(i)===g);
     const cfg=g==='front'?frontCfg:rearCfg;
     const value=group.length?resolveGroupModelDisplay(group):subwooferModelKey(cfg?.model);
-    return [g,value==='__mixed__'||DESIGN_MODELS.includes(value)?value:'',
-    ];
+    return [g,value==='__mixed__'||DESIGN_MODELS.includes(value)?value:''];
   }));
 }
 
@@ -145,7 +154,7 @@ export function prepareIntegratedSubwooferDesign({mode,option,centres,instances=
       }
     }
   } catch(e) {return fail(e.message);}
-  if(mode==='installed'&&installedDesignIdentity(next)===installedDesignIdentity(instances))
+  if(active(next).every(i=>validModel(i.model,i.orientation))&&physicalIdentity(next)===physicalIdentity(instances))
     return {valid:true,unchanged:true,instances};
   const proposed=active(next);
   if(proposed.length!==counts.front+counts.rear || proposed.some(i=>!validModel(i.model,i.orientation)))
