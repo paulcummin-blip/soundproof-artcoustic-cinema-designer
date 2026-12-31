@@ -525,6 +525,19 @@ export default function Stage1LayoutCards({
         </>
       )}
 
+      {status === "complete" && projectId === "6b362fcaefc716b3e97a202a" &&
+        typeof window !== "undefined" && window.location.hostname.startsWith("preview-sandbox--") && new URLSearchParams(window.location.search).get("project") === projectId &&
+        <div data-uat07b-temporary-readonly="true">
+          {[
+             ["CONTEXT",basePreviews?.comparisonContext],
+             ["CENTRES",geometry?.centres],
+             ...orderedOptions.filter(Boolean).flatMap((o,i)=>[
+               ["OPTION"+i,{quantity:o.quantity,coordinates:o.coordinates,family:o.familyLabel,finalistId:o.finalistId,status:o.recommendation?.status,p19:o.recommendation?.evidence?.p19,p20:o.recommendation?.evidence?.p20,quality:o.recommendation?.evidence?.responseQuality?.primary,seatQuality:o.recommendation?.evidence?.responseQuality?.seats?.filter(s=>s.priority==="primary"),neutral:o.electronic?.neutral?.qualification ? {p19:o.electronic.neutral.qualification.p19,p20:o.electronic.neutral.qualification.p20,quality:o.electronic.neutral.qualification.responseQuality?.primary}:null,tuning:o.electronic?.tuning,reason:o.electronic?.reason}],
+               ["FINDINGS"+i,o.practical?.findings],["PRIMARY"+i,o.practical?.seats?.filter(s=>s.priority==="primary")],["MARKERS"+i,previewMap.get(o.evidenceKey)?.nullMarkers],
+               ["GRAPH"+i,previewMap.get(o.evidenceKey)?.primaryAverage?.filter(p=>p.frequency>=40&&p.frequency<=60)]
+             ])
+          ].flatMap(([key,value])=>(JSON.stringify(value??null).match(/.{1,320}/g)||[]).map((part,i)=><p key={key+i}>UAT07BCOPY {key} {i} {part}</p>))}
+        </div>}
       <CollapsibleRegion open={showFull} instant={presentation.instant} data-stage1-comparison="true">
       <div className="space-y-6 pt-6">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
