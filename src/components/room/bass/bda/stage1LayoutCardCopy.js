@@ -2,6 +2,7 @@ import { presentationStateOf } from './stage1PresentationState';
 import { bestAvailableScore, compareBestAvailable } from '../stage1/stage1AcousticQualification';
 import { roundDb } from './stage1QualificationDisplay';
 import { PRIMARY_NULL_SEVERE_DB } from './stage1PrimaryNullMarkers';
+import { comparableCancellations, preferPracticalCancellation } from './stage1CancellationJudgement';
 import { stage1CabinetFootprint } from './stage1CabinetFootprint';
 import { WALL_BUFFER_M } from '@/components/utils/subwooferInstanceMigration';
 
@@ -86,9 +87,11 @@ export function bestAcousticLayoutKeys(options) {
   const ranked = (qualifies.length ? qualifies : list).map(o => ({
     option:o, score:bestAvailableScore(o.recommendation.evidence),
   })).sort((a,b) => compareBestAvailable(a.score,b.score));
-  const first = ranked[0];
-  return ranked.filter(x => compareBestAvailable(x.score,first.score) === 0 ||
-    visibleScore(x.option) === visibleScore(first.option)).map(x => x.option.evidenceKey);
+  const preferred = preferPracticalCancellation(ranked[0].option, ranked.map(x => x.option));
+  const first = ranked.find(x => x.option === preferred);
+  return ranked.filter(x => (compareBestAvailable(x.score, first.score) === 0 ||
+    visibleScore(x.option) === visibleScore(first.option)) && comparableCancellations(x.option, preferred))
+    .map(x => x.option.evidenceKey);
 }
 
 const earnedFor = option => option?.comparison
@@ -104,10 +107,10 @@ export function buildLayoutCardCopy(option, options, preferredKey, assessmentRea
   const qualifies = presentationStateOf(option) === 'recommended';
   // A ranking is not a claim that a layout is calibration-ready. Existing
   // broad cancellation evidence can also qualify a recommendation's wording.
-  const significantPrimaryCancellation = responsePreview?.nullMarkers?.some(m => m.severe) || option.practical?.findings?.some(f =>
-    f.depthDb >= PRIMARY_NULL_SEVERE_DB && f.priorities?.includes('primary'));
+  const severePrimaryCancellation = responsePreview?.nullMarkers?.some(m => m.severe) || option.primaryCancellations?.some(f =>
+    f.depthDb >= PRIMARY_NULL_SEVERE_DB);
   const badge = best.includes(option.evidenceKey)
-    ? qualifies && !significantPrimaryCancellation ? 'Recommended placement' : 'Highest-ranked placement'
+    ? qualifies && !severePrimaryCancellation ? 'Recommended placement' : 'Highest-ranked placement'
     : '';
   const earned = earnedFor(option);
   // Where multiple alternatives demonstrate the same improvement, give the

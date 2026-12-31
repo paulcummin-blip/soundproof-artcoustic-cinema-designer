@@ -21,6 +21,7 @@
 
 import { bestAvailableScore, compareBestAvailable } from "../stage1/stage1AcousticQualification";
 import { roundDb } from "./stage1QualificationDisplay";
+import { comparableCancellations, preferPracticalCancellation } from "./stage1CancellationJudgement";
 
 const shownKey = (evidence) => [
   roundDb(evidence?.p19?.deviationDb),
@@ -38,21 +39,27 @@ const shownKey = (evidence) => [
  */
 export function rankAcousticEvidence(entries) {
   const scored = (Array.isArray(entries) ? entries : [])
-    .map((e) => ({ quantity: e?.quantity, evidence: e?.evidence, score: bestAvailableScore(e?.evidence) }))
+    .map((e) => ({ ...e, score: bestAvailableScore(e?.evidence) }))
     .filter((e) => e.score)
     // Unrounded order. An exact tie keeps input order, which never reaches a
     // label: exact ties display identically and share one rank below.
     .sort((a, b) => compareBestAvailable(a.score, b.score));
 
-  const groups = new Map();
+  const ordered = scored.map(e => e.option || e);
+  const preferred = preferPracticalCancellation(ordered[0], ordered);
+  if (preferred !== ordered[0]) scored.unshift(scored.splice(ordered.indexOf(preferred), 1)[0]);
+
+  const groups = [];
   scored.forEach((e) => {
     const key = shownKey(e.evidence);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(e);
+    const group = groups.find(([otherKey, members]) => otherKey === key &&
+      members.every(m => comparableCancellations(m.option || m, e.option || e)));
+    if (group) group[1].push(e);
+    else groups.push([key, [e]]);
   });
 
   const out = new Map();
-  [...groups.values()].forEach((members, index) => {
+  groups.forEach(([, members], index) => {
     members.forEach((m) => {
       out.set(m.quantity, {
         rank: index + 1,

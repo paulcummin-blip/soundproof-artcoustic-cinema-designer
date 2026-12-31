@@ -162,7 +162,7 @@ function practicalEvidenceLines(pref) {
   const rows = (pref.practical || []).filter((p) => p.available);
   if (!rows.length) return [];
   const lines = [
-    "Practical placement judgement (adi-practical-2, provisional Artcoustic diagnostics, not RP22 requirements): the 1/3-octave response of every occupied seat, Primary and Secondary, and of the RSP is read. The depth of the shared depression and of each seat's own depression is compared in the low-frequency foundation (below the crossover floor and the room's transition frequency) and in the upper bass, where phase, delay and crossover are commissioning levers; correctability is not assumed. The seat-to-seat spread below 80 Hz is read on its own. Broad cancellations (at least 10 dB deep and 10 Hz wide) are listed with the seats they affect. It changes no qualification result, tier or RP22 grade.",
+    "Practical placement judgement (adi-practical-2, provisional Artcoustic diagnostics, not RP22 requirements): the 1/3-octave response of every occupied seat, Primary and Secondary, and of the RSP is read. The depth of the shared depression and of each seat's own depression is compared in the low-frequency foundation (below the crossover floor and the room's transition frequency) and in the upper bass, where phase, delay and crossover are commissioning levers; correctability is not assumed. The seat-to-seat spread below 80 Hz is read on its own. Significant cancellations use the graph criterion: at least 6 dB below the surrounding response continuously over at least 10 Hz. The criterion does not change qualification or RP22 grades.",
   ];
   for (const p of rows) {
     const parts = [

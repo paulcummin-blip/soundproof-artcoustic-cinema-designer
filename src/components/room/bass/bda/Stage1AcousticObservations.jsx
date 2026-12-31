@@ -28,9 +28,9 @@ function Cell({ cell, max }) {
   );
 }
 
-export default function Stage1AcousticObservations({ suitability, screening }) {
+export default function Stage1AcousticObservations({ suitability, options }) {
   if (!suitability?.columns?.length) return null;
-  const model = buildObservationsModel(suitability, screening);
+  const model = buildObservationsModel(suitability, options);
   if (!model.rows.length) return null;
   const grid = { gridTemplateColumns: `minmax(150px,1.1fr) repeat(${model.columns.length}, minmax(120px,1fr))` };
   return (

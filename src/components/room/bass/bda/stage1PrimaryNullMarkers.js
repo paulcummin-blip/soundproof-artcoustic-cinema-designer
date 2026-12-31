@@ -1,31 +1,11 @@
 // stage1PrimaryNullMarkers.js
 // ---------------------------------------------------------------------------
-// PRESENTATION ONLY. Highlights significant, broad cancellations in the PRIMARY
-// seating response for the dashed markers on the Stage 1 graph: the kind an
-// experienced cinema designer would consider problematic.
-//
-// Artcoustic diagnostic thresholds (NOT RP22 criteria):
-//   deep cancellation   >= 10 dB
-//   severe cancellation >= 15 dB
-//   minimum bandwidth   10 Hz
-//
-// One consistent definition:
-//   * Depth is measured against the SURROUNDING response: a robust level (60th
-//     percentile) of the lightly smoothed response within +/- 1 octave. It is
-//     not pulled down by the cancellation itself, so broad low-frequency nulls
-//     are measured at close to their true depth.
-//   * The depressed region is the contiguous span where depth >= 10 dB, with
-//     interpolated edge crossings. Its width in Hz is the cancellation
-//     bandwidth. Narrower than 10 Hz is ignored however deep.
-//
-// Assessed across the whole supplied (displayed) range: the Primary average and
-// every individual Primary seat. Overlapping regions merge into one marker.
-// Secondary seats are never assessed. The curves are read, never altered; no
-// ranking, qualification, RP22 grading or engine code is involved.
-// ---------------------------------------------------------------------------
-
-export const PRIMARY_NULL_DEEP_DB = 10;
-export const PRIMARY_NULL_SEVERE_DB = 15;
+// UAT-07D: one surrounding-response diagnostic for preliminary layout advice
+// and graph markers. Use the existing lightly smoothed 60th-percentile reference
+// within +/- 1 octave, with interpolated edges at the approved depth. It is not
+// an RP22 criterion or a change to the displayed curves or acoustic engine.
+export const PRIMARY_NULL_DEEP_DB = 6;
+export const PRIMARY_NULL_SEVERE_DB = 15; // existing marker emphasis only
 export const PRIMARY_NULL_MIN_BANDWIDTH_HZ = 10;
 // Light smoothing (about three points at 32 per octave) only removes
 // single-sample irregularities; the 10 Hz width rule does the real work.
@@ -70,19 +50,22 @@ export function measureDepressionDepths(curve) {
 }
 
 /** Cancellations in one curve: [{ centreHz, startHz, endHz, widthHz, depthDb }]. */
-export function detectBroadCancellations(curve) {
-  const depths = measureDepressionDepths(curve);
+export function detectBroadCancellations(curve, depthDb = PRIMARY_NULL_DEEP_DB) {
+  return findSustainedDepressions(measureDepressionDepths(curve), depthDb);
+}
+
+export function findSustainedDepressions(depths, depthDb = PRIMARY_NULL_DEEP_DB) {
   if (depths.length < 3) return [];
 
   const crossing = (a, b) => (a.depthDb === b.depthDb ? a.frequency
-    : a.frequency + ((PRIMARY_NULL_DEEP_DB - a.depthDb) / (b.depthDb - a.depthDb)) * (b.frequency - a.frequency));
+    : a.frequency + ((depthDb - a.depthDb) / (b.depthDb - a.depthDb)) * (b.frequency - a.frequency));
 
   const out = [];
   let i = 0;
   while (i < depths.length) {
-    if (depths[i].depthDb < PRIMARY_NULL_DEEP_DB) { i += 1; continue; }
+    if (depths[i].depthDb < depthDb) { i += 1; continue; }
     let j = i;
-    while (j + 1 < depths.length && depths[j + 1].depthDb >= PRIMARY_NULL_DEEP_DB) j += 1;
+    while (j + 1 < depths.length && depths[j + 1].depthDb >= depthDb) j += 1;
     const startHz = i > 0 ? crossing(depths[i - 1], depths[i]) : depths[i].frequency;
     const endHz = j < depths.length - 1 ? crossing(depths[j], depths[j + 1]) : depths[j].frequency;
     const deepest = depths.slice(i, j + 1).reduce((b, p) => (p.depthDb > b.depthDb ? p : b));
@@ -102,13 +85,17 @@ export function detectBroadCancellations(curve) {
  *   is cancelled there, or at least two and at least half of the Primary seats
  *   are. "seat" = a problem confined to individual Primary seat(s).
  */
+export function primaryCancellationEvents(primaryAverage, primarySeats) {
+  return [
+    ...detectBroadCancellations(primaryAverage).map((d) => ({ ...d, scope: "group", seatId: null })),
+    ...primarySeats.flatMap((seat) => detectBroadCancellations(seat.curve)
+      .map((d) => ({ ...d, scope: "seat", seatId: seat.seatId }))),
+  ];
+}
+
 export function buildPrimaryNullMarkers(preview) {
   const primarySeats = (preview?.seats || []).filter((s) => s?.priority === "primary");
-  const events = [];
-  detectBroadCancellations(preview?.primaryAverage).forEach((d) => events.push({ ...d, scope: "group", seatId: null }));
-  primarySeats.forEach((seat) => {
-    detectBroadCancellations(seat.curve).forEach((d) => events.push({ ...d, scope: "seat", seatId: seat.seatId }));
-  });
+  const events = primaryCancellationEvents(preview?.primaryAverage, primarySeats);
   if (!events.length) return [];
 
   // Merge overlapping frequency regions into clusters.

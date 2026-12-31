@@ -194,7 +194,7 @@ export function describePracticalDifferences(simpler, complex, materialDb) {
       note(c.seats[group][region], { id: `${group}.${region}`, scope: group, label: `${GROUP_LABEL[group]} seat ${REGION_LABEL[region]}` });
     }
   }
-  // Broad cancellations (existing 10 dB / 10 Hz definition) that only the complex arrangement shows, with their seats.
+  // Significant cancellations identified by the shared placement diagnostic.
   const had = (list, f) => list.some((g) => g.region === f.region && Math.abs(g.hz - f.hz) <= Math.max(g.widthHz, f.widthHz) / 2);
   (complex.findings || []).filter((f) => !had(simpler.findings || [], f)).forEach((f) => concerns.push({
     id: `cancellation.${f.region}`, scope: f.scope, label: `broad cancellation affecting ${f.seatIds.length ? f.seatIds.join(", ") : "the seating average"}`,

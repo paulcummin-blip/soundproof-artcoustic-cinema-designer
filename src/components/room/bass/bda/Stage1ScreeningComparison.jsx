@@ -54,7 +54,7 @@ export default function Stage1ScreeningComparison({ model }) {
         ))}
         {model.severe && (
           <>
-            <div className="text-[12px] text-[#625143]" data-screening-row="severe">Primary seats with severe nulls</div>
+            <div className="text-[12px] text-[#625143]" data-screening-row="severe">Primary seats flagged in discovery screening</div>
             {model.severe.map((entry, i) => <SeatDots key={model.columns[i].key} entry={entry} />)}
           </>
         )}

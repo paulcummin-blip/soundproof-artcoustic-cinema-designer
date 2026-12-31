@@ -37,7 +37,7 @@ export default function Stage1DetailedAnalysis({ options, seatingPositions, sear
         {comparisonTable && <Stage1ComparisonTable options={list} seatingPositions={seatingPositions} roomDims={roomDims} />}
         {children}
         <Stage1SuitabilityStrip model={suitability} />
-        <Stage1AcousticObservations suitability={suitability} screening={screening} />
+        <Stage1AcousticObservations suitability={suitability} options={list} />
         <Stage1ScreeningComparison model={screening} />
         <Stage1ImprovementComparison options={list} />
         <Stage1MethodologyOnDemand options={list} suitability={suitability} />

@@ -54,7 +54,7 @@ export function resolvePracticalNotes(options, simplerLayout = null) {
     const standings = practicalStandings(comparison);
     const lead = (kind) => standings.filter((x) => x.kind === kind).sort(bySignificance)[0] || null;
     const benefit = lead("benefit");
-    // A broad cancellation (10 dB, 10 Hz) only this arrangement shows is the plainest concern.
+    // A significant cancellation only this arrangement shows is the plainest concern.
     const detail = describePracticalDifferences(reference.practical, card.practical, MEANINGFUL_IMPROVEMENT_DB);
     const cancellation = (detail?.concerns || []).filter((c) => c.id.startsWith("cancellation.")).sort((a, b) => b.deltaDb - a.deltaDb)[0] || null;
     const region = lead("concern");

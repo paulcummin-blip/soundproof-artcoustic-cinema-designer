@@ -37,6 +37,7 @@ import { isWallReferencePoint, COORDINATE_SPACE } from "../stage2/installableWal
 import { dedupeByPhysicalArrangement, buildPhysicalArrangementFingerprint } from "./stage1PhysicalArrangementFingerprint";
 import { selectQualifiedCandidate, QUALIFICATION_CRITERIA_VERSION } from "./stage1AcousticQualification";
 import { compactRefinedCandidates } from "./stage1RefinedRetention";
+import { selectPreliminaryPlacement } from "../bda/stage1CancellationJudgement";
 import { createSourceTransferStore } from "./stage1SourceTransferStore";
 import {
   STAGE1_ADAPTIVE_SEARCH_VERSION,
@@ -253,6 +254,7 @@ export async function runStage1SearchForQuantity({
   // Demonstrated electronic optimisation of the refined arrangements. The switch exists
   // so tests and measurements can run the neutral search alone for comparison.
   electronic = true,
+  preliminaryLayoutAdvice = false,
 }) {
   const started = performance.now();
   const compareRefined = electronic ? compareRefinedEvidence : compareScreeningResults;
@@ -652,6 +654,9 @@ export async function runStage1SearchForQuantity({
   // assessed) practical candidate rather than the top screening rank.
   const target = qualified.target || qualified.bestAvailable || practical[0] || refinementPool.find(isFrontRearArrangement);
   const retained = finalists.some(f => f.id === target?.id);
+  // Separate advice for Subwoofer Layout only. Guide, search, tuning and the
+  // commissioning shortlist still consume the original result and selection.
+  const preliminary = preliminaryLayoutAdvice ? selectPreliminaryPlacement(target, practical) : target;
   // Primary-led commissioning input: the completed, verified front/rear 32 PPO
   // refinements in their existing practical rank order, BEFORE the five-finalist
   // diversity cut. Compact identity, ordered wall references and the existing
@@ -667,6 +672,7 @@ export async function runStage1SearchForQuantity({
     qualificationSummary: { ...qualified.counts, criteriaVersion: QUALIFICATION_CRITERIA_VERSION },
     recommendationId: target?.id ?? null,
     recommendationFinalist: target && !retained ? compact(target) : null,
+    ...(preliminary !== target ? { preliminaryRecommendationFinalist: compact(preliminary) } : {}),
     quantity,
     status: "complete",
     candidateCount: deduped.length,
@@ -753,6 +759,7 @@ export async function runFullStage1Search({
       stage1Concurrency,
       sourceStore,
       progress,
+      preliminaryLayoutAdvice: Array.isArray(recommendationQuantities) && recommendationQuantities.length > 0,
     });
     if (generationId && generationId.cancelled) return null;
     if (result) results[quantityResultKeys[quantity]] = result;

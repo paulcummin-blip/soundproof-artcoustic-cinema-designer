@@ -29,6 +29,7 @@ import { assessPracticalEvidence } from "./stage1PracticalEvidence";
 import { QUALIFICATION_CRITERIA_VERSION } from "../stage1/stage1AcousticQualification";
 import { finalistMethodCurrent } from "../stage1/stage1EvidenceMethod";
 import { allowsStage1AutomaticPlacement } from "../stage1/stage1AutomaticPlacementPolicy";
+import { primaryCancellationEvidence, selectPreliminaryPlacement } from "./stage1CancellationJudgement";
 
 const QUANTITY_BUCKETS = [
   { quantity: 1, key: "one_sub_result" },
@@ -165,6 +166,8 @@ export function buildStage1Option(finalist, quantity, placementKind, fingerprint
   if (coordinates.some((c) => !Number.isFinite(c.x) || !Number.isFinite(c.y))) return null;
 
   const meta = getFamilyDisplayMetadata(finalist.familyId) || {};
+  const qualificationCurves = ready && finalist.qualification?.key === key && finalist.qualification?.version === QUALIFICATION_CRITERIA_VERSION
+    ? finalist.qualification.curves || null : null;
   return {
     quantity,
     finalistId: finalist.id || null,
@@ -178,12 +181,10 @@ export function buildStage1Option(finalist, quantity, placementKind, fingerprint
     // neutral evidence they were optimised from. Null when Stage 1 kept the neutral response.
     electronic: ready ? finalist.electronic || null : null,
     // 20–120 Hz qualified response of THIS finalist, only when keyed to it.
-    qualificationCurves: ready && finalist.qualification?.key === key && finalist.qualification?.version === QUALIFICATION_CRITERIA_VERSION
-      ? finalist.qualification.curves || null : null,
-    // Practical placement judgement evidence (adi-practical-2): read from the same
-    // keyed qualification curves; null when they are absent (never estimated).
-    practical: ready && finalist.qualification?.key === key && finalist.qualification?.version === QUALIFICATION_CRITERIA_VERSION
-      ? assessPracticalEvidence({ curves: finalist.qualification.curves, roomDims: context.roomDims }) : null,
+    qualificationCurves,
+    primaryCancellations: primaryCancellationEvidence(qualificationCurves),
+    // Practical context is read from the same keyed evidence, never estimated.
+    practical: qualificationCurves ? assessPracticalEvidence({ curves: qualificationCurves, roomDims: context.roomDims }) : null,
     qualificationFailures: ready && finalist.qualification?.key === key
       ? (finalist.qualification.failures || []).map((f) => ({ parameter: f.parameter, group: f.group, hz: f.hz })) : [],
     placementKind,
@@ -217,7 +218,18 @@ export function buildStage1Recommendations(stage1State, context) {
   for (const bucket of QUANTITY_BUCKETS) {
     const result = stage1State[bucket.key];
     const finalists = Array.isArray(result?.finalists) ? result.finalists : [];
-    const chosen = recommendationTarget(result);
+    const original = recommendationTarget(result);
+    const verified = (f) => isFrontRearArrangement(f)
+      && verifiedFinalist(f, bucket.quantity, runFingerprint, context.seatingPositions)
+      && finalistMethodCurrent(f);
+    const savedAdvice = result?.preliminaryRecommendationFinalist;
+    // Old caches can compare only their retained, fully assessed finalists.
+    // Reading one never refreshes a design or writes a new cache.
+    const chosen = original && verified(original) && result?.recommendationStatus !== "unable"
+      ? verified(savedAdvice) && savedAdvice.qualification?.status === original.qualification?.status
+        ? savedAdvice
+        : selectPreliminaryPlacement(original, finalists.filter(verified))
+      : original;
     const option = buildStage1Option(chosen, bucket.quantity, "practical", runFingerprint, context, result);
     if (option) {
       const alternative = finalists.filter(f => allowsStage1AutomaticPlacement(f, context.roomDims) && isApprovedStage1Arrangement(f.sources) && isSideWallArrangement(f))

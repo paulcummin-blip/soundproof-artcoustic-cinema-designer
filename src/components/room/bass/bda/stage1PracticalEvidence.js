@@ -23,11 +23,9 @@
 //   3. SEAT-DEPENDENT depressions  the deepest depression of EACH occupied seat in
 //      each region, so a problem confined to some seats (for example the outside
 //      rear seats) is recorded with the seats it affects.
-//   4. BROAD CANCELLATIONS     the existing Artcoustic diagnostic definition
-//      (stage1PrimaryNullMarkers: >= 10 dB below the surrounding response and at
-//      least 10 Hz wide; not an RP22 criterion) applied to every occupied seat and
-//      the average, with the seats affected, plus shared peaks and narrow
-//      cancellations (present in the raw response, absent at 1/3 octave).
+//   4. SIGNIFICANT CANCELLATIONS: the same lightly smoothed raw evidence and
+//      6 dB / 10 Hz surrounding-response criterion as the preliminary graph.
+//      Report the occupied seats affected; separate smoothed context stays below.
 //
 // Regions:
 //   * foundation  below the crossover floor (or the room's transition frequency,
@@ -161,13 +159,9 @@ export function assessPracticalEvidence({ curves, roomDims = null } = {}) {
   const shared = regionsOf(toCurve(frequencies, average), foundationCeilingHz, topHz);
   const rspValid = Array.isArray(curves.rsp) && curves.rsp.length === frequencies.length && curves.rsp.every(finite);
 
-  const findings = broadFindings(frequencies, average, seats, foundationCeilingHz);
-  // Present in the raw response but not at 1/3 octave: narrow, limited influence.
-  const rawFindings = broadFindings(frequencies, rawAverage, seats.map((s) => ({ ...s, values: s.raw })), foundationCeilingHz);
-  const narrowCount = rawFindings.filter((r) => !findings.some(
-    (p) => Math.abs(p.hz - r.hz) <= Math.max(p.widthHz, r.widthHz) / 2)).length;
-
-  const sharedPeaks = detectBroadCancellations(toCurve(frequencies, average.map((v) => -v)))
+  const findings = broadFindings(frequencies, rawAverage, seats.map((s) => ({ ...s, values: s.raw })), foundationCeilingHz);
+  // Keep the pre-existing peak diagnostic: peaks are not cancellations.
+  const sharedPeaks = detectBroadCancellations(toCurve(frequencies, average.map((v) => -v)), 10)
     .map((p) => ({ hz: p.centreHz, heightDb: p.depthDb }));
 
   return {
@@ -182,7 +176,7 @@ export function assessPracticalEvidence({ curves, roomDims = null } = {}) {
     upperBassShared: shared.upperBass,
     rsp: rspValid ? regionsOf(toCurve(frequencies, third(frequencies, curves.rsp)), foundationCeilingHz, topHz) : null,
     seats: seats.map((s) => ({ seatId: s.seatId, priority: s.priority, ...regionsOf(toCurve(frequencies, s.values), foundationCeilingHz, topHz) })),
-    findings, sharedPeaks, narrowCount,
+    findings, sharedPeaks, narrowCount: 0,
     deepCancellationDb: PRIMARY_NULL_DEEP_DB,
   };
 }

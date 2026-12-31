@@ -94,7 +94,7 @@ export function markAcousticRanking(options) {
     ? new Map()
     : rankAcousticEvidence(
       list.filter((o) => o.ready && o.recommendation.status === RECOMMENDATION_STATUS.NOT_RECOMMENDED)
-        .map((o) => ({ quantity: o.quantity, evidence: o.recommendation.evidence })),
+        .map((o) => ({ quantity: o.quantity, evidence: o.recommendation.evidence, option: o })),
     );
   list.forEach((o) => {
     const rec = o.recommendation;

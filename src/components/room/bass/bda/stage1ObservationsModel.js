@@ -12,9 +12,7 @@
 // dips there; cancellations come from the depression evidence alone.
 // ---------------------------------------------------------------------------
 
-import { STAGE1_NULL_RULE } from "@/components/room/bass/stage1/stage1Constants";
-
-const BROAD_DEPTH_DB = STAGE1_NULL_RULE.broadDepthDb;
+import { detectBroadCancellations, PRIMARY_NULL_DEEP_DB as BROAD_DEPTH_DB } from "./stage1PrimaryNullMarkers";
 
 export const OBSERVATION_GROUPS = [
   { id: "target", label: "Response against the target" },
@@ -30,8 +28,8 @@ const VALUE_ROWS = [
 ];
 
 const DEPRESSION_ROWS = [
-  { id: "rspdep", label: "At the RSP", sub: "Deepest cancellation, 20–80 Hz" },
-  { id: "pridep", label: "At a Primary seat", sub: "Deepest cancellation, 20–80 Hz" },
+  { id: "rspdep", label: "At the RSP", sub: "Deepest significant cancellation, 20–120 Hz" },
+  { id: "pridep", label: "Primary seating", sub: "Deepest significant cancellation, 20–120 Hz" },
 ];
 
 function valueCell(cell, measure) {
@@ -51,24 +49,22 @@ function valueCell(cell, measure) {
   };
 }
 
-function depressionCell(cell) {
-  if (!cell) return { kind: "text", text: "Not in saved evidence" };
-  if (cell.value >= BROAD_DEPTH_DB) {
-    return {
-      kind: "value", valueText: cell.text, hz: cell.hz, wholeDb: cell.value,
-      limit: BROAD_DEPTH_DB, verdict: "improve", label: "Review during calibration",
-    };
-  }
-  // Below the existing broad-cancellation depth: not presented as a concern, and
-  // no frequency is shown on its own.
-  return { kind: "text", text: `None significant (largest ${cell.text})`, muted: true };
+function depressionCell(events) {
+  if (!events) return { kind: "text", text: "Not in saved evidence" };
+  const deepest = events.reduce((best, e) => !best || e.depthDb > best.depthDb ? e : best, null);
+  if (!deepest) return { kind: "text", text: "None significant", muted: true };
+  return { kind: "value", valueText: `${Math.round(deepest.depthDb)} dB`,
+    hz: `at ${Math.round(deepest.centreHz)} Hz · ${Math.round(deepest.widthHz)} Hz wide`,
+    wholeDb: deepest.depthDb, limit: BROAD_DEPTH_DB, verdict: "improve", label: "Review during calibration" };
 }
 
-/**
- * @param {{columns:object[], measures:object[], max:number}} suitability
- * @param {{measures:object[]}} screening
- */
-export function buildObservationsModel(suitability, screening) {
+function rspCancellations(option) {
+  const c = option?.qualificationCurves;
+  if (!c?.frequencies?.length || c.rsp?.length !== c.frequencies.length) return null;
+  return detectBroadCancellations(c.frequencies.map((frequency, i) => ({ frequency, spl: c.rsp[i] })));
+}
+
+export function buildObservationsModel(suitability, options) {
   const columns = suitability.columns.map((c) => ({ key: c.key, quantity: c.quantity }));
   const rows = [];
   for (const row of VALUE_ROWS) {
@@ -77,9 +73,12 @@ export function buildObservationsModel(suitability, screening) {
     rows.push({ ...row, cells: measure.cells.map((cell) => valueCell(cell, measure)) });
   }
   for (const row of DEPRESSION_ROWS) {
-    const measure = screening.measures.find((m) => m.id === row.id);
-    if (!measure) continue;
-    rows.push({ ...row, group: "cancellations", cells: columns.map((_, i) => depressionCell(measure.cells[i])) });
+    const events = columns.map(c => {
+      const option = (Array.isArray(options) ? options : []).find(o => (o.evidenceKey || `q${o.quantity}`) === c.key);
+      return row.id === "rspdep" ? rspCancellations(option) : option?.primaryCancellations;
+    });
+    if (events.every(e => e == null)) continue;
+    rows.push({ ...row, group: "cancellations", cells: events.map(depressionCell) });
   }
   const max = Math.max(suitability.max, BROAD_DEPTH_DB * 1.5, ...rows.flatMap((r) => r.cells.map((c) => c.wholeDb || 0)));
   return { columns, rows, max };
