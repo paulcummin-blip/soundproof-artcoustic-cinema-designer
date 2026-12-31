@@ -1,7 +1,7 @@
 import { presentationStateOf } from './stage1PresentationState';
 import { bestAvailableScore, compareBestAvailable } from '../stage1/stage1AcousticQualification';
 import { roundDb } from './stage1QualificationDisplay';
-import { judge } from './stage1SimplerLayoutPreference';
+import { PRIMARY_NULL_SEVERE_DB } from './stage1PrimaryNullMarkers';
 import { stage1CabinetFootprint } from './stage1CabinetFootprint';
 import { WALL_BUFFER_M } from '@/components/utils/subwooferInstanceMigration';
 
@@ -94,7 +94,7 @@ export function bestAcousticLayoutKeys(options) {
 const earnedFor = option => option?.comparison
   ? (option.comparison.better ? option.comparison.earned : null)
   : !option?.isCurrent && option?.recommendation?.simplerLayout?.earned?.find(gain => gain.to === option.quantity);
-const entry = o => ({quantity:o.quantity, evidence:o.recommendation.evidence, practical:o.practical});
+
 
 export function buildLayoutCardCopy(option, options, preferredKey, assessmentReady) {
   if (!assessmentReady || !option?.ready || !option.recommendation?.evidence ||
@@ -102,11 +102,12 @@ export function buildLayoutCardCopy(option, options, preferredKey, assessmentRea
   const best = bestAcousticLayoutKeys(options);
   const contenders = options.filter(o => o && o.evidenceKey !== option.evidenceKey);
   const qualifies = presentationStateOf(option) === 'recommended';
-  const clearlyBetter = best.length === 1 && qualifies && contenders.every(other =>
-    presentationStateOf(other) !== 'recommended' || Boolean(judge(entry(other), entry(option)).earned));
+  // A ranking is not a claim that a layout is calibration-ready. Existing
+  // broad cancellation evidence can also qualify a recommendation's wording.
+  const significantPrimaryCancellation = option.practical?.findings?.some(f =>
+    f.depthDb >= PRIMARY_NULL_SEVERE_DB && f.priorities?.includes('primary'));
   const badge = best.includes(option.evidenceKey)
-    ? best.length > 1 ? 'Joint best available' : option.isCurrent || !clearlyBetter
-      ? 'Best available layout' : 'Best acoustic performance'
+    ? qualifies && !significantPrimaryCancellation ? 'Recommended placement' : 'Highest-ranked placement'
     : '';
   const earned = earnedFor(option);
   // Where multiple alternatives demonstrate the same improvement, give the
@@ -116,6 +117,6 @@ export function buildLayoutCardCopy(option, options, preferredKey, assessmentRea
   const benefit = peers[0]?.evidenceKey === option.evidenceKey ? BENEFIT[earned?.metricId] : '';
   const description = option.isCurrent && best.includes(option.evidenceKey) &&
     contenders.every(o => o.comparison?.after != null && !o.comparison.better)
-    ? 'No clear acoustic improvement from the alternatives.' : benefit || '';
+    ? 'No clear placement improvement from the alternatives.' : benefit || '';
   return { badge, description };
 }

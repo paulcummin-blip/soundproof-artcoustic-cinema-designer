@@ -42,7 +42,6 @@ import { stage1CabinetFootprint } from "./stage1CabinetFootprint";
 import Stage1HoverEnlarge from "./Stage1HoverEnlarge";
 import Stage1SearchStatus from "./Stage1SearchStatus";
 import Stage1ResponseGraph from "./Stage1ResponseGraph";
-import Stage1ComparisonTable from "./Stage1ComparisonTable";
 import Stage1ChallengingRoomAdvisory from "./Stage1ChallengingRoomAdvisory";
 import { showChallengingRoomAdvisory } from "./stage1RecommendationVerdict";
 import { presentationStateOf } from "./stage1PresentationState";
@@ -201,11 +200,12 @@ function Stage1Card({
         </Stage1HoverEnlarge>
       </div>
       <div className="mt-3">
+        <div className="mb-1 text-[11px] text-muted-foreground">Predicted placement response</div>
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} response graph`}
           disabled={!responsePreview}
           renderEnlarged={() => (
-            <Stage1ResponseGraph
+            <div><div className="mb-1 text-[12px] text-muted-foreground">Predicted placement response</div><Stage1ResponseGraph
               repair={repair}
               preview={responsePreview}
               yMin={responseYMin}
@@ -213,7 +213,7 @@ function Stage1Card({
               height={CARD_GRAPH_HEIGHT}
               showLegend
               interactiveLegend
-            />
+            /></div>
           )}
         >
           <Stage1ResponseGraph
@@ -471,6 +471,7 @@ export default function Stage1LayoutCards({
           >i</span>
         </h4>
         <CollapsibleRegion open={showFull} instant={presentation.instant}>
+        <p className="mt-1 text-[12px] text-muted-foreground">Choose the subwoofer layout that provides the best foundation for bass optimisation and calibration.</p>
         {(status === "unavailable" || waiting || discovering || pending || failed) && (
           <p className="mt-1 text-[12px] text-muted-foreground" data-stage1-status-message={discovering ? "calculating" : undefined}>
             {status === "unavailable" ? (waitingReason || "Saved placement evidence could not be verified.")
@@ -522,6 +523,21 @@ export default function Stage1LayoutCards({
         </>
       )}
 
+      {status === "complete" && projectId === "6b362fcaefc716b3e97a202a" &&
+        typeof window !== "undefined" && new URLSearchParams(window.location.search).get("base44_data_env") === "dev" &&
+        <div data-uat07b-temporary-readonly="true">
+          <p>UAT07B ROOM {JSON.stringify(basePreviews?.comparisonContext?.roomDims)}</p>
+          <p>UAT07B RSP {JSON.stringify(basePreviews?.comparisonContext?.rspPosition)}</p>
+          <p>UAT07B PHYSICS {JSON.stringify(basePreviews?.comparisonContext?.physicsOptions)}</p>
+          {(basePreviews?.comparisonContext?.seatingPositions || []).map((seat, i)=><p key={i}>UAT07B SEAT {JSON.stringify(seat)}</p>)}
+          <p>UAT07B CENTRES {JSON.stringify(geometry?.centres)}</p>
+          {orderedOptions.filter(Boolean).map((o,i)=><React.Fragment key={o.evidenceKey}>
+            <p>UAT07B OPTION {i} {JSON.stringify({quantity:o.quantity,coordinates:o.coordinates,family:o.familyLabel,finalistId:o.finalistId,status:o.recommendation?.status,p19:o.recommendation?.evidence?.p19,p20:o.recommendation?.evidence?.p20,quality:o.recommendation?.evidence?.responseQuality?.primary,screening:o.screening,neutral:o.electronic?.neutral?.qualification ? {p19:o.electronic.neutral.qualification.p19,p20:o.electronic.neutral.qualification.p20,quality:o.electronic.neutral.qualification.responseQuality?.primary}:null,tuning:o.electronic?.tuning,reason:o.electronic?.reason})}</p>
+            <p>UAT07B FINDINGS {i} {JSON.stringify(o.practical?.findings)}</p>
+            <p>UAT07B PRIMARY {i} {JSON.stringify(o.practical?.seats?.filter(s=>s.priority==="primary"))}</p>
+            <p>UAT07B MARKERS {i} {JSON.stringify(previewMap.get(o.evidenceKey)?.primaryNullMarkers)}</p>
+          </React.Fragment>)}
+        </div>}
       <CollapsibleRegion open={showFull} instant={presentation.instant} data-stage1-comparison="true">
       <div className="space-y-6 pt-6">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
@@ -567,9 +583,10 @@ export default function Stage1LayoutCards({
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
-          <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} />
-          {showRoomAdvisory && <Stage1ChallengingRoomAdvisory />}
-          <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} />
+          {showRoomAdvisory && <p className="text-[12px] text-muted-foreground">The placement predictions indicate that further bass optimisation is needed. Review the detailed acoustic analysis.</p>}
+          <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} comparisonTable>
+            {showRoomAdvisory && <Stage1ChallengingRoomAdvisory />}
+          </Stage1DetailedAnalysis>
         </>
       )}
       </div>
