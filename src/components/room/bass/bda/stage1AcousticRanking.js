@@ -2,12 +2,9 @@
 // ---------------------------------------------------------------------------
 // Cross-quantity acoustic ranking of the Stage 1 recommendation cards.
 //
-// ONE ordering, on UNROUNDED evidence: worse of RSP and Primary deviation, then
-// Primary deviation, then Secondary deviation (compareBestAvailable). Nothing
-// else enters it. Subwoofer quantity is not a ranking factor and no quantity
-// is favoured, including as a tie-break: cost is not a function of quantity
-// (one large subwoofer can cost more than four smaller ones), so ADI makes no
-// assumption about budget or about fewer subwoofers being preferable.
+// Keep the existing unrounded RSP, Primary and Secondary ordering unless the
+// approved practical cancellation comparison identifies a clearly better
+// preliminary placement. Quantity and cost never rank an arrangement.
 //
 // Equivalence is stated, never used to reorder. Two arrangements are
 // "acoustically equivalent at the precision shown" when every row the dealer

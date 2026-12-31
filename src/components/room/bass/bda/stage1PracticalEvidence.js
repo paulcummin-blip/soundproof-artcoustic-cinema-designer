@@ -42,6 +42,7 @@
 
 import {
   detectBroadCancellations,
+  findSustainedDepressions,
   measureDepressionDepths,
   PRIMARY_NULL_DEEP_DB,
 } from "./stage1PrimaryNullMarkers";
@@ -138,7 +139,7 @@ function broadFindings(frequencies, average, seats, ceilingHz) {
  *   rsp: null|{ foundation, upperBass },
  *   seats: Array<{ seatId, priority, foundation, upperBass }>,
  *   findings: Array<{ hz, depthDb, widthHz, startHz, endHz, region, scope: "shared"|"seat", seatIds, priorities, seatCount, crossoverRegion }>,
- *   sharedPeaks: Array<{ hz, heightDb }>, narrowCount: number
+ *   sharedPeaks: Array<{ hz, heightDb }>
  * }} null when there is no usable seat response evidence (it is never estimated).
  */
 export function assessPracticalEvidence({ curves, roomDims = null } = {}) {
@@ -161,7 +162,7 @@ export function assessPracticalEvidence({ curves, roomDims = null } = {}) {
 
   const findings = broadFindings(frequencies, rawAverage, seats.map((s) => ({ ...s, values: s.raw })), foundationCeilingHz);
   // Keep the pre-existing peak diagnostic: peaks are not cancellations.
-  const sharedPeaks = detectBroadCancellations(toCurve(frequencies, average.map((v) => -v)), 10)
+  const sharedPeaks = findSustainedDepressions(measureDepressionDepths(toCurve(frequencies, average.map((v) => -v))), 10)
     .map((p) => ({ hz: p.centreHz, heightDb: p.depthDb }));
 
   return {
@@ -176,7 +177,7 @@ export function assessPracticalEvidence({ curves, roomDims = null } = {}) {
     upperBassShared: shared.upperBass,
     rsp: rspValid ? regionsOf(toCurve(frequencies, third(frequencies, curves.rsp)), foundationCeilingHz, topHz) : null,
     seats: seats.map((s) => ({ seatId: s.seatId, priority: s.priority, ...regionsOf(toCurve(frequencies, s.values), foundationCeilingHz, topHz) })),
-    findings, sharedPeaks, narrowCount: 0,
+    findings, sharedPeaks,
     deepCancellationDb: PRIMARY_NULL_DEEP_DB,
   };
 }

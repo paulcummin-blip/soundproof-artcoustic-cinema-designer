@@ -1616,8 +1616,12 @@ The fixed plan remains independent of seating, and individual seat checks
 use the same rule at their ear heights. These thresholds are a Sound Proof
 trial, not RP22 requirements; verify commercial usefulness before acceptance.
 
+**Enforced by** `seatingGuide/guideAssessment.js` (Guide only).
+
 ## 30. Preliminary Subwoofer Layout cancellation judgement (UAT-07D, 31 December 2026)
 
 A significant cancellation is a depression of at least 6 dB below the existing surrounding-response reference, continuously sustained for at least 10 Hz. Use the same existing reference, light smoothing and interpolated bandwidth for preliminary layout diagnostics and graph markers. Ignore isolated narrow nulls regardless of depth in this judgement. This is Artcoustic placement advice, not RP22 and not a direction to boost a null with EQ.
 
-Compare only installable, genuinely assessed layouts. Within the same provisional qualification status, prefer materially better Primary cancellation evidence at 30–60 Hz, then 60–120 Hz, subject to the existing protections for Primary response and consistency, Secondary consistency and comparable useful output. Crossover integration may help upper-bass issues; it is never assumed to do so. Keep the original ranking when there is no clear improvement or when it requires an unresolved trade-off; no weighted score, quantity preference or cancellation-based disqualification. Preserve the UAT-07B presentation, Bass Seating Guide, search and tuning, official RP22 and final engineering, saved designs and manual placements. Keep the criterion in `stage1PrimaryNullMarkers.js` and the preliminary-only judgement in `stage1CancellationJudgement.js`; regression: `test/uat07d-cancellation-judgement.test.mjs`.
+Compare only installable, genuinely assessed layouts. Within the same provisional qualification status, prefer materially better Primary cancellation evidence at 30–60 Hz, then 60–120 Hz, subject to the existing protections for Primary response and consistency, Secondary consistency and comparable useful output. Crossover integration may help upper-bass issues; it is never assumed to do so. Keep the original ranking when there is no clear improvement or when it requires an unresolved trade-off; no weighted score, quantity preference or cancellation-based disqualification. Preserve the UAT-07B presentation, Bass Seating Guide, search and tuning, validated commissioned choices, official RP22 and final engineering, saved designs and manual placements.
+
+**Enforced by** `stage1PrimaryNullMarkers.js`, `stage1CancellationJudgement.js`, and `test/uat07d-cancellation-judgement.test.mjs`.

@@ -174,9 +174,8 @@ function practicalEvidenceLines(pref) {
       const w = [p.seatWorst?.[g]?.foundation, p.seatWorst?.[g]?.upperBass].filter(Boolean).sort((a, b) => b.depthDb - a.depthDb)[0];
       if (w) parts.push(`worst ${g} seat ${w.seatId.replace("seat-", "")} ${placeOf(w)}`);
     });
-    p.cancellations.forEach((c) => parts.push(`broad cancellation ${Math.round(c.hz)} Hz (${Math.round(c.startHz)}-${Math.round(c.endHz)} Hz) ${db(c.depthDb)} dB, ${c.scope === "shared" ? "shared" : "seat-dependent"}${c.seatIds.length ? ` at ${c.seatIds.map((s) => s.replace("seat-", "")).join(", ")}` : ""}`));
+    p.cancellations.forEach((c) => parts.push(`significant cancellation ${Math.round(c.hz)} Hz (${Math.round(c.widthHz)} Hz wide) ${db(c.depthDb)} dB, ${c.scope === "shared" ? "shared" : "seat-dependent"}${c.seatIds.length ? ` at ${c.seatIds.map((s) => s.replace("seat-", "")).join(", ")}` : ""}`));
     if (p.sharedPeaks.length) parts.push(`shared peak ${p.sharedPeaks.map((s) => `${Math.round(s.hz)} Hz`).join(", ")}`);
-    if (p.narrowCount) parts.push(`${p.narrowCount} narrow cancellation${p.narrowCount === 1 ? "" : "s"} of limited influence`);
     lines.push(`${arrangement(p.quantity)}: ${parts.join("; ")} (transition ${Math.round(p.transitionHz)} Hz).`);
   }
   return lines;

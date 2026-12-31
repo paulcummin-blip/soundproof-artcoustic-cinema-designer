@@ -11,8 +11,8 @@
 // exceptional side-wall threshold is validated separately.
 //
 // This module is READ-ONLY: it reads the Stage 1 store and the design
-// context. It evaluates nothing, recalculates nothing and changes no bass
-// maths, no RP22 scoring, no candidate generation and no Stage 1 ranking.
+// context. It compares saved refined curves for preliminary advice without
+// rerunning the search, changing engineering or replacing a validated commissioned choice.
 // The finalists it reads are already wall-only (the engine applies the
 // wall-only filter before finalist selection).
 //
@@ -222,10 +222,11 @@ export function buildStage1Recommendations(stage1State, context) {
     const verified = (f) => isFrontRearArrangement(f)
       && verifiedFinalist(f, bucket.quantity, runFingerprint, context.seatingPositions)
       && finalistMethodCurrent(f);
-    const savedAdvice = result?.preliminaryRecommendationFinalist;
+    const savedAdvice = result?.preliminaryRecommendationId && [original, result.preliminaryRecommendationFinalist, ...finalists]
+      .find(f => f?.id === result.preliminaryRecommendationId);
     // Old caches can compare only their retained, fully assessed finalists.
     // Reading one never refreshes a design or writes a new cache.
-    const chosen = original && verified(original) && result?.recommendationStatus !== "unable"
+    const chosen = bucket.quantity !== context.commissionedQuantity && original && verified(original) && result?.recommendationStatus !== "unable"
       ? verified(savedAdvice) && savedAdvice.qualification?.status === original.qualification?.status
         ? savedAdvice
         : selectPreliminaryPlacement(original, finalists.filter(verified))

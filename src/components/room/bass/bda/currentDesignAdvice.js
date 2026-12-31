@@ -2,6 +2,7 @@ import { judge } from './stage1SimplerLayoutPreference';
 import { presentationStateOf } from './stage1PresentationState';
 import { preferredComparisonQuantity } from './stage1AssessmentSummary';
 import { buildComparisonModel } from './stage1ComparisonModel';
+import { preferPracticalCancellation } from './stage1CancellationJudgement';
 
 const states = ['recommended','primary','optimise','unable'];
 const entry = o=>({quantity:o.quantity,evidence:o.recommendation.evidence,practical:o.practical});
@@ -12,7 +13,8 @@ export function compareWithDesign(current,option) {
   const lower=after>before;
   const gain=after<before;
   const blocked=notEarned?.reason==='primary_deterioration' || notEarned?.reason==='practical_weaker';
-  return {better:!lower && !blocked && (gain || !!earned),after,earned};
+  const cancellationGain = after === before && preferPracticalCancellation(current, [option]) === option;
+  return {better:!lower && (cancellationGain || (!blocked && (gain || !!earned))),after,earned};
 }
 
 // The original ADI preference stays intact. Use its evidence key, never its

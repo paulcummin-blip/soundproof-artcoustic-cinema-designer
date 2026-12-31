@@ -656,7 +656,9 @@ export async function runStage1SearchForQuantity({
   const retained = finalists.some(f => f.id === target?.id);
   // Separate advice for Subwoofer Layout only. Guide, search, tuning and the
   // commissioning shortlist still consume the original result and selection.
-  const preliminary = preliminaryLayoutAdvice ? selectPreliminaryPlacement(target, practical) : target;
+  const preliminary = preliminaryLayoutAdvice && (qualified.target || qualified.bestAvailable)
+    ? selectPreliminaryPlacement(target, practical) : target;
+  const preliminaryRetained = finalists.some(f => f.id === preliminary?.id);
   // Primary-led commissioning input: the completed, verified front/rear 32 PPO
   // refinements in their existing practical rank order, BEFORE the five-finalist
   // diversity cut. Compact identity, ordered wall references and the existing
@@ -672,7 +674,10 @@ export async function runStage1SearchForQuantity({
     qualificationSummary: { ...qualified.counts, criteriaVersion: QUALIFICATION_CRITERIA_VERSION },
     recommendationId: target?.id ?? null,
     recommendationFinalist: target && !retained ? compact(target) : null,
-    ...(preliminary !== target ? { preliminaryRecommendationFinalist: compact(preliminary) } : {}),
+    ...(preliminaryLayoutAdvice ? {
+      preliminaryRecommendationId: preliminary?.id ?? null,
+      ...(preliminary !== target && !preliminaryRetained ? { preliminaryRecommendationFinalist: compact(preliminary) } : {}),
+    } : {}),
     quantity,
     status: "complete",
     candidateCount: deduped.length,

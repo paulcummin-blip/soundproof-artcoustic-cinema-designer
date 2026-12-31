@@ -78,8 +78,8 @@ export function buildRecommendationVerdict(result, finalist, evidenceKey, ready)
  * its place over a simpler one is a separate, evidence-based statement
  * (stage1SimplerLayoutPreference) that never alters a tier. Only when nothing qualifies is the
  * best available acoustic result identified, on one ordering
- * (stage1AcousticRanking): worse of RSP and Primary deviation, then Primary,
- * then Secondary, on unrounded evidence. Subwoofer quantity is never a ranking
+ * (stage1AcousticRanking): the existing unrounded order, with the guarded
+ * cancellation preference where justified. Subwoofer quantity is never a ranking
  * factor: ADI reports engineering evidence, the dealer explains the options and
  * the client makes the commercial decision.
  *

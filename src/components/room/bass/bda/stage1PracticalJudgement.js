@@ -229,6 +229,6 @@ export function practicalDigest(quantity, evidence) {
       region: f.region, scope: f.scope, hz: f.hz, depthDb: f.depthDb, startHz: f.startHz, endHz: f.endHz,
       seatIds: f.seatIds, priorities: f.priorities, crossoverRegion: f.crossoverRegion,
     })),
-    sharedPeaks: evidence.sharedPeaks, narrowCount: evidence.narrowCount,
+    sharedPeaks: evidence.sharedPeaks,
   };
 }

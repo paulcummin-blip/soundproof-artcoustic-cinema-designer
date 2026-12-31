@@ -36,13 +36,14 @@ test("both layouts show the shared depression around 25-48 Hz", () => {
   }
 });
 
-test("the four-sub arrangement's broad cancellation at both outside rear seats is found, with the seats", () => {
-  const f = four.findings.filter((x) => x.region === "upperBass");
-  assert.equal(f.length, 1);
-  assert.deepEqual([...f[0].seatIds].sort(), ["seat-r2-c1", "seat-r2-c4"]);
-  assert.deepEqual(f[0].priorities, ["secondary"]);
-  assert.ok(f[0].hz >= 105 && f[0].hz <= 116 && f[0].depthDb >= 10);
-  assert.equal(two.findings.length, 0);
+test("the approved criterion finds upper-bass cancellations in both layouts, including the outside rear seats", () => {
+  for (const evidence of [two, four]) {
+    const f = evidence.findings.filter((x) => x.region === "upperBass");
+    assert.equal(f.length, 1);
+    assert.ok(f[0].seatIds.includes("seat-r2-c1") && f[0].seatIds.includes("seat-r2-c4"));
+    assert.deepEqual(new Set(f[0].priorities), new Set(["primary", "secondary"]));
+    assert.ok(f[0].hz >= 105 && f[0].hz <= 116 && f[0].depthDb >= 6 && f[0].widthHz >= 10);
+  }
 });
 
 test("both strengths and weaknesses of each arrangement are recognised, none forced", () => {
@@ -54,7 +55,8 @@ test("both strengths and weaknesses of each arrangement are recognised, none for
   assert.equal(c.seats.secondary.foundation.state, "stronger");
   const d = describePracticalDifferences(two, four, 2);
   assert.ok(d.strengths.some((s) => s.id === "consistency"));
-  assert.ok(d.concerns.some((s) => s.id.startsWith("cancellation")));
+  assert.ok(d.concerns.some((s) => s.id === "upperBass"));
+  assert.ok(!d.concerns.some((s) => s.id.startsWith("cancellation")), "the overlapping significant dip is not unique to four subs");
 });
 
 test("the evidence reads curves only: the inputs are not altered", () => {

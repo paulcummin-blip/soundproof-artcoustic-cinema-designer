@@ -50,8 +50,8 @@ export function measureDepressionDepths(curve) {
 }
 
 /** Cancellations in one curve: [{ centreHz, startHz, endHz, widthHz, depthDb }]. */
-export function detectBroadCancellations(curve, depthDb = PRIMARY_NULL_DEEP_DB) {
-  return findSustainedDepressions(measureDepressionDepths(curve), depthDb);
+export function detectBroadCancellations(curve) {
+  return findSustainedDepressions(measureDepressionDepths(curve));
 }
 
 export function findSustainedDepressions(depths, depthDb = PRIMARY_NULL_DEEP_DB) {
@@ -93,9 +93,9 @@ export function primaryCancellationEvents(primaryAverage, primarySeats) {
   ];
 }
 
-export function buildPrimaryNullMarkers(preview) {
+export function buildPrimaryNullMarkers(preview, measuredEvents) {
   const primarySeats = (preview?.seats || []).filter((s) => s?.priority === "primary");
-  const events = primaryCancellationEvents(preview?.primaryAverage, primarySeats);
+  const events = measuredEvents ? [...measuredEvents] : primaryCancellationEvents(preview?.primaryAverage, primarySeats);
   if (!events.length) return [];
 
   // Merge overlapping frequency regions into clusters.

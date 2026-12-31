@@ -71,7 +71,7 @@ import {
 import { buildStage1Recommendations } from "./stage1RecommendationSelection";
 import { hasNoPrimarySeat } from "@/components/utils/seatPriorityAuthority";
 import { useCompletedPrimaryLed } from "../primaryLed/primaryLedStore";
-import { applyCommissionedSelection } from "../primaryLed/commissionedAuthority";
+import { applyCommissionedSelection, COMMISSIONED_ADOPTION } from "../primaryLed/commissionedAuthority";
 import {
   buildStage1PreviewFromQualification,
   normalisePreviewsForDisplay,
@@ -343,8 +343,10 @@ export function useEvaluatedPlacementRecommendations({
   const commissioned = useCompletedPrimaryLed(`${projectId || "free"}::${versionId || "free"}`);
   const stage1Options = useMemo(() => {
     if (!stage1EvidenceMatches) return [];
-    const { state } = applyCommissionedSelection(stage1State, commissioned, seatingPositions);
-    return buildStage1Recommendations(state, { roomDims, seatingPositions });
+    const { state, adoption } = applyCommissionedSelection(stage1State, commissioned, seatingPositions);
+    const commissionedQuantity = [COMMISSIONED_ADOPTION.ADOPTED, COMMISSIONED_ADOPTION.AGREES].includes(adoption.status)
+      ? adoption.quantity : null;
+    return buildStage1Recommendations(state, { roomDims, seatingPositions, commissionedQuantity });
   }, [stage1EvidenceMatches, stage1State, commissioned, roomDims, seatingPositions]);
 
   const stage1CandidateCount = useMemo(() => {

@@ -69,7 +69,8 @@ test("the same octave width passes at 100 Hz but a 10 Hz-wide rule is absolute, 
 });
 
 test("a problem in most Primary seats is a widespread (group) problem; a few seats stay individual", () => {
-  const hit = (id) => seat(id, "primary", BROAD(60, 22));
+  // Keep two individual 6 dB findings but their average below the boundary.
+  const hit = (id) => seat(id, "primary", BROAD(60, 14));
   const clear = (id) => seat(id, "primary");
   const half = markersOf(option([hit("a"), hit("b"), clear("c"), clear("d")]));
   assert.equal(half[0].scope, "group", "2 of 4 Primary seats is widespread");
