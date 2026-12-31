@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import Renderer from 'react-test-renderer';
 import Table from '@/components/room/bass/bda/Stage1ComparisonTable';
+import Detail from '@/components/room/bass/bda/Stage1DetailedAnalysis';
 import {buildLayoutCardCopy,bestAcousticLayoutKeys,layoutPlacementLabel} from '@/components/room/bass/bda/stage1LayoutCardCopy';
 import {allowsStage1AutomaticPlacement} from '@/components/room/bass/stage1/stage1AutomaticPlacementPolicy';
 import {runFullStage1Search} from '@/components/room/bass/stage1/stage1PlacementEngine';
@@ -87,5 +88,16 @@ test('descriptions are based on wall geometry and comparison keeps real values a
   const json=JSON.stringify(view.toJSON());
   assert.ok(json.includes('±9 dB'));assert.ok(json.includes('±2 dB'));assert.ok(!json.includes('Outside design limit'));
   assert.ok(json.includes('font-semibold text-[color:var(--brand-green)]'));
+  view.unmount();
+});
+
+test('comparison metrics are contained inside the existing closed acoustic analysis disclosure',()=>{
+  const a=option('start',4,2,10,12,11,{isCurrent:true});
+  const b=option('alternative',2,3,8,11,9);
+  const view=Renderer.create(React.createElement(Detail,{options:[a,b],seatingPositions:ctx.seatingPositions,roomDims,comparisonTable:true}));
+  const details=view.root.findByType('details');
+  assert.equal(details.props.open,undefined);
+  assert.equal(details.findAllByProps({'data-comparison-row':'rsp'}).length,1);
+  assert.equal(details.findAll(n=>n.props['data-comparison-row']).length,4);
   view.unmount();
 });

@@ -429,6 +429,8 @@ export default function Stage1LayoutCards({
   const assessmentReady = (status === "complete" || status === "incomplete") && !pending && !failed;
   const preferredKey = assessmentReady ? comparison.preferredKey : null;
   const activeSelection = orderedOptions.some((option) => option?.evidenceKey === selectedKey && !isApplied(option)) ? selectedKey : null;
+  const allPlacementTargetsUnmet = assessmentReady && orderedOptions.filter(Boolean).length > 0 &&
+    orderedOptions.filter(Boolean).every(o => ["primary", "optimise"].includes(presentationStateOf(o)));
   const showRoomAdvisory = assessmentReady && !current && showChallengingRoomAdvisory(orderedOptions) &&
     !orderedOptions.some((option) => presentationStateOf(option) === "primary");
 
@@ -568,7 +570,7 @@ export default function Stage1LayoutCards({
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
-          {showRoomAdvisory && <p className="text-[12px] text-muted-foreground">The placement predictions indicate that further bass optimisation is needed. Review the detailed acoustic analysis.</p>}
+          {allPlacementTargetsUnmet && <p className="text-[12px] text-muted-foreground">Further bass optimisation is needed. Review the cancellation evidence in the detailed acoustic analysis.</p>}
           <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} comparisonTable>
             {showRoomAdvisory && <Stage1ChallengingRoomAdvisory />}
           </Stage1DetailedAnalysis>
