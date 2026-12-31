@@ -54,6 +54,10 @@ test('regions select exact row or irregular seat height, not worst or mean; boun
   for(const p of seats){const v=heightSelection(heightRegions(seats,[1.2,1.6,2]),p.x,p.y);assert.equal(v.z,p.z);assert.equal(v.blend,0);}
   const mixed=[{x:1,y:3,z:1.2},{x:2,y:3,z:1.6}];
   for(const p of mixed)assert.equal(heightSelection(heightRegions(mixed,[1.2,1.6]),p.x,p.y).z,p.z);
+  const staggered=seats.map((p,i)=>({...p,y:i===0?p.y+.25:p.y}));
+  const staggeredRegions=heightRegions(staggered,[1.2,1.6,2],staggered.map(p=>p.rowNumber));
+  assert.equal(staggeredRegions.straight,false);
+  for(const p of staggered)assert.equal(heightSelection(staggeredRegions,p.x,p.y).z,p.z);
   const moved=seats.map(p=>({...p,y:p.y-.4}));
   for(const p of moved)assert.equal(heightSelection(heightRegions(moved,[1.2,1.6,2]),p.x,p.y).z,p.z);
 });

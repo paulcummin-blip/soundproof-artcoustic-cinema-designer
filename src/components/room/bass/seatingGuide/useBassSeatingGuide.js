@@ -14,12 +14,13 @@ export default function useBassSeatingGuide(enabled,state,seats,range,movingSub)
   const readVersion=()=>[fieldVersion(key),...keys.map(fieldVersion)].join('|');
   const version=useSyncExternalStore(subscribeFields,readVersion,readVersion);
   const seatKey=JSON.stringify(positions),heightKey=JSON.stringify(heights);
+  const rowKey=JSON.stringify((seats||[]).map(s=>s.rowNumber??null));
   useEffect(()=>{if(key&&heights.length)checkSeats(key,JSON.parse(seatKey));},[key,seatKey,heightKey]);
   const band=range==='focus'?'focus':'standard';
   const result=useMemo(()=>{
     const fields=keys.map(getField);
     const unavailable=!key||!heights.length||keys.some(fieldFailed);
-    const regions=heightRegions(positions,heights);
+    const regions=heightRegions(positions,heights,JSON.parse(rowKey));
     const ready=!unavailable&&regions&&fields.length&&fields.every(f=>f?.[band]);
     const exact=key?positions.map(p=>getSeatDepth(key,p)):[];
     const depths=exact.map(v=>v?.[band]??null);
@@ -31,7 +32,7 @@ export default function useBassSeatingGuide(enabled,state,seats,range,movingSub)
     return {field,depths,unavailable:unavailable||!regions,
       loading:!unavailable&&!fields.every(f=>f?.complete),
       refining:!!ready&&!fields.every(f=>f?.complete)};
-  },[key,seatKey,heightKey,band,version]);
+  },[key,seatKey,heightKey,rowKey,band,version]);
   if(!enabled)return null;
   const applied=state.subwooferInstances?.some(i=>i.enabled!==false)&&state.subwooferInstances.filter(i=>i.enabled!==false).every(i=>['discovery','standard-guide'].includes(i.positionSource));
   const selector=preliminary&&!applied?{quantity,onChange:q=>update({quantity:q,discoverySelected:false})}:null;
