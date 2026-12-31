@@ -1,4 +1,5 @@
 import { isApprovedStage1Arrangement } from './stage1FamilyRegistry';
+import { allowsStage1AutomaticPlacement } from './stage1AutomaticPlacementPolicy';
 // stage1PlacementEngine.js
 // Stage 1 search orchestration: generate → evaluate → screen → fine search → rank.
 // Product-independent. Evaluation is dispatched to a bounded pool of workers via
@@ -274,9 +275,14 @@ export async function runStage1SearchForQuantity({
   // The same candidate library and installation decision as the Guide. Added
   // coverage is screened in the same coarse phase, ranked by the same comparator,
   // and competes on the same evidence as every existing candidate.
-  const { existing: existingCandidates, added: addedCandidates, buildable: isBuildable,
+  const { existing, added, buildable: isBuildable,
     rejected, familyCoverage, installation } =
     stage1CandidateLibrary(quantity, roomDims, { includeAddedCoverage });
+  // Exclude non-mirrored automatic candidates before evaluation, not merely at
+  // the final recommendation. Guide and manual assessment stay unrestricted.
+  const eligible = candidate => allowsStage1AutomaticPlacement(candidate, roomDims);
+  const existingCandidates = existing.filter(eligible);
+  const addedCandidates = added.filter(eligible);
   for (const added of addedCandidates) {
     familyCoverage[added.familyId] = (familyCoverage[added.familyId] || 0) + 1;
   }
@@ -285,6 +291,7 @@ export async function runStage1SearchForQuantity({
   // is never offered because a smaller cabinet might theoretically fit.
   let physicallyInfeasibleCount = 0;
   const buildable = (list) => list.filter((candidate) => {
+    if (!eligible(candidate)) return false;
     if (isBuildable(candidate)) return true;
     physicallyInfeasibleCount += 1;
     return false;
@@ -482,8 +489,9 @@ export async function runStage1SearchForQuantity({
           seeds: need.seeds,
           known: new Set(physicallyDistinct.map(buildPhysicalArrangementFingerprint)),
           roomDims,
+          eligible,
         });
-        generated.candidates = generated.candidates.filter(installation.accept);
+        generated.candidates = generated.candidates.filter(candidate => eligible(candidate) && installation.accept(candidate));
         adaptiveSearch.candidateCount += generated.candidates.length;
         adaptiveSearch.infeasibleCount += generated.infeasibleCount;
         if (generated.candidates.length === 0) continue;
@@ -633,7 +641,7 @@ export async function runStage1SearchForQuantity({
   const compactFinalists = finalists.map(compact);
   // Keep the downstream optimisation shortlist intact. The recommendation
   // separately records the best practical candidate from completed refinements.
-  const practical = refinementResults.filter(f => isFrontRearArrangement(f) &&
+  const practical = refinementResults.filter(f => eligible(f) && isFrontRearArrangement(f) &&
     verifiedFinalist(f, quantity, fingerprint, seatingPositions)).sort(compareRefined);
   // ADI-03: the first practical candidate that QUALIFIES is recommended; a
   // failing top-ranked candidate continues to the next. When none qualifies the

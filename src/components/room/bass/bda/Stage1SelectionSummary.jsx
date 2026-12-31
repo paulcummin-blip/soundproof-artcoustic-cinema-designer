@@ -31,7 +31,7 @@ export function ToggleControl({ onToggle, children, className = "", ...rest }) {
   );
 }
 
-export default function Stage1SelectionSummary({ summary, diagram, onExpand }) {
+export default function Stage1SelectionSummary({ summary, diagram, onExpand, roomDims }) {
   const { state, snapshot } = summary;
   const valid = state === SELECTION_STATE.VALID;
   const count = snapshot.candidateCount;
@@ -46,7 +46,7 @@ export default function Stage1SelectionSummary({ summary, diagram, onExpand }) {
         <div className="text-[15px] font-semibold text-[#1B1A1A]" style={{ fontFamily: "Didact Gothic, sans-serif" }}>
           {TITLES[snapshot.quantity] || `${snapshot.quantity} Subwoofers`}
         </div>
-        {snapshot.familyLabel && <div className="text-[11px] text-muted-foreground">{layoutPlacementLabel(snapshot.familyLabel)}</div>}
+        {snapshot.familyLabel && <div className="text-[11px] text-muted-foreground">{layoutPlacementLabel(snapshot.familyLabel, snapshot.option, roomDims)}</div>}
         {!valid && (
           <div className="mt-1 text-[12px] font-medium text-[#8C6D2F]" data-selection-reassess="true">
             {state === SELECTION_STATE.REASSESSING

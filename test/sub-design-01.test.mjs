@@ -64,11 +64,12 @@ test('Card copy credits a measured benefit but never invents a gain for the inst
  const option=(key,p)=>({evidenceKey:key,ready:true,quantity:2,recommendation:{status:'recommended',evidence:{p19:{deviationDb:3},p20:{primary:{worstDb:p},secondary:{worstDb:5}}}}});
  const current={...option('current',4),isCurrent:true};
  const tied=compareDesigns(current,[option('tied',3.9)],[]);
- assert.equal(buildLayoutCardCopy(current,tied.ordered,tied.preferredKey,true).description,'No evaluated alternative offers a clear overall improvement.');
+ assert.equal(buildLayoutCardCopy(current,tied.ordered,tied.preferredKey,true).description,'No clear acoustic improvement from the alternatives.');
+ assert.equal(buildLayoutCardCopy(current,tied.ordered,tied.preferredKey,true).badge,'Joint best available');
  assert.equal(buildLayoutCardCopy(tied.ordered[1],tied.ordered,tied.preferredKey,true).description,'');
  const better=compareDesigns(current,[option('better',2)],[]);
  assert.deepEqual(buildLayoutCardCopy(better.ordered[1],better.ordered,better.preferredKey,true),{
-  badge:'Best acoustic performance', description:'More consistent bass across the primary seats than with the current layout.'
+  badge:'Best acoustic performance', description:'Greater consistency at Primary seats.'
  });
  assert.deepEqual(buildLayoutCardCopy(current,better.ordered,better.preferredKey,false),{});
 });
@@ -84,7 +85,7 @@ test('Four distinct cards, one shared scale, both groups, same-count alternative
  await act(async()=>{view=Renderer.create(React.createElement(Cards,{...context,options,subwooferInstances,designState:{...state,subwooferInstances},status:'complete',stage1Fingerprint:ctx.fingerprint+'|rec:1,2,4',stage1Previews:{comparisonContext:context},commitInstances:()=>writes++}));});
  const cards=view.root.findAll(n=>n.props['data-stage1-card-quantity']);
  assert.deepEqual(cards.map(n=>n.props['data-stage1-card-quantity']),[2,1,2,4]);
- assert.ok(JSON.stringify(view.toJSON()).includes('Current layout'));
+ assert.ok(JSON.stringify(view.toJSON()).includes('Starting layout'));
  assert.equal(view.root.findAll(n=>n.props['data-comparison-row']==='primary')[0].findAllByType('td').length,4);
  const graphs=view.root.findAllByType(Graph).filter(n=>n.props.preview);
  assert.ok(graphs.length>=4);

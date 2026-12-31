@@ -47,7 +47,7 @@ function valueCell(cell, measure) {
     wholeDb: cell.wholeDb || 0,
     limit: measure.limit,
     verdict,
-    label: verdict === "improve" ? "Outside design limit" : "",
+    label: verdict === "improve" ? "Review placement-stage target" : "",
   };
 }
 

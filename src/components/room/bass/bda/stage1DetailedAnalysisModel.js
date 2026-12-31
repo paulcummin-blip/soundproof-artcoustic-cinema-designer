@@ -13,6 +13,7 @@
 import { PROVISIONAL_P20_LIMIT_DB } from "@/components/room/bass/stage1/stage1AcousticQualification";
 import { roundDbValue } from "@/components/utils/splDisplayFormatter";
 import { buildComparisonModel } from "./stage1ComparisonModel";
+import { layoutPlacementLabel } from "./stage1LayoutCardCopy";
 import { p19LimitWholeDb, roundDb } from "./stage1QualificationDisplay";
 import {
   PRESENTATION_LABEL,
@@ -49,14 +50,16 @@ function hzFor(column, id) {
 }
 
 /** Element 1 and 3: suitability by arrangement, response quality kept distinct. */
-export function buildSuitabilityModel(options, seatingPositions = []) {
+export function buildSuitabilityModel(options, seatingPositions = [], roomDims) {
   const cmp = buildComparisonModel(options, seatingPositions);
   const columns = cmp.columns.map((c) => ({
     key: c.key,
     quantity: c.quantity,
+    placement: layoutPlacementLabel(options.find(o => o?.evidenceKey === c.key)?.familyLabel, options.find(o => o?.evidenceKey === c.key), roomDims),
+    starting: options.find(o => o?.evidenceKey === c.key)?.isCurrent,
     state: c.state,
     // The comparison model names the all-met state "qualifies"; the dealer label is keyed "recommended".
-    label: c.state === "optimise" ? "Outside design limits" : PRESENTATION_LABEL[c.state === "qualifies" ? "recommended" : c.state],
+    label: c.state === "optimise" ? "Placement target not met" : PRESENTATION_LABEL[c.state === "qualifies" ? "recommended" : c.state],
     detail: c.state === "primary"
       ? "Secondary seating outside the provisional limit"
       : presentationDetailOfRecommendation(c.rec),

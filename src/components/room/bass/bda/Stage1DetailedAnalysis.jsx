@@ -20,10 +20,10 @@ import Stage1ImprovementComparison from "./Stage1ImprovementComparison";
 import Stage1MethodologyOnDemand from "./Stage1MethodologyOnDemand";
 import { buildSuitabilityModel, buildScreeningModel } from "./stage1DetailedAnalysisModel";
 
-export default function Stage1DetailedAnalysis({ options, seatingPositions, searchOnly }) {
+export default function Stage1DetailedAnalysis({ options, seatingPositions, searchOnly, roomDims }) {
   const list = (options || []).filter(Boolean);
   if (!list.length) return null;
-  const suitability = buildSuitabilityModel(list, seatingPositions);
+  const suitability = buildSuitabilityModel(list, seatingPositions, roomDims);
   const screening = buildScreeningModel(list);
   return (
     <details className="group border-t border-[#E7E4DF] pt-3" data-stage1-detailed-analysis="true">
@@ -32,6 +32,7 @@ export default function Stage1DetailedAnalysis({ options, seatingPositions, sear
         Detailed acoustic analysis{searchOnly ? " · ADI search results" : ""}
       </summary>
       <div className="mt-5 space-y-6">
+        <p className="text-[12px] text-muted-foreground">These are placement-stage predictions using the existing Artcoustic seating targets and RP22 P19 reference criterion. Product selection, installation and calibration determine the final assessed performance.</p>
         <Stage1SuitabilityStrip model={suitability} />
         <Stage1AcousticObservations suitability={suitability} screening={screening} />
         <Stage1ScreeningComparison model={screening} />

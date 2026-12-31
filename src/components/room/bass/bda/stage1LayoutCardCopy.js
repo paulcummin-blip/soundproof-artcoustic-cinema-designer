@@ -1,50 +1,110 @@
 import { presentationStateOf } from './stage1PresentationState';
-import { buildEvidenceRows } from './stage1QualificationDisplay';
+import { bestAvailableScore, compareBestAvailable } from '../stage1/stage1AcousticQualification';
+import { roundDb } from './stage1QualificationDisplay';
+import { judge } from './stage1SimplerLayoutPreference';
 
 const BENEFIT = {
-  primaryResponse: 'Closer match to the target bass response at the primary seats',
-  primary: 'More consistent bass across the primary seats',
-  secondary: 'More consistent bass across the secondary seats',
-  foundation: 'Stronger low bass across the seating area',
-  upperBass: 'A smaller shared dip in the upper bass',
-  consistency: 'More consistent bass from seat to seat below 80 Hz',
+  primaryResponse: 'Improved bass response at Primary seats.',
+  primary: 'Greater consistency at Primary seats.',
+  secondary: 'Greater consistency at Secondary seats.',
+  foundation: 'Stronger low bass across the seating area.',
+  upperBass: 'Smoother upper-bass response.',
+  consistency: 'Greater seating consistency below 80 Hz.',
 };
-const LABEL = { rsp: 'reference position response', primary: 'primary seating consistency', secondary: 'secondary seating consistency' };
 
-
-export function layoutPlacementLabel(label) {
-  return (label || '').replace(/^RP22 [A-Z] · /, '').replace('Front/rear', 'Front and rear').replace(/ · fallback$/, '');
+// Use coordinates instead of opaque search-family names. Never label a custom
+// position as a standard quarter/third when the source isn't actually there.
+function wallDescription(coords, width) {
+  const xs = coords.map(c => c.x / width).sort((a, b) => a - b);
+  const near = (x, y) => Math.abs(x - y) <= 0.006;
+  if (xs.length === 1) {
+    if (near(xs[0], .5)) return 'centre';
+    if (near(xs[0], 0) || near(xs[0], 1)) return 'corner';
+    if (near(xs[0], .25) || near(xs[0], .75)) return 'quarter position';
+    if (near(xs[0], 1/3) || near(xs[0], 2/3)) return 'third position';
+    return 'wall position';
+  }
+  if (xs.length === 2) {
+    if (near(xs[0], 0) && near(xs[1], 1)) return 'corners';
+    if (near(xs[0], .25) && near(xs[1], .75)) return 'quarter positions';
+    if (near(xs[0], 1/3) && near(xs[1], 2/3)) return 'third positions';
+    return 'wall pair';
+  }
+  return 'wall positions';
 }
 
-// Interpret existing assessment evidence for copy only. Never promote a layout
-// or present a tied preference as proof of superior acoustic performance.
-export function buildLayoutCardCopy(option, options, preferredKey, assessmentReady) {
-  if (!assessmentReady || !option?.ready || !option.recommendation?.evidence) return {};
-  const state = presentationStateOf(option);
-  if (state === 'unable') return {};
-  const others = options.filter((o) => o && o.evidenceKey !== option.evidenceKey);
-  const allCompared = others.length > 0 && others.every((o) => o.ready && o.recommendation?.evidence && presentationStateOf(o) !== 'unable');
-  const preference = option.recommendation.simplerLayout;
-  const peers = others.filter((o) => presentationStateOf(o) === state);
-  const distinct = allCompared && peers.every((o) => o.isCurrent
-    ? !!option.comparison?.earned && option.comparison.better
-    : !option.isCurrent && preference?.earned?.some((gain) => gain.from === o.quantity && gain.to === option.quantity));
-  const best = option.evidenceKey === preferredKey && distinct;
-  const bestAvailable = state === 'optimise' && allCompared && !option.isCurrent && option.recommendation.tier === 'best_available' &&
-    !option.recommendation.acousticRank?.equivalentQuantities?.length &&
-    others.every((o) => !o.isCurrent && presentationStateOf(o) === 'optimise');
-  const badge = best ? 'Best acoustic performance' : bestAvailable ? 'Best available performance' : '';
-  const earned = option.comparison ? (option.comparison.better ? option.comparison.earned : null)
-    : !option.isCurrent && option.recommendation.simplerLayout?.earned?.find((gain) => gain.to === option.quantity);
-  const benefit = BENEFIT[earned?.metricId];
-  const reference = others.find((o) => o.isCurrent);
-  const comparator = option.comparison ? (reference?.planned ? 'the starting layout' : 'the current layout') : `the ${earned?.from}-subwoofer layout`;
-  const concern = earned?.concern?.hz ? `; review the dip near ${Math.round(earned.concern.hz)} Hz during calibration` : '';
-  const limits = buildEvidenceRows(option.recommendation).filter((row) => row.status === 'fail' && LABEL[row.id]).map((row) => LABEL[row.id]);
-  const limitation = limits.length ? `Design limits are exceeded for ${limits.join(', ')}.` : '';
-  if (option.isCurrent && !option.planned && allCompared && others.every((o) => o.comparison?.after != null && !o.comparison.better)) {
-    return { badge, description: 'No evaluated alternative offers a clear overall improvement.' };
+export function layoutPlacementLabel(label, option, roomDims) {
+  const coords = option?.coordinates;
+  const width = roomDims?.widthM;
+  if (width > 0 && coords?.length && coords.every(c => Number.isFinite(c.x))) {
+    // A manual installation away from either wall must not be called a wall pair.
+    const boundary = coords.every(c => Math.min(Math.abs(c.y), Math.abs(roomDims.lengthM - c.y)) <= (option.isCurrent ? .5 : .001));
+    if (!boundary) return option.isCurrent ? 'Custom positions' : (label?.includes('Side') ? label : 'Custom positions');
+    const front = coords.filter(c => c.placement === 'front');
+    const rear = coords.filter(c => c.placement === 'rear');
+    if (front.length + rear.length === coords.length) {
+      const f = front.length ? wallDescription(front, width) : '';
+      const r = rear.length ? wallDescription(rear, width) : '';
+      if (!f) return 'Rear ' + r;
+      if (!r) return 'Front ' + f;
+      if (f === r) return 'Front and rear ' + (f === 'centre' || f === 'corner' || f === 'wall pair' ? f + 's' : f);
+      const short = v => v.replace('quarter positions', 'quarters').replace('third positions', 'thirds');
+      return 'Front ' + short(f) + ', rear ' + short(r);
+    }
   }
-  if (bestAvailable || (best && limitation)) return { badge, description: limitation };
-  return { badge, description: benefit ? `${benefit} than with ${comparator}${concern}.` : '' };
+  return (label || '').replace(/^RP22 [A-Z] · /, '').replace('Front/rear', 'Front and rear')
+    .replace(/ · fallback$/, '').replace(/Boundary custom/i, 'Custom positions');
+}
+
+const visibleScore = o => {
+  const e = o.recommendation.evidence;
+  return [roundDb(e.p19?.deviationDb), roundDb(e.p20?.primary?.worstDb),
+    roundDb(e.p20?.secondary?.worstDb)].join('|');
+};
+
+// Existing Stage 1 acoustic ranking, evaluated by evidence identity rather than
+// quantity (the starting design and an alternative can both use two subs).
+// Qualifying evidence takes precedence. No cost/quantity preference is used.
+// Equal displayed evidence shares a distinction. The ranking is explicitly
+// selection-stage only; it does not certify finished cinema performance.
+export function bestAcousticLayoutKeys(options) {
+  const list = (options || []).filter(Boolean);
+  if (list.length < 2 || list.some(o => !o.ready || presentationStateOf(o) === 'unable' ||
+    !bestAvailableScore(o.recommendation?.evidence))) return [];
+  const qualifies = list.filter(o => presentationStateOf(o) === 'recommended');
+  const ranked = (qualifies.length ? qualifies : list).map(o => ({
+    option:o, score:bestAvailableScore(o.recommendation.evidence),
+  })).sort((a,b) => compareBestAvailable(a.score,b.score));
+  const first = ranked[0];
+  return ranked.filter(x => compareBestAvailable(x.score,first.score) === 0 ||
+    visibleScore(x.option) === visibleScore(first.option)).map(x => x.option.evidenceKey);
+}
+
+const earnedFor = option => option?.comparison
+  ? (option.comparison.better ? option.comparison.earned : null)
+  : !option?.isCurrent && option?.recommendation?.simplerLayout?.earned?.find(gain => gain.to === option.quantity);
+const entry = o => ({quantity:o.quantity, evidence:o.recommendation.evidence, practical:o.practical});
+
+export function buildLayoutCardCopy(option, options, preferredKey, assessmentReady) {
+  if (!assessmentReady || !option?.ready || !option.recommendation?.evidence ||
+      presentationStateOf(option) === 'unable') return {};
+  const best = bestAcousticLayoutKeys(options);
+  const contenders = options.filter(o => o && o.evidenceKey !== option.evidenceKey);
+  const qualifies = presentationStateOf(option) === 'recommended';
+  const clearlyBetter = best.length === 1 && qualifies && contenders.every(other =>
+    presentationStateOf(other) !== 'recommended' || Boolean(judge(entry(other), entry(option)).earned));
+  const badge = best.includes(option.evidenceKey)
+    ? best.length > 1 ? 'Joint best available' : option.isCurrent || !clearlyBetter
+      ? 'Best available layout' : 'Best acoustic performance'
+    : '';
+  const earned = earnedFor(option);
+  // Where multiple alternatives demonstrate the same improvement, give the
+  // words to the strongest measured example. The figures remain visible.
+  const peers = options.filter(o => o && earned?.metricId && earnedFor(o)?.metricId === earned.metricId)
+    .sort((a,b) => (earnedFor(b)?.improvementDb || 0) - (earnedFor(a)?.improvementDb || 0));
+  const benefit = peers[0]?.evidenceKey === option.evidenceKey ? BENEFIT[earned?.metricId] : '';
+  const description = option.isCurrent && best.includes(option.evidenceKey) &&
+    contenders.every(o => o.comparison?.after != null && !o.comparison.better)
+    ? 'No clear acoustic improvement from the alternatives.' : benefit || '';
+  return { badge, description };
 }

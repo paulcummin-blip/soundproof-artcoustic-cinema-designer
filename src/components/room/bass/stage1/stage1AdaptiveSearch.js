@@ -223,7 +223,7 @@ function seedMoves(seed, steps) {
  * @param {Set<string>} p.known physical fingerprints already evaluated
  * @param {{widthM:number,lengthM:number}} p.roomDims
  */
-export function generateAdaptiveCandidates({ level, wave = 0, seeds, known, roomDims }) {
+export function generateAdaptiveCandidates({ level, wave = 0, seeds, known, roomDims, eligible = () => true }) {
   const levelBudget = ADAPTIVE_BUDGETS[level];
   const budget = levelBudget?.waves[wave];
   if (!budget) return { candidates: [], generatedCount: 0, infeasibleCount: 0 };
@@ -253,6 +253,7 @@ export function generateAdaptiveCandidates({ level, wave = 0, seeds, known, room
       symmetryState: move.symmetric ? (move.seed.symmetryState || "symmetric") : "asymmetric",
       seedDisplacement: 0,
     };
+    if (!eligible(candidate)) continue;
     const fp = buildPhysicalArrangementFingerprint(candidate);
     if (seen.has(fp)) continue;
     seen.add(fp);

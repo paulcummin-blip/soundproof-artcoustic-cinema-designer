@@ -47,6 +47,7 @@ import Stage1ChallengingRoomAdvisory from "./Stage1ChallengingRoomAdvisory";
 import { showChallengingRoomAdvisory } from "./stage1RecommendationVerdict";
 import { presentationStateOf } from "./stage1PresentationState";
 import { buildLayoutCardCopy, layoutPlacementLabel } from "./stage1LayoutCardCopy";
+import { allowsAutomaticPlacement } from "../improveBassV2/lateralPlacementPolicy";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
@@ -177,17 +178,17 @@ function Stage1Card({
   return (
     <div data-stage1-card-quantity={option.quantity} data-stage1-selected={highlightSelection ? "true" : undefined}
       data-stage1-acoustic-distinction={copy.badge || undefined}
-      className={`flex h-full flex-col rounded-lg border bg-card p-5 ${highlightSelection
-        ? "border-transparent ring-[3px] ring-inset ring-[var(--brand-green)]"
-        : "border-border"}`}>
-      <div className="min-h-[20px] truncate text-[11px] font-semibold leading-4 text-[color:var(--brand-green)]">
-        {[copy.badge, option.isCurrent && (option.planned ? "Starting layout" : "Current layout")].filter(Boolean).join(" · ")}
+      className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card p-4"
+      style={highlightSelection ? { borderColor:"var(--brand-green)", boxShadow:"inset 0 0 0 2px var(--brand-green)" } : undefined}>
+      <div className="min-h-[20px] text-[11px] font-semibold leading-4 text-[color:var(--brand-green)]">
+        {copy.badge || (option.isCurrent ? "Starting layout" : "")}
+        {copy.badge && option.isCurrent && <span className="block font-normal text-muted-foreground">Starting layout</span>}
       </div>
       <div className="text-[16px] font-semibold leading-5 text-foreground font-report-heading">
         {LAYOUT_TITLES[option.quantity] || `${option.quantity} Subwoofers`}
       </div>
       <div className="h-8 text-[12px] leading-4 text-muted-foreground">
-        {option.familyLabel && <span className="line-clamp-2" title={layoutPlacementLabel(option.familyLabel)}>{layoutPlacementLabel(option.familyLabel)}</span>}
+        {layoutPlacementLabel(option.familyLabel, option, roomDims)}
       </div>
       <div className="mt-3">
         <Stage1HoverEnlarge
@@ -199,7 +200,7 @@ function Stage1Card({
           <LayoutMiniSchematic option={option} roomDims={roomDims} seatingPositions={seatingPositions} rspPosition={rspPosition} />
         </Stage1HoverEnlarge>
       </div>
-      <div className="mt-5">
+      <div className="mt-3">
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} response graph`}
           disabled={!responsePreview}
@@ -231,7 +232,7 @@ function Stage1Card({
           aria-label={isSelected ? "Selected, cancel selection" : undefined}
           title={isSelected ? "Cancel selection" : undefined}
           className={`min-h-9 rounded-md border px-3 py-2 text-[12px] font-medium ${isSelected ? "shrink-0" : "w-full"} ${highlightSelection
-            ? "border-[var(--brand-green)] bg-[var(--brand-green)] text-white"
+            ? "border-[color:var(--brand-green)] bg-[color:var(--brand-green)] text-white"
             : "border-border text-foreground hover:bg-muted disabled:text-muted-foreground"}`}>
           {highlightSelection ? "Selected" : isApplied ? "Current layout" : "Select layout"}
         </button>
@@ -348,6 +349,10 @@ export default function Stage1LayoutCards({
       return;
     }
     const coords = sourcesFromOption(option);
+    if (!allowsAutomaticPlacement(coords, roomDims, option.quantity)) {
+      setApplyError("ADI needs to refresh this recommendation. Your layout has not changed.");
+      return;
+    }
     const { front, rear } = splitCoordsByPlacement(coords);
 
     // Stage 1 Apply: use the Stage 1 geometry fingerprint (model-independent).
@@ -491,7 +496,7 @@ export default function Stage1LayoutCards({
             <div className="flex items-center justify-between gap-3 pt-4" data-stage1-selection-confirmation={summary.state}>
               <span className={`text-[12px] font-medium ${summary.state === SELECTION_STATE.VALID ? "text-[#3F6B52]" : "text-[#8C6D2F]"}`}>
                 {summary.state === SELECTION_STATE.VALID
-                  ? `${summary.snapshot.quantity}-subwoofer layout applied`
+                  ? ""
                   : "Reassessment required for the applied layout"}
               </span>
               <ToggleControl
@@ -509,6 +514,7 @@ export default function Stage1LayoutCards({
               <Stage1SelectionSummary
                 summary={summary}
                 diagram={diagramOf(summary.snapshot)}
+                roomDims={roomDims}
                 onExpand={() => presentation.toggle(true)}
               />
             </div>
@@ -520,7 +526,7 @@ export default function Stage1LayoutCards({
       <div className="space-y-6 pt-6">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
 
-      <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
         {discovering && [0, 1, 2].map((q) => (
           <div key={q} className="h-24 animate-pulse rounded-lg border border-dashed border-[#C9C2B8] bg-[#F8F7F4]" />
         ))}
@@ -561,9 +567,9 @@ export default function Stage1LayoutCards({
       {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
-          <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} />
+          <Stage1ComparisonTable options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} />
           {showRoomAdvisory && <Stage1ChallengingRoomAdvisory />}
-          <Stage1DetailedAnalysis searchOnly={!!current} options={baseOptions} seatingPositions={seatingPositions} />
+          <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} />
         </>
       )}
       </div>

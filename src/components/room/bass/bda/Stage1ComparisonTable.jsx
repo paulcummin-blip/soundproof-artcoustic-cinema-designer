@@ -14,7 +14,7 @@ const LAYOUT_TITLES = { 1: "1 Subwoofer", 2: "2 Subwoofers", 4: "4 Subwoofers" }
 function MetricCell({ cell }) {
   const unavailable = ["unable", "none", "unrecorded"].includes(cell.status);
   return (
-    <td className="px-4 py-3 align-top" title={cell.title || undefined}
+    <td className="px-4 py-3 align-top" title={[cell.title, cell.note].filter(Boolean).join(" · ") || undefined}
       data-comparison-state={cell.status} data-comparison-tone={cell.tone || undefined}
       data-comparison-strongest={cell.strongest ? "true" : undefined}>
       {unavailable ? (
@@ -22,17 +22,16 @@ function MetricCell({ cell }) {
           {cell.status === "none" ? "No secondary seats" : cell.status === "unrecorded" ? "Not in saved evidence" : UNABLE_TEXT}
         </span>
       ) : (
-        <span className={`text-[14px] font-normal tabular-nums ${cell.strongest ? "text-[color:var(--brand-green)]" : "text-foreground"}`}>
+        <span className={`text-[14px] tabular-nums ${cell.strongest ? "font-semibold text-[color:var(--brand-green)]" : "text-foreground"}`}>
           {cell.valueText}{cell.strongest && <span className="sr-only"> (strongest displayed result)</span>}
         </span>
       )}
-      {cell.status === "fail" && <div className="mt-1 text-[10px] leading-snug text-destructive">Outside design limit</div>}
-      {cell.note && <div className={`mt-1 text-[10px] leading-snug ${MUTED}`}>{cell.note}</div>}
+
     </td>
   );
 }
 
-export default function Stage1ComparisonTable({ options, seatingPositions }) {
+export default function Stage1ComparisonTable({ options, seatingPositions, roomDims }) {
   const model = buildComparisonModel(options, seatingPositions);
   if (!model.columns.length) return null;
   return (
@@ -48,9 +47,9 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
               return (
                 <th key={c.key} scope="col" className="px-4 py-3 align-top text-[12px] font-semibold text-foreground">
                   {LAYOUT_TITLES[c.quantity] || `${c.quantity} Subwoofers`}
-                  {options.some((o) => o?.isCurrent) && <span className="block text-[11px] font-normal text-muted-foreground">
-                    {option?.isCurrent && (option.planned ? "Starting layout · " : "Current layout · ")}
-                    {layoutPlacementLabel(option?.familyLabel)}
+                  {option && <span className="block text-[11px] font-normal text-muted-foreground">
+                    {option?.isCurrent && "Starting layout · "}
+                    {layoutPlacementLabel(option?.familyLabel, option, roomDims)}
                   </span>}
                 </th>
               );
@@ -69,6 +68,7 @@ export default function Stage1ComparisonTable({ options, seatingPositions }) {
           ))}
         </tbody>
       </table>
+      <p className="mt-2 text-[11px] text-muted-foreground">Predicted placement-stage response, not final calibrated performance.</p>
     </div>
   );
 }

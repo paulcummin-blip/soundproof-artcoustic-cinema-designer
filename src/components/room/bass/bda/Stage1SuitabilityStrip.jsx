@@ -43,7 +43,7 @@ export default function Stage1SuitabilityStrip({ model }) {
   return (
     <div data-stage1-suitability="true" className="overflow-x-auto">
       <div className="mb-3 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8A7B6A]">
-        Acoustic suitability · 20–120 Hz
+        Placement-stage assessment · 20–120 Hz
         <span className="cursor-help rounded-full border border-[#C1B6AD] px-1 text-[9px] normal-case tracking-normal" title={stage1InfoTooltipText()}>i</span>
       </div>
       <div className="grid items-start gap-x-6 gap-y-4" style={grid}>
@@ -51,6 +51,7 @@ export default function Stage1SuitabilityStrip({ model }) {
         {model.columns.map((c) => (
           <div key={c.key} data-suitability-column={c.quantity}>
             <div className="text-[12px] font-semibold text-[#1B1A1A]">{LAYOUT_TITLES[c.quantity] || `${c.quantity} Subwoofers`}</div>
+            {c.placement && <div className="text-[11px] text-muted-foreground">{c.starting ? "Starting layout · " : ""}{c.placement}</div>}
             <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#3E4349]">
               <span className="inline-block h-2 w-2 rounded-full" style={{ background: DOT[c.state] }} />{c.label}
             </div>
@@ -75,7 +76,7 @@ export default function Stage1SuitabilityStrip({ model }) {
           );
         })}
       </div>
-      <div className="mt-3 text-[10px] text-[#8A7B6A]">Bars show the recorded dB value; the tick marks the design limit for each measure.</div>
+      <div className="mt-3 text-[10px] text-[#8A7B6A]">Bars show the recorded dB values. Ticks mark the applicable placement-stage criteria.</div>
     </div>
   );
 }

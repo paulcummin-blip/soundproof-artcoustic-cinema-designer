@@ -223,12 +223,12 @@ test("Engineering Review keeps the decision: the preference record, its measures
   assert.equal(kept.notEarned[0].reason, "below_threshold");
 });
 
-test("versioning: the preference is stamped adi-simpler-layout-6; no placement, ranking or cache input changed", () => {
+test("versioning: the preference remains adi-simpler-layout-6; automatic placement has its own revised identity", () => {
   assert.equal(SIMPLER_LAYOUT_PREFERENCE_VERSION, "adi-simpler-layout-6");
   assert.equal(reference()[0].recommendation.simplerLayout.version, "adi-simpler-layout-6");
   // The preference is derived at presentation from stored qualification evidence and is never persisted in
-  // the Stage 1 cache, so neither the algorithm version nor the cache version may change with it.
-  assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, "stage1-placement-v12-installed-geometry");
+  // the Stage 1 cache. UAT-06A changes the automatic search identity, not the preference.
+  assert.equal(STAGE1_PLACEMENT_ALGORITHM_VERSION, "stage1-placement-v13-lateral-recommendations");
   assert.equal(STAGE1_CACHE_VERSION, 3);
 });
 
