@@ -3,6 +3,7 @@ import {useOptionalSharedBassResults} from '@/components/room/bass/bassResultsSt
 import {useGuideSettings,publishGuideLayouts} from './guideStore';
 import {buildPlacementGuideCatalog,resolvePlacementGuide} from './placementGuideCatalog';
 import {wantFields} from './fieldService';
+import {guideListeners,listeningHeights,heightFieldRequests} from './heightAwareGuide';
 
 // Only physical inputs are watched. Neither ADI tuning nor seats/RSP can
 // invalidate this preparatory work. Disabled instances are retained because the
@@ -27,7 +28,8 @@ export default function PlacementGuidePreparation({state}) {
   const {current,standard,keys,layouts}=usePlacementGuideModel(state);
   const key=current?.key ?? null;
   const standardKey=standard?.key ?? null;
-  const all=JSON.stringify(keys);
+  const heights=listeningHeights(guideListeners(state?.seatingPositions,state?.rowEarHeights),state?.rowEarHeights,state?.roomDims?.heightM);
+  const requests=JSON.stringify(heightFieldRequests(key,standardKey,keys||[],heights));
   const layoutJson=layouts?JSON.stringify(layouts):null;
   const visible=Boolean(state?.showRoomModesOverlay);
   useEffect(()=>{publishGuideLayouts(layoutJson);},[layoutJson]);
@@ -35,11 +37,12 @@ export default function PlacementGuidePreparation({state}) {
   useEffect(()=>{
     // Immediate priority for an explicit visible selection. Wait briefly before
     // unrelated background work so room dimension edits do not start a queue.
-    if (visible&&key) wantFields([...new Set([key,standardKey].filter(Boolean))],JSON.parse(all));
+    const {active,background}=JSON.parse(requests);
+    if (visible&&key) wantFields(active,background);
     else {
-      const timer=setTimeout(()=>wantFields([],JSON.parse(all)),250);
+      const timer=setTimeout(()=>wantFields([], [...active,...background]),250);
       return ()=>clearTimeout(timer);
     }
-  },[visible,key,standardKey,all]);
+  },[visible,key,requests]);
   return null;
 }

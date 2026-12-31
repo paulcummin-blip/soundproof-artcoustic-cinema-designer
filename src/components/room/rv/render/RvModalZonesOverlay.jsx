@@ -1,5 +1,5 @@
 import React, {useMemo} from 'react';
-import { paintGuide } from '@/components/room/bass/seatingGuide/guidePaint';
+import { paintHeightAwareGuide } from '@/components/room/bass/seatingGuide/heightAwareGuidePaint';
 
 export default function RvModalZonesOverlay({field,toPx}) {
   const url = useMemo(() => {
@@ -10,7 +10,7 @@ export default function RvModalZonesOverlay({field,toPx}) {
     canvas.height = Math.max(1,Math.round(field.length*scale));
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    paintGuide(field,ctx,canvas.width,canvas.height);
+    paintHeightAwareGuide(field,ctx,canvas.width,canvas.height);
     return canvas.toDataURL();
   },[field]);
   if (!url) return null;

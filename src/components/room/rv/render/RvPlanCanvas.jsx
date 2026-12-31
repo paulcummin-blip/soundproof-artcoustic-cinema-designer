@@ -926,7 +926,7 @@ export default function RvPlanCanvas({
       )}
 
       {guide?.selector && <PreliminaryQuantity quantity={guide.selector.quantity} onChange={guide.selector.onChange} />}
-      {guide && <BassGuideLegend loading={guide.loading} refining={guide.refining} unavailable={guide.unavailable} />}
+      {guide && <BassGuideLegend loading={guide.loading} refining={guide.refining} unavailable={guide.unavailable} height={guide.height} multipleHeights={guide.multipleHeights} />}
 
       {/* Reset view — only when zoomed/panned away from the fitted default */}
       {showResetView && (
