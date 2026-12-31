@@ -27,17 +27,16 @@
 
 import useCurrentDesign from './useCurrentDesign';
 import {compareDesigns} from './currentDesignAdvice';
-import {prepareStandardGuideArrangement} from '../seatingGuide/discoveryApply';
+import { DESIGN_MODELS, WALL_GROUPS, installedDesignIdentity, defaultLayoutModels, layoutModelCounts, prepareIntegratedSubwooferDesign } from './integratedSubwooferDesign';
+import { subwooferDisplayLabel } from '@/components/utils/subwooferDisplayLabel';
 import {buildStage1PreviewFromQualification, normalisePreviewsForDisplay} from './stage1ResponseRecovery';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { inspectLayoutApplication, recordSubwooferLayoutOutcome } from "@/components/systemHealth/subwooferLayoutDiagnostics";
 import {
-  buildQuantityApplyInstances,
   resolveQuantityApplyState,
 } from "@/components/room/bass/optimiserPlan/quantityPlacementApplyAuthority";
 import { coordinatesMatch } from "@/components/room/bass/best-layout/applyRecommendationUtils";
-import { installedBottomHeights } from "@/components/utils/subwooferMounting";
-import { stage1InstalledCentre, resolveStage1InstalledInstances } from "./stage1InstalledGeometry.js";
+import { stage1InstalledCentre } from "./stage1InstalledGeometry.js";
 import { stage1CabinetFootprint } from "./stage1CabinetFootprint";
 import Stage1HoverEnlarge from "./Stage1HoverEnlarge";
 import Stage1SearchStatus from "./Stage1SearchStatus";
@@ -46,7 +45,6 @@ import Stage1ChallengingRoomAdvisory from "./Stage1ChallengingRoomAdvisory";
 import { showChallengingRoomAdvisory } from "./stage1RecommendationVerdict";
 import { presentationStateOf } from "./stage1PresentationState";
 import { buildLayoutCardCopy, layoutPlacementLabel } from "./stage1LayoutCardCopy";
-import { allowsAutomaticPlacement } from "../improveBassV2/lateralPlacementPolicy";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
 import Stage1SchematicSeats from "./Stage1SchematicSeats";
@@ -162,9 +160,6 @@ function Stage1Card({
   copy,
   onSelect,
   isApplied,
-  onConfirmApply,
-  canApply,
-  blockReason,
   optionKey,
 }) {
   if (!option) {
@@ -233,21 +228,12 @@ function Stage1Card({
           disabled={!option.ready || (highlightSelection && !canCancelSelection)}
           aria-label={canCancelSelection ? "Selected, cancel selection" : highlightSelection ? "Selected" : undefined}
           title={canCancelSelection ? "Cancel selection" : undefined}
-          className={`min-h-9 rounded-md border px-3 py-2 text-[12px] font-medium ${isSelected ? "shrink-0" : "w-full"} ${highlightSelection
+          className={`min-h-9 rounded-md border px-3 py-2 text-[12px] font-medium w-full ${highlightSelection
             ? "border-[color:var(--brand-green)] bg-[color:var(--brand-green)] text-white"
             : "border-border text-foreground hover:bg-muted disabled:text-muted-foreground"}`}>
           {highlightSelection ? "Selected" : isApplied ? "Current layout" : "Select layout"}
         </button>
-        {isSelected && !isApplied && (
-          <button type="button" onClick={onConfirmApply} disabled={!canApply}
-            className="min-h-9 flex-1 rounded-md border border-[var(--brand-green)] px-3 py-2 text-[12px] font-semibold text-[var(--brand-green)] hover:bg-muted disabled:opacity-50">
-            Apply {option.quantity}-sub layout
-          </button>
-        )}
       </div>
-      {isSelected && !canApply && blockReason && (
-        <div className="mt-1.5 text-[10px] text-[#4A230F]">{blockReason}</div>
-      )}
     </div>
   );
 }
@@ -255,16 +241,6 @@ function Stage1Card({
 function optionKeyFor(option) {
   if (!option) return "none";
   return option.evidenceKey;
-}
-
-function splitCoordsByPlacement(coords) {
-  const front = [];
-  const rear = [];
-  for (const coord of (Array.isArray(coords) ? coords : [])) {
-    if (coord.placement === "rear") rear.push(coord);
-    else front.push(coord);
-  }
-  return { front, rear };
 }
 
 export default function Stage1LayoutCards({
@@ -287,7 +263,7 @@ export default function Stage1LayoutCards({
   stage1Previews: basePreviews,
 }) {
   const [kept, setKept] = useState(null);
-  const [selectedKey, setSelectedKey] = useState(null);
+  const [draft, setDraft] = useState(null);
   const [applyError, setApplyError] = useState(null);
   const pendingApply = useRef(null);
   useEffect(() => {
@@ -316,113 +292,47 @@ export default function Stage1LayoutCards({
   const isApplied = (option) => current ? !!option?.isCurrent && !current.planned :
     !pending && !failed && arrangementMatchesStage1Option(subwooferInstances, option, roomDims);
 
-  const handleConfirmApply = (option) => {
+  // Scope temporary choices to the exact design and assessment. Manual model
+  // changes, room changes and project switches invalidate the draft immediately.
+  const draftScope=JSON.stringify([projectId,versionId,stage1Fingerprint,
+    installedDesignIdentity(subwooferInstances),frontSubsCfg?.model,rearSubsCfg?.model,
+    frontSubsCfg?.orientation,rearSubsCfg?.orientation,geometry?.planned?geometry.centres:null]);
+  const currentDraft=draft?.scope===draftScope?draft:null;
+  const selectedKey=currentDraft?.key??null;
+  const resetDraft=()=>{setDraft(null);setApplyError(null);};
+
+  const handleConfirmApply = (option, mode, models) => {
     setApplyError(null);
-    if (!option?.ready) return;
-    if (option.isCurrent) {
-      if (!option.planned || option !== current || !geometry?.centres) return;
-      if (!stage1Fingerprint || option.fingerprint?.split("|")[0]!==stage1Fingerprint.split("|")[0] || subwooferInstances.some(i=>i.enabled!==false)) {
+    if (!option?.ready || typeof commitInstances !== "function") return;
+    if (mode==='planned') {
+      if (!stage1Fingerprint || option.fingerprint?.split("|")[0]!==stage1Fingerprint.split("|")[0]
+          || subwooferInstances.some(i=>i.enabled!==false)) {
         setApplyError("The layout has changed. Review the updated comparison before applying.");
         return;
       }
-      try {
-        const next=prepareStandardGuideArrangement({sources:geometry.centres},subwooferInstances,roomDims);
-        if (!next.valid) {setApplyError(next.reason);return;}
-        commitInstances(next.instances,{front:{placementMode:'manual',isManual:true},rear:{placementMode:'manual',isManual:true}});
-      } catch (error) {setApplyError(error.message || 'The guide layout could not be applied.');return;}
-      setSelectedKey(null);
-      onApplied?.();
-      return;
+    } else if(mode==='alternative') {
+      const check=resolveQuantityApplyState({candidateFingerprint:option.fingerprint,
+        currentFingerprint:stage1Fingerprint,coordinates:sourcesFromOption(option),quantity:option.quantity,
+        roomDims:null,model:null});
+      if(!check.canApply) {setApplyError(STALE_OR_BLOCKED[check.blockReason]||"This layout can no longer be applied.");return;}
     }
-    const products = [...new Set([frontSubsCfg?.model, rearSubsCfg?.model].filter(Boolean))];
-    const scope = {
-      projectId, versionId,
-      layout: option.familyLabel || LAYOUT_TITLES[option.quantity],
-      product: products.join('/') || 'not selected',
-    };
-    const recordFailure = (reason, generated, error) => {
-      // A model-independent preview is a valid incomplete design.
-      if (!products.length) return;
-      recordSubwooferLayoutOutcome(scope, inspectLayoutApplication(option.quantity, generated, [], reason), error);
-    };
-    if (typeof commitInstances !== "function") {
-      recordFailure("commit_unavailable");
-      setApplyError("Subwoofer instances are not ready.");
-      return;
-    }
-    const coords = sourcesFromOption(option);
-    if (!allowsAutomaticPlacement(coords, roomDims, option.quantity)) {
-      setApplyError("ADI needs to refresh this recommendation. Your layout has not changed.");
-      return;
-    }
-    const { front, rear } = splitCoordsByPlacement(coords);
-
-    // Stage 1 Apply: use the Stage 1 geometry fingerprint (model-independent).
-    // No evidence/physical checks (no Stage 2 evaluation). No boundary
-    // re-check (no model → no cabinet dimensions).
-    const applyState = resolveQuantityApplyState({
-      candidateFingerprint: option.fingerprint,
-      currentFingerprint: stage1Fingerprint,
-      coordinates: coords,
-      quantity: option.quantity,
-      roomDims: null,
-      model: null,
-    });
-    if (!applyState.canApply) {
-      if (['no-coordinates', 'unsupported-quantity'].includes(applyState.blockReason)) {
-        recordFailure(applyState.blockReason);
-      }
-      setApplyError(STALE_OR_BLOCKED[applyState.blockReason] || "This layout can no longer be applied.");
-      return;
-    }
-
-    const result = buildQuantityApplyInstances({
-      coordinates: coords,
-      quantity: option.quantity,
-      instances: subwooferInstances,
-      defaults: {
-        model: frontSubsCfg?.model || rearSubsCfg?.model || null,
-        bottomHeightM: installedBottomHeights(subwooferInstances),
-        roomDims,
-        frontOrientation: frontSubsCfg?.orientation ?? null,
-        rearOrientation: rearSubsCfg?.orientation ?? null,
-      },
-      frontCoords: front,
-      rearCoords: rear,
-    });
-    if (!result.valid) {
-      recordFailure(result.error, result.instances);
-      setApplyError(STALE_OR_BLOCKED[result.error] || "This layout could not be applied exactly. No changes were made.");
-      return;
-    }
-    let installed;
+    const result=prepareIntegratedSubwooferDesign({mode,option,centres:geometry?.centres,
+      instances:subwooferInstances,models,room:roomDims,frontCfg:frontSubsCfg,rearCfg:rearSubsCfg,designState});
+    if(!result.valid) {setApplyError(result.reason);return;}
+    if(result.unchanged) {resetDraft();return;}
+    const installed=result.instances;
+    const products=[...new Set(installed.filter(i=>i.enabled!==false).map(i=>i.model).filter(Boolean))];
+    const scope={projectId,versionId,layout:option.familyLabel||LAYOUT_TITLES[option.quantity],product:products.join('/')};
     try {
-      // Independent placement cannot certify actual product headroom.
-      // Stage 2 can assess a carried candidate without changing the installation.
-      installed = resolveStage1InstalledInstances(result.instances, roomDims);
-    } catch (err) {
-      recordFailure("installation_geometry_rejected", result.instances, err);
-      setApplyError(err.message);
+      commitInstances(installed,{front:{placementMode:"manual",isManual:true},rear:{placementMode:"manual",isManual:true}});
+    } catch(err) {
+      recordSubwooferLayoutOutcome(scope,inspectLayoutApplication(option.quantity,installed,[],"commit_failed"),err);
+      setApplyError(err?.message||"Could not save a restore point. The layout was not applied.");
       return;
     }
-    try {
-      commitInstances(installed, {
-        front: { placementMode: "manual", isManual: true },
-        rear: { placementMode: "manual", isManual: true },
-      });
-    } catch (err) {
-      recordFailure("commit_failed", result.instances, err);
-      setApplyError(err?.message || "Could not save a restore point. The layout was not applied.");
-      return;
-    }
-    const instanceProducts = [...new Set(installed.filter(instance => instance.enabled !== false).map(instance => instance.model).filter(Boolean))];
-    if (instanceProducts.length) pendingApply.current = {
-      scope: { ...scope, product: instanceProducts.join('/') },
-      quantity: option.quantity,
-      instances: installed,
-    };
-    setSelectedKey(null);
-    if (typeof onApplied === "function") onApplied();
+    pendingApply.current={scope,quantity:option.quantity,instances:installed};
+    resetDraft();
+    onApplied?.();
   };
 
   const discovering = status === "discovering";
@@ -432,6 +342,16 @@ export default function Stage1LayoutCards({
   const preferredKey = assessmentReady ? comparison.preferredKey : null;
   const defaultSelection = resolveHighlightedLayoutKey(orderedOptions, null, isApplied);
   const highlightedKey = resolveHighlightedLayoutKey(orderedOptions, selectedKey, isApplied);
+  const selectedOption=orderedOptions.find(o=>o?.evidenceKey===highlightedKey);
+  const selectedMode=selectedOption?.isCurrent&&selectedOption.planned?'planned':
+    selectedOption&&isApplied(selectedOption)?'installed':'alternative';
+  const modelCounts=selectedOption?layoutModelCounts(selectedMode,selectedOption,geometry?.centres,subwooferInstances,roomDims):{};
+  const modelDefaults=defaultLayoutModels(subwooferInstances,frontSubsCfg,rearSubsCfg);
+  const activeModels={...modelDefaults,...(currentDraft?.key===highlightedKey?currentDraft.models:{})};
+  const modelsChosen=WALL_GROUPS.every(g=>!modelCounts[g]||activeModels[g]);
+  const modelChanges=WALL_GROUPS.some(g=>modelCounts[g]&&activeModels[g]!==modelDefaults[g]);
+  const incompleteInstalled=selectedMode==='installed'&&subwooferInstances?.some(i=>i.enabled!==false&&!i.model);
+  const needsApply=selectedMode!=='installed'||modelChanges||incompleteInstalled;
   const allPlacementTargetsUnmet = assessmentReady && orderedOptions.filter(Boolean).length > 0 &&
     orderedOptions.filter(Boolean).every(o => ["primary", "optimise"].includes(presentationStateOf(o)));
   const showRoomAdvisory = assessmentReady && !current && showChallengingRoomAdvisory(orderedOptions) &&
@@ -557,21 +477,53 @@ export default function Stage1LayoutCards({
               canCancelSelection={highlightedKey === key && highlightedKey !== defaultSelection}
               isSelected={highlightedKey === key && !applied}
               onSelect={key => {
-                setSelectedKey(key);
+                setApplyError(null);
+                setDraft(key?{scope:draftScope,key,models:{}}:null);
                 if (key) onLayoutPreview?.();
               }}
               isApplied={applied}
-              onConfirmApply={() => handleConfirmApply(option)}
-              canApply={option?.ready === true}
             />
           );
         })}
       </div>
+      {!discovering && !waiting && selectedOption?.ready && (modelCounts.front||modelCounts.rear) ? (
+        <div className="rounded-xl border border-border bg-card p-4 space-y-4" data-integrated-subwoofer-models="true">
+          <div>
+            <h5 className="text-[15px] font-semibold text-foreground">Select subwoofer models</h5>
+            <p className="mt-1 text-[12px] text-muted-foreground">{selectedMode==='installed'?'Current layout':'Selected layout'} · {layoutPlacementLabel(selectedOption.familyLabel,selectedOption,roomDims)}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {WALL_GROUPS.filter(g=>modelCounts[g]>0).map(g=>(
+              <label key={g} className="min-w-0 text-[12px] font-medium text-foreground">
+                {g==='front'?'Front':'Rear'} subwoofers · {modelCounts[g]}
+                <select data-integrated-sub-model={g} value={activeModels[g]||''}
+                  className="mt-1.5 block w-full rounded-md border border-border bg-background px-3 py-2.5 text-[13px]"
+                  onChange={e=>{setApplyError(null);setDraft({scope:draftScope,key:highlightedKey,
+                    models:{...(currentDraft?.key===highlightedKey?currentDraft.models:{}),[g]:e.target.value}});}}>
+                  <option value="" disabled>Select model</option>
+                  {modelDefaults[g]==='__mixed__'&&<option value="__mixed__">Keep existing mixed models</option>}
+                  {DESIGN_MODELS.map(model=><option key={model} value={model}>{subwooferDisplayLabel(model)}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+          {needsApply&&<p className="text-[12px] text-muted-foreground">Cabinet fit and the installed acoustic response will be checked for your chosen models.</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" data-integrated-sub-apply="true"
+              disabled={!modelsChosen||!needsApply||pending||typeof commitInstances!=='function'}
+              onClick={()=>handleConfirmApply(selectedOption,selectedMode,activeModels)}
+              className="min-h-10 flex-1 rounded-md bg-[color:var(--brand-green)] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50">
+              {needsApply?'Apply subwoofer design':'Applied'}
+            </button>
+            {currentDraft&&<button type="button" onClick={resetDraft} className="min-h-10 rounded-md border border-border px-4 py-2 text-[12px]">Cancel</button>}
+          </div>
+          {applyError&&<p role="alert" className="text-[12px] text-red-700">{applyError}</p>}
+        </div>
+      ):null}
       {!discovering && anySeatAssessed(orderedOptions) && <Stage1SeatLegend />}
       {!discovering && orderedOptions.every((o) => !o) && !waiting && (
         <p className="text-[11px] text-[#625143]">No wall arrangements discovered for this room. Manual placement remains available.</p>
       )}
-      {applyError && <p className="text-[11px] text-red-700">{applyError}</p>}
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
           {allPlacementTargetsUnmet && <p className="text-[12px] text-muted-foreground">Further bass optimisation is needed. Review the cancellation evidence in the detailed acoustic analysis.</p>}
