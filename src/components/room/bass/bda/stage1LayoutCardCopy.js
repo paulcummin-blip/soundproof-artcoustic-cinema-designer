@@ -2,6 +2,8 @@ import { presentationStateOf } from './stage1PresentationState';
 import { bestAvailableScore, compareBestAvailable } from '../stage1/stage1AcousticQualification';
 import { roundDb } from './stage1QualificationDisplay';
 import { judge } from './stage1SimplerLayoutPreference';
+import { stage1CabinetFootprint } from './stage1CabinetFootprint';
+import { WALL_BUFFER_M } from '@/components/utils/subwooferInstanceMigration';
 
 const BENEFIT = {
   primaryResponse: 'Improved bass response at Primary seats.',
@@ -14,18 +16,27 @@ const BENEFIT = {
 
 // Use coordinates instead of opaque search-family names. Never label a custom
 // position as a standard quarter/third when the source isn't actually there.
-function wallDescription(coords, width) {
-  const xs = coords.map(c => c.x / width).sort((a, b) => a - b);
+function wallDescription(coords, roomDims, isCurrent) {
+  const width = roomDims.widthM;
+  const sorted = coords.slice().sort((a,b)=>a.x-b.x);
+  const xs = sorted.map(c => c.x / width);
   const near = (x, y) => Math.abs(x - y) <= 0.006;
+  const corner = (index, side) => {
+    if (near(xs[index], side)) return true;
+    if (!isCurrent) return false;
+    const f = stage1CabinetFootprint(sorted[index], roomDims);
+    return Boolean(f && (f.wall === "front" || f.wall === "rear") &&
+      Math.abs((side === 0 ? f.x : width - f.x - f.width) - WALL_BUFFER_M) <= 0.001);
+  };
   if (xs.length === 1) {
     if (near(xs[0], .5)) return 'centre';
-    if (near(xs[0], 0) || near(xs[0], 1)) return 'corner';
+    if (corner(0, 0) || corner(0, 1)) return 'corner';
     if (near(xs[0], .25) || near(xs[0], .75)) return 'quarter position';
     if (near(xs[0], 1/3) || near(xs[0], 2/3)) return 'third position';
     return 'wall position';
   }
   if (xs.length === 2) {
-    if (near(xs[0], 0) && near(xs[1], 1)) return 'corners';
+    if (corner(0, 0) && corner(1, 1)) return 'corners';
     if (near(xs[0], .25) && near(xs[1], .75)) return 'quarter positions';
     if (near(xs[0], 1/3) && near(xs[1], 2/3)) return 'third positions';
     return 'wall pair';
@@ -43,8 +54,8 @@ export function layoutPlacementLabel(label, option, roomDims) {
     const front = coords.filter(c => c.placement === 'front');
     const rear = coords.filter(c => c.placement === 'rear');
     if (front.length + rear.length === coords.length) {
-      const f = front.length ? wallDescription(front, width) : '';
-      const r = rear.length ? wallDescription(rear, width) : '';
+      const f = front.length ? wallDescription(front, roomDims, option.isCurrent) : '';
+      const r = rear.length ? wallDescription(rear, roomDims, option.isCurrent) : '';
       if (!f) return 'Rear ' + r;
       if (!r) return 'Front ' + f;
       if (f === r) return 'Front and rear ' + (f === 'centre' || f === 'corner' || f === 'wall pair' ? f + 's' : f);

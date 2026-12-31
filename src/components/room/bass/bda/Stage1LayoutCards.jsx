@@ -180,7 +180,7 @@ function Stage1Card({
       data-stage1-acoustic-distinction={copy.badge || undefined}
       className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card p-4"
       style={highlightSelection ? { borderColor:"var(--brand-green)", boxShadow:"inset 0 0 0 2px var(--brand-green)" } : undefined}>
-      <div className="min-h-[20px] text-[11px] font-semibold leading-4 text-[color:var(--brand-green)]">
+      <div className="min-h-8 text-[11px] font-semibold leading-4 text-[color:var(--brand-green)]">
         {copy.badge || (option.isCurrent ? "Starting layout" : "")}
         {copy.badge && option.isCurrent && <span className="block font-normal text-muted-foreground">Starting layout</span>}
       </div>
@@ -526,7 +526,7 @@ export default function Stage1LayoutCards({
       <div className="space-y-6 pt-6">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
 
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
+      <div className="grid gap-4" style={{gridTemplateColumns: orderedOptions.length === 4 ? "repeat(auto-fit,minmax(min(100%,max(320px,calc(50% - 8px))),1fr))" : "repeat(auto-fit,minmax(min(100%,260px),1fr))"}}>
         {discovering && [0, 1, 2].map((q) => (
           <div key={q} className="h-24 animate-pulse rounded-lg border border-dashed border-[#C9C2B8] bg-[#F8F7F4]" />
         ))}
