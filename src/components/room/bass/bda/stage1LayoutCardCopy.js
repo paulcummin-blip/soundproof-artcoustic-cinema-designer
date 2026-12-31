@@ -96,7 +96,7 @@ const earnedFor = option => option?.comparison
   : !option?.isCurrent && option?.recommendation?.simplerLayout?.earned?.find(gain => gain.to === option.quantity);
 
 
-export function buildLayoutCardCopy(option, options, preferredKey, assessmentReady) {
+export function buildLayoutCardCopy(option, options, preferredKey, assessmentReady, responsePreview = null) {
   if (!assessmentReady || !option?.ready || !option.recommendation?.evidence ||
       presentationStateOf(option) === 'unable') return {};
   const best = bestAcousticLayoutKeys(options);
@@ -104,7 +104,7 @@ export function buildLayoutCardCopy(option, options, preferredKey, assessmentRea
   const qualifies = presentationStateOf(option) === 'recommended';
   // A ranking is not a claim that a layout is calibration-ready. Existing
   // broad cancellation evidence can also qualify a recommendation's wording.
-  const significantPrimaryCancellation = option.practical?.findings?.some(f =>
+  const significantPrimaryCancellation = responsePreview?.nullMarkers?.some(m => m.severe) || option.practical?.findings?.some(f =>
     f.depthDb >= PRIMARY_NULL_SEVERE_DB && f.priorities?.includes('primary'));
   const badge = best.includes(option.evidenceKey)
     ? qualifies && !significantPrimaryCancellation ? 'Recommended placement' : 'Highest-ranked placement'
