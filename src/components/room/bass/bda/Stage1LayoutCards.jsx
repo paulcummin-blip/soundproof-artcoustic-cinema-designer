@@ -59,7 +59,7 @@ import Stage1SelectionSummary, { ToggleControl } from "./Stage1SelectionSummary"
 import useStage1SelectionPresentation from "./useStage1SelectionPresentation";
 
 import {
-  SELECTION_STATE, instancesSignature, buildSelectionSnapshot, resolveSelectionSummary,
+  SELECTION_STATE, instancesSignature, buildSelectionSnapshot, resolveSelectionSummary, resolveHighlightedLayoutKey,
 } from "./stage1SelectionPresentation";
 
 // The screening-context rows now live in the shared detailed analysis; the
@@ -158,6 +158,7 @@ function Stage1Card({
   responseYMax,
   isSelected,
   highlightSelection,
+  canCancelSelection,
   copy,
   onSelect,
   isApplied,
@@ -228,9 +229,10 @@ function Stage1Card({
       </div>
       {copy.description && <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{copy.description}</p>}
       <div className="mt-auto flex items-center gap-2 pt-5">
-        <button type="button" onClick={() => onSelect(isSelected ? null : optionKey)} disabled={isApplied || !option.ready}
-          aria-label={isSelected ? "Selected, cancel selection" : undefined}
-          title={isSelected ? "Cancel selection" : undefined}
+        <button type="button" onClick={() => onSelect(highlightSelection ? null : optionKey)}
+          disabled={!option.ready || (highlightSelection && !canCancelSelection)}
+          aria-label={canCancelSelection ? "Selected, cancel selection" : highlightSelection ? "Selected" : undefined}
+          title={canCancelSelection ? "Cancel selection" : undefined}
           className={`min-h-9 rounded-md border px-3 py-2 text-[12px] font-medium ${isSelected ? "shrink-0" : "w-full"} ${highlightSelection
             ? "border-[color:var(--brand-green)] bg-[color:var(--brand-green)] text-white"
             : "border-border text-foreground hover:bg-muted disabled:text-muted-foreground"}`}>
@@ -428,7 +430,8 @@ export default function Stage1LayoutCards({
 
   const assessmentReady = (status === "complete" || status === "incomplete") && !pending && !failed;
   const preferredKey = assessmentReady ? comparison.preferredKey : null;
-  const activeSelection = orderedOptions.some((option) => option?.evidenceKey === selectedKey && !isApplied(option)) ? selectedKey : null;
+  const defaultSelection = resolveHighlightedLayoutKey(orderedOptions, null, isApplied);
+  const highlightedKey = resolveHighlightedLayoutKey(orderedOptions, selectedKey, isApplied);
   const allPlacementTargetsUnmet = assessmentReady && orderedOptions.filter(Boolean).length > 0 &&
     orderedOptions.filter(Boolean).every(o => ["primary", "optimise"].includes(presentationStateOf(o)));
   const showRoomAdvisory = assessmentReady && !current && showChallengingRoomAdvisory(orderedOptions) &&
@@ -550,8 +553,9 @@ export default function Stage1LayoutCards({
               responseYMin={stage1Previews?.yMin}
               responseYMax={stage1Previews?.yMax}
               copy={buildLayoutCardCopy(option, orderedOptions, preferredKey, assessmentReady, option ? previewMap.get(option.evidenceKey) : null)}
-              highlightSelection={activeSelection ? activeSelection === key : applied}
-              isSelected={activeSelection === key}
+              highlightSelection={highlightedKey === key}
+              canCancelSelection={highlightedKey === key && highlightedKey !== defaultSelection}
+              isSelected={highlightedKey === key && !applied}
               onSelect={key => {
                 setSelectedKey(key);
                 if (key) onLayoutPreview?.();

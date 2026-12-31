@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import {
   SELECTION_STATE, instancesSignature, buildSelectionSnapshot,
-  resolveSelectionSummary,
+  resolveSelectionSummary, resolveHighlightedLayoutKey,
 } from '@/components/room/bass/bda/stage1SelectionPresentation';
 
 const sub = (x, y, group = 'front', extra = {}) => ({ enabled: true, group, position: { x, y }, ...extra });
@@ -86,4 +86,28 @@ test('layout comparison and its enclosing section remain open when a layout is a
   assert.equal(state.comparison.expanded, true);
   assert.equal(state.sections.open[SECTION.LAYOUT], true);
   view.unmount();
+});
+
+test('planned starting layout owns the one outline until a different layout is explicitly selected', () => {
+  const start = { ...option(2), evidenceKey: 'start', isCurrent: true, planned: true };
+  const alternative = { ...option(4), evidenceKey: 'ranked' };
+  const list = [start, alternative, null];
+  const applied = () => false;
+  assert.equal(resolveHighlightedLayoutKey(list, null, applied), 'start');
+  assert.equal(resolveHighlightedLayoutKey(list, 'ranked', applied), 'ranked');
+  assert.equal(resolveHighlightedLayoutKey(list, 'start', applied), 'start');
+  assert.equal(resolveHighlightedLayoutKey(list, 'stale', applied), 'start');
+  assert.equal(list.filter(o => o?.evidenceKey === resolveHighlightedLayoutKey(list, null, applied)).length, 1);
+  assert.equal(resolveHighlightedLayoutKey([alternative], null, applied), null);
+});
+
+test('an installed starting layout or matching applied card retains the outline on reopen', () => {
+  const installed = { ...option(2), evidenceKey: 'installed' };
+  const other = { ...option(4), evidenceKey: 'alternative' };
+  const list = [installed, other];
+  const applied = o => o === installed;
+  assert.equal(resolveHighlightedLayoutKey(list, null, applied), 'installed');
+  assert.equal(resolveHighlightedLayoutKey(list, 'alternative', applied), 'alternative');
+  assert.equal(resolveHighlightedLayoutKey(list, 'installed', applied), 'installed');
+  assert.equal(resolveHighlightedLayoutKey([other, {...installed, ready:false}], 'installed', applied), null);
 });

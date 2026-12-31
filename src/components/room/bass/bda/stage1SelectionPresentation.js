@@ -58,3 +58,13 @@ export function resolveSelectionSummary({ live, kept, signature, discovering }) 
   if (!retained) return null;
   return { state: discovering ? SELECTION_STATE.REASSESSING : SELECTION_STATE.REASSESS, snapshot: retained };
 }
+
+/** The outline is view state, not confirmation or acoustic rank. A planned
+ * starting layout is just as eligible for the default highlight as an installed
+ * one. Never mark an arbitrary recommendation as selected. */
+export function resolveHighlightedLayoutKey(options, selectedKey, isApplied) {
+  const ready = (options || []).filter(option => option?.ready && option.evidenceKey);
+  return (ready.find(option => option.evidenceKey === selectedKey)
+    || ready.find(option => option.isCurrent)
+    || ready.find(isApplied))?.evidenceKey ?? null;
+}
