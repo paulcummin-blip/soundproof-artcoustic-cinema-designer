@@ -241,8 +241,8 @@ test("the preference module reads acoustic evidence only: no output level, produ
 });
 test("the card distinguishes a clear acoustic benefit without crowning equivalent layouts", () => {
   const cases = [
-    [reference(), null],
-    [set(option(2, qual(3, 3, 5.5), "recommended"), option(4, qual(2.9, 0.9, 5.4), "recommended")), 4],
+    [set(option(2, qual(2.47, 0.82, 3.58), "recommended"), option(4, qual(2.47, 0.82, 3.58), "recommended")), [2, 4]],
+    [set(option(2, qual(3, 3, 5.5), "recommended"), option(4, qual(2.9, 0.9, 5.4), "recommended")), [4]],
     [set(option(1, qual(2, 2, 2), "recommended")), null],
     [set(option(2, qual(8, 8, 8, fail("P19", "rsp", 8, 60)), "recommended")), null],
   ];
@@ -252,13 +252,13 @@ test("the card distinguishes a clear acoustic benefit without crowning equivalen
       seatingPositions: [{ id: "a", x: 2, y: 3, priority: "primary" }],
       rspPosition: { x: 2.25, y: 3 }, subwooferInstances: [],
     }));
-    const marked = () => view.root.findAll(n => n.type === "div" && n.props["data-stage1-acoustic-distinction"] === "Best acoustic performance");
-    assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), preferred == null ? [] : [preferred]);
-    const other = view.root.findAll(n => n.type === "div" && n.props["data-stage1-card-quantity"] != null).find(n => n.props["data-stage1-card-quantity"] !== preferred);
+    const marked = () => view.root.findAll(n => n.type === "div" && n.props["data-stage1-acoustic-distinction"] === "Recommended placement");
+    assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), preferred || []);
+    const other = view.root.findAll(n => n.type === "div" && n.props["data-stage1-card-quantity"] != null).find(n => !preferred?.includes(n.props["data-stage1-card-quantity"]));
     if (other) {
       const select = other.findAll(n => n.type === "button" && n.children.includes("Select layout"))[0];
       if (select && !select.props.disabled) Renderer.act(() => select.props.onClick());
-      assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), preferred == null ? [] : [preferred]);
+      assert.deepEqual(marked().map(n => n.props["data-stage1-card-quantity"]), preferred || []);
     }
     view.unmount();
   }

@@ -50,9 +50,12 @@ test('fixed tiered replay: stronger occupied-seat foundation wins despite the ol
   assert.deepEqual(bestAcousticLayoutKeys([a, b]), [a.evidenceKey]);
 });
 
-test('single-row replay: four still wins where the occupied-seat evidence supports it', () => {
+test('single-row replay: the RSP qualification remains visible while the seat safeguards decide the order', () => {
   const [{ o: two }, { o: four }] = replay(front);
-  assert.deepEqual(bestAcousticLayoutKeys([two, four]), [four.evidenceKey]);
+  assert.equal(two.recommendation.status, 'not_recommended');
+  assert.equal(four.recommendation.status, 'recommended');
+  assert.ok(four.recommendation.evidence.p20.secondary.worstDb - two.recommendation.evidence.p20.secondary.worstDb > 2);
+  assert.deepEqual(bestAcousticLayoutKeys([two, four]), [two.evidenceKey]);
 });
 
 test('P19-only qualification failure is disclosed but is not a placement veto', () => {
@@ -76,6 +79,10 @@ test('Test Cinema A: demonstrated tuning improves measured response without assu
   assert.equal(tuned.electronic.localOutput.passed, true);
   assert.ok(tuned.qualification.responseQuality.primary.worstDb < neutral.qualification.responseQuality.primary.worstDb);
   assert.ok(tuned.preliminaryAcoustics.primary.some(e => e.seatId) && tuned.electronic.retention.lowBandDb > -3);
+  const input = { roomDims, seatingPositions };
+  const two = evaluateCandidate({ id: 'qa-a-two', familyId: 'C_FRONT_PAIR', sources: pair(.23, 0) }, context, options);
+  const cards = [[two, 2], [tuned, 4]].map(([f, quantity]) => buildStage1Option(f, quantity, 'practical', context.fingerprint, input, { recommendationStatus: 'recommended' }));
+  assert.deepEqual(bestAcousticLayoutKeys(cards), [cards[1].evidenceKey]);
   const restored = evaluateCandidate(tuned, context, { pointsPerOctave: 32, savedPreliminaryEvidence: true });
   const settings = tuningFromElectronic(tuned.electronic, 4);
   const subsForSimulation = candidate.sources.map((s, i) => ({ id: `${i}`, ...context.installation.centre(s), tuning: settings[i] }));

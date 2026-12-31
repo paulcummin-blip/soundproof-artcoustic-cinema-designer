@@ -27,7 +27,7 @@ test("the reported example: the four-sub arrangement is Best Available, one-sub 
   ]);
   assert.deepEqual(tiers(os), ["less_suitable", "less_suitable", "best_available"]);
   assert.equal(showChallengingRoomAdvisory(os), true);
-  assert.match(buildRankingText(os[2].recommendation), /Highest acoustic ranking among the arrangements shown: RSP\/Primary ±2 dB, Secondary ±12 dB\. The acoustic criteria are not met\./);
+  assert.match(buildRankingText(os[2].recommendation), /Highest-ranked preliminary placement.*occupied seats\. The acoustic criteria are not met\./);
   assert.equal(buildRankingText(os[0].recommendation), "");
 });
 

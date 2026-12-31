@@ -26,10 +26,11 @@ export function protectsPlacementSeats(baseline, candidate) {
   if (difference(a.p20.primary.worstDb, b.p20.primary.worstDb, primaryLimit) ||
       difference(a.responseQuality.primary.worstDb, b.responseQuality.primary.worstDb, primaryLimit) ||
       difference(a.p20.secondary?.worstDb, b.p20.secondary?.worstDb, material)) return false;
-  // Existing equal-count useful-output comparison. Different cabinet counts
-  // are not a capability claim; electronic output gates are unchanged.
+  // Preserve the existing equal-count output margin, now measured at occupied
+  // seats rather than the RSP. The saved electronics and output gates are unchanged.
+  const output = item => item.preliminaryAcoustics?.usefulOutputDb ?? item.screening?.efficiencyIndicator;
   return (baseline.quantity ?? baseline.sources?.length) !== (candidate.quantity ?? candidate.sources?.length) ||
-    !difference(candidate.screening?.efficiencyIndicator, baseline.screening?.efficiencyIndicator, material);
+    !difference(output(candidate), output(baseline), material);
 }
 
 export function comparableCancellations(a, b) {
@@ -113,11 +114,19 @@ export function chooseSeatLedPlacement(baseline, comparable) {
   return preferPracticalCancellation(first, options);
 }
 
-// One order for preliminary recommendation summaries and cards. The former
-// numeric order remains the safeguard anchor, not the recommendation itself.
+// The protection baseline is the best existing seat consistency, not an
+// RSP-led composite. Historical evidence without individual response quality
+// keeps its established order until comparable seat evidence is available.
 export function orderPreliminaryLayouts(items) {
   const remaining = items.map(item => ({ item, score: bestAvailableScore(qualification(item)) }))
-    .filter(x => x.score).sort((a, b) => Number(meetsSeatingCriteria(b.item)) - Number(meetsSeatingCriteria(a.item)) || compareBestAvailable(a.score, b.score));
+    .filter(x => x.score).sort((a, b) => {
+      const qualified = Number(meetsSeatingCriteria(b.item)) - Number(meetsSeatingCriteria(a.item));
+      if (qualified) return qualified;
+      if ([a, b].every(x => Number.isFinite(seatLedMeasures(x.item)[0]))) {
+        return a.score.primary - b.score.primary || a.score.secondary - b.score.secondary || compareSeatLed(a.item, b.item);
+      }
+      return compareBestAvailable(a.score, b.score);
+    });
   const result = [];
   while (remaining.length) {
     const baseline = remaining[0].item;
