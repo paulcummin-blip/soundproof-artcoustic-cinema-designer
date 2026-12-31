@@ -524,7 +524,7 @@ export default function Stage1LayoutCards({
       )}
 
       {status === "complete" && projectId === "6b362fcaefc716b3e97a202a" &&
-        typeof window !== "undefined" && new URLSearchParams(window.location.search).get("base44_data_env") === "dev" &&
+        typeof window !== "undefined" && window.location.hostname.startsWith("preview-sandbox--") && new URLSearchParams(window.location.search).get("project") === projectId &&
         <div data-uat07b-temporary-readonly="true">
           <p>UAT07B ROOM {JSON.stringify(basePreviews?.comparisonContext?.roomDims)}</p>
           <p>UAT07B RSP {JSON.stringify(basePreviews?.comparisonContext?.rspPosition)}</p>
