@@ -64,8 +64,8 @@ function stateOf(option) {
 function noteFor(row, recommendation) {
   if (row.status === "fail") return "";
   if (row.id === "rsp" && row.status === "pass" && row.detail) {
-    const graded = Math.floor(Number(recommendation?.evidence?.p19?.deviationDb));
-    return `Meets RP22 Level 1 (graded ±${graded} dB)`;
+    const graded = roundDb(recommendation?.evidence?.p19?.deviationDb);
+    return `Meets Sound Proof Level 1 (graded ±${graded} dB)`;
   }
   return "";
 }

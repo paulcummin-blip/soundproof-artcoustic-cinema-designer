@@ -86,13 +86,13 @@ export function runBassAuthoritativeAssessmentFixtures() {
   // Floor-based grading: Math.floor(raw) determines the level.
   // 2.9 → floor=2 → L4, 3.9 → floor=3 → L3, 4.9 → floor=4 → L2, 5.9 → floor=5 → L1.
   check("6a. P19 2.9 dB deviation floors to 2 → L4", Math.abs(belowThreeDbP19.p19.variationDbRaw - 2.9) < 1e-9 && Math.abs(belowThreeDbP19.p19.displayVariationDb - 2.9) < 1e-9 && belowThreeDbP19.p19.level === 4);
-  check("6b. P19 3 dB deviation is ±3 dB L3", threeDbP19.p19.variationDbRaw === 3 && threeDbP19.p19.displayVariationDb === 3 && threeDbP19.p19.level === 3);
+  check("6b. P19 3 dB deviation is ±3 dB L4", threeDbP19.p19.variationDbRaw === 3 && threeDbP19.p19.displayVariationDb === 3 && threeDbP19.p19.level === 4);
   check("6c. P19 3.9 dB deviation floors to 3 → L3", Math.abs(belowFourDbP19.p19.variationDbRaw - 3.9) < 1e-9 && Math.abs(belowFourDbP19.p19.displayVariationDb - 3.9) < 1e-9 && belowFourDbP19.p19.level === 3);
-  check("6d. P19 4 dB deviation is ±4 dB L2", fourDbP19.p19.variationDbRaw === 4 && fourDbP19.p19.displayVariationDb === 4 && fourDbP19.p19.level === 2);
+  check("6d. P19 4 dB deviation is ±4 dB L3", fourDbP19.p19.variationDbRaw === 4 && fourDbP19.p19.displayVariationDb === 4 && fourDbP19.p19.level === 3);
   check("6e. P19 4.9 dB deviation floors to 4 → L2", Math.abs(belowFiveDbP19.p19.variationDbRaw - 4.9) < 1e-9 && Math.abs(belowFiveDbP19.p19.displayVariationDb - 4.9) < 1e-9 && belowFiveDbP19.p19.level === 2);
-  check("6f. P19 5 dB deviation is ±5 dB L1", fiveDbP19.p19.variationDbRaw === 5 && fiveDbP19.p19.displayVariationDb === 5 && fiveDbP19.p19.level === 1);
+  check("6f. P19 5 dB deviation is ±5 dB L2", fiveDbP19.p19.variationDbRaw === 5 && fiveDbP19.p19.displayVariationDb === 5 && fiveDbP19.p19.level === 2);
   check("6g. P19 5.9 dB deviation floors to 5 → L1", Math.abs(belowSixDbP19.p19.variationDbRaw - 5.9) < 1e-9 && Math.abs(belowSixDbP19.p19.displayVariationDb - 5.9) < 1e-9 && belowSixDbP19.p19.level === 1);
-  check("6h. P19 6 dB deviation is ±6 dB FAIL", sixDbP19.p19.variationDbRaw === 6 && sixDbP19.p19.displayVariationDb === 6 && sixDbP19.p19.level === 0);
+  check("6h. P19 6 dB deviation is ±6 dB L1", sixDbP19.p19.variationDbRaw === 6 && sixDbP19.p19.displayVariationDb === 6 && sixDbP19.p19.level === 1);
   const legacyP19BelowFail = computeP19DeviationBelowSchroeder({ freqsHz: [20, 40], splDb: [100, 111.9], targetDb: [100, 100], schroederHz: 120 });
   const legacyP19Fail = computeP19DeviationBelowSchroeder({ freqsHz: [20, 40], splDb: [100, 112], targetDb: [100, 100], schroederHz: 120 });
   check("6i. Shared P19 helper preserves direct maximum deviation", Math.abs(legacyP19BelowFail.resultDb - 11.9) < 1e-9 && legacyP19Fail.resultDb === 12 && legacyP19Fail.totalDifferenceDbRaw === 12);
@@ -102,9 +102,9 @@ export function runBassAuthoritativeAssessmentFixtures() {
   const fourDbDifference = assess(flat(100), [{ seatId: "seat-four-db", responseData: flat(96) }]);
   const belowFiveDbDifference = assess(flat(100), [{ seatId: "seat-below-five-db", responseData: flat(95.1) }]);
   const fiveDbDifference = assess(flat(100), [{ seatId: "seat-five-db", responseData: flat(95) }]);
-  check("6j. P20 4 dB difference reports ±4 dB L2", fourDbDifference.p20.worstSeat.variationDbRaw === 4 && fourDbDifference.p20.worstSeat.displayVariationDb === 4 && fourDbDifference.p20.worstSeat.level === 2);
+  check("6j. P20 4 dB difference reports ±4 dB L3", fourDbDifference.p20.worstSeat.variationDbRaw === 4 && fourDbDifference.p20.worstSeat.displayVariationDb === 4 && fourDbDifference.p20.worstSeat.level === 3);
   check("6k. P20 4.9 dB difference floors to 4 → L2", Math.abs(belowFiveDbDifference.p20.worstSeat.variationDbRaw - 4.9) < 1e-9 && Math.abs(belowFiveDbDifference.p20.worstSeat.displayVariationDb - 4.9) < 1e-9 && belowFiveDbDifference.p20.worstSeat.level === 2);
-  check("6l. P20 5 dB difference floors to 5 → L1", fiveDbDifference.p20.worstSeat.variationDbRaw === 5 && fiveDbDifference.p20.worstSeat.displayVariationDb === 5 && fiveDbDifference.p20.worstSeat.level === 1);
+  check("6l. P20 5 dB difference rounds to 5.0 → L2", fiveDbDifference.p20.worstSeat.variationDbRaw === 5 && fiveDbDifference.p20.worstSeat.displayVariationDb === 5 && fiveDbDifference.p20.worstSeat.level === 2);
 
   const severeRsp = curve([100, 100, 100, 65, 100, 100, 100, 100, 100]);
   const correctableNull = computeCorrectableP19Diagnostic({ rspPostEqCurve: severeRsp, canonicalTargetCurve: TARGET, protectedNullRegions: [{ startHz: 31, endHz: 50 }], ...BAND });

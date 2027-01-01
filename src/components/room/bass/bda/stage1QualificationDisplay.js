@@ -18,7 +18,7 @@
 // Unavailable evidence reads "Not yet assessed", never a dash.
 // ---------------------------------------------------------------------------
 
-import { gradeP19 } from "@/components/utils/rp22/bassGradingAuthority";
+import { gradeP19, roundBassDeviation } from "@/components/utils/rp22/bassGradingAuthority";
 
 export const UNABLE_TEXT = "Not yet assessed";
 
@@ -26,12 +26,12 @@ const finite = (v) => v !== null && v !== "" && v !== undefined && Number.isFini
 
 /** Whole dB, nearest. Null when the value is not available. */
 export function roundDb(value) {
-  return finite(value) ? Math.round(Math.abs(Number(value))) : null;
+  return finite(value) ? roundBassDeviation(value) : null;
 }
 
 export function formatDeviationDb(value) {
   const n = roundDb(value);
-  return n === null ? UNABLE_TEXT : `±${n} dB`;
+  return n === null ? UNABLE_TEXT : `±${n.toFixed(1)} dB`;
 }
 
 /** Largest whole-dB RSP deviation still graded RP22 P19 Level 1 or better. */
@@ -80,12 +80,8 @@ export function buildEvidenceRows(recommendation) {
         status: p19Failed ? "fail" : "pass",
         valueText: formatDeviationDb(ev.p19.deviationDb),
         hzText: hzText(ev.p19.hz).trim(),
-        limitText: `Limit ±${p19Limit} dB (RP22 P19 Level 1)`,
-        // RP22 grades P19 on whole dB rounded down: a value that displays above
-        // the limit can still meet Level 1. Say so rather than look like a miss.
-        detail: !p19Failed && roundDb(ev.p19.deviationDb) > p19Limit
-          ? `Meets RP22 P19 Level 1: RP22 grades this as ±${Math.floor(Number(ev.p19.deviationDb))} dB (rounded down)`
-          : "",
+        limitText: `Limit ±${p19Limit} dB (Sound Proof P19 Level 1)`,
+        detail: "",
       }
     : unable("rsp", "RSP from target");
   return [

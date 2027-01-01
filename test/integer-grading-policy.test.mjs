@@ -16,51 +16,29 @@ import { gradeP14Minimum, gradeP14Recommended, gradeP14ForBasis } from "@/compon
 import { ceilSplDisplayValue, formatSplDisplay } from "@/components/utils/splDisplayFormatter";
 import { resolveRp22DesignValue } from "@/components/utils/rp22/resolveRp22DesignValue";
 
-// ── LOWER-IS-BETTER FLOOR TESTS (P19 / P20) ──────────────────────────────
-
-test("P19 floor: 2.884 dB grades as 2 dB", () => {
-  assert.equal(floorBassDeviation(2.884), 2);
-  assert.equal(gradeP19(2.884), 4); // floored 2 → L4
-});
-
-test("P19 floor: 3.483 dB grades as 3 dB", () => {
-  assert.equal(floorBassDeviation(3.483), 3);
-  assert.equal(gradeP19(3.483), 3); // floored 3 → L3
-});
-
-test("P19 floor: 4.954 dB grades as 4 dB", () => {
-  assert.equal(floorBassDeviation(4.954), 4);
-  assert.equal(gradeP19(4.954), 2); // floored 4 → L2
-});
-
-test("P19 floor: 5.000 dB grades as 5 dB (stays at 5 until it reaches 5.000)", () => {
-  assert.equal(floorBassDeviation(5.000), 5);
-  assert.equal(gradeP19(5.000), 1); // floored 5 → L1
-});
-
-test("P19 floor: 4.999 stays at 4 dB", () => {
-  assert.equal(floorBassDeviation(4.999), 4);
-  assert.equal(gradeP19(4.999), 2); // floored 4 → L2
-});
-
-test("P20 floor: 2.884 dB grades as 2 dB", () => {
-  assert.equal(floorBassDeviation(2.884), 2);
-  assert.equal(gradeP20(2.884), 4); // floored 2 → L4
-});
-
-test("P20 floor: 3.483 dB grades as 3 dB", () => {
-  assert.equal(floorBassDeviation(3.483), 3);
-  assert.equal(gradeP20(3.483), 3); // floored 3 → L3
-});
-
-test("P20 floor: 4.954 dB grades as 4 dB", () => {
-  assert.equal(floorBassDeviation(4.954), 4);
-  assert.equal(gradeP20(4.954), 2); // floored 4 → L2
-});
-
-test("P20 floor: 5.000 dB grades as 5 dB", () => {
-  assert.equal(floorBassDeviation(5.000), 5);
-  assert.equal(gradeP20(5.000), 1); // floored 5 → L1
+// Shared practical tenth-dB policy (positive and negative deviations).
+for (const [raw, rounded, p19, p20] of [
+  [0, 0, 4, 4], [2.998, 3, 4, 4], [3.0, 3, 4, 4],
+  [3.049, 3, 4, 4], [3.051, 3.1, 3, 3],
+  [3.998, 4, 3, 3], [4.051, 4.1, 2, 2],
+  [4.998, 5, 2, 2], [5.021928, 5, 2, 2], [5.061, 5.1, 1, 1],
+  [5.99, 6, 1, 1], [6.051, 6.1, 0, 1], [12.8, 12.8, 0, 1],
+]) {
+  test(`P19/P20: ±${raw} → ${rounded} dB, ranks ${p19}/${p20}`, () => {
+    for (const magnitude of [raw, -raw]) {
+      assert.equal(floorBassDeviation(magnitude), rounded);
+      assert.equal(gradeP19(magnitude), p19);
+      assert.equal(gradeP20(magnitude), p20);
+      assert.equal(resolveRp22DesignValue(19, magnitude), rounded);
+      assert.equal(resolveRp22DesignValue(20, magnitude), rounded);
+    }
+  });
+}
+test("Missing deviation cannot establish L4", () => {
+  for (const v of [null, undefined, "", NaN, Infinity]) {
+    assert.equal(gradeP19(v), null);
+    assert.equal(gradeP20(v), null);
+  }
 });
 
 // ── P14 / SPL CEIL TESTS (higher-is-better) ─────────────────────────────
@@ -112,18 +90,6 @@ test("formatSplDisplay ceils fractional SPL", () => {
 });
 
 // ── resolveRp22DesignValue consistency ───────────────────────────────────
-
-test("resolveRp22DesignValue floors P19 (lower-is-better)", () => {
-  assert.equal(resolveRp22DesignValue(19, 2.884), 2);
-  assert.equal(resolveRp22DesignValue(19, 4.954), 4);
-  assert.equal(resolveRp22DesignValue(19, 5.000), 5);
-});
-
-test("resolveRp22DesignValue floors P20 (lower-is-better)", () => {
-  assert.equal(resolveRp22DesignValue(20, 2.884), 2);
-  assert.equal(resolveRp22DesignValue(20, 4.954), 4);
-  assert.equal(resolveRp22DesignValue(20, 5.000), 5);
-});
 
 test("resolveRp22DesignValue floors P18 Hz (lower-is-better)", () => {
   assert.equal(resolveRp22DesignValue(18, 22.884), 22);
