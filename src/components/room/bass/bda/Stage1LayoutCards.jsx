@@ -188,7 +188,7 @@ function Stage1Card({
       <div className="min-h-8 text-[12px] leading-4 text-muted-foreground" data-stage1-placement-label="true">
         {placementLabel || layoutPlacementLabel(option.familyLabel, option, roomDims)}
       </div>
-      {reserveBenefitSpace && <div className="min-h-8">{copy.commercialDescription && <p data-stage1-benefit="true" className="text-[12px] leading-4 text-foreground">{copy.commercialDescription}</p>}</div>}
+      {reserveBenefitSpace && <div className="min-h-8">{copy.commercialDescription && <p data-stage1-benefit="true" className="text-[12px] font-medium leading-4 text-[color:var(--brand-green)]">{copy.commercialDescription}</p>}</div>}
       <div className="mt-2">
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} layout illustration`}
@@ -494,6 +494,9 @@ export default function Stage1LayoutCards({
           );
         })}
       </div>
+      {advice.simplerQuantity != null && <p data-stage1-simpler-opportunity="true" className="text-[12px] text-muted-foreground">
+        A simpler installation may be possible with {advice.simplerQuantity} {advice.simplerQuantity===1?'subwoofer':'subwoofers'}, depending on the chosen models' output and bass extension.
+      </p>}
       {!discovering && !waiting && selectedOption?.ready && (modelCounts.front||modelCounts.rear) ? (
         <div className="rounded-xl border border-border bg-card p-4 space-y-4" data-integrated-subwoofer-models="true">
           <div>
@@ -535,7 +538,7 @@ export default function Stage1LayoutCards({
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
           <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} comparisonTable>
-            {advice.message && !advice.cards.size && <p data-stage1-placement-advice="true" className="text-[12px] text-muted-foreground">{advice.message}</p>}
+            {advice.message && <p data-stage1-placement-advice="true" className="text-[12px] text-muted-foreground">{advice.message}</p>}
             {orderedOptions.some(o=>advice.cards.get(o?.evidenceKey)?.description||o?.comparisonCentres?.length) && (
               <section data-stage1-placement-evidence="true" className="space-y-2 text-[12px] text-muted-foreground">
                 <h5 className="font-medium text-foreground">Placement comparison</h5>

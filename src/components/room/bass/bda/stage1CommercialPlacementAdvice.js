@@ -1,4 +1,4 @@
-// UAT-11/11A: presentation only. Read the existing full-precision placement
+// UAT-11C: presentation only. Read the existing full-precision placement
 // evidence and materiality authorities. Never write a new rank, qualification,
 // score, selected layout, source position, tuning or installed product.
 import { bestAvailableScore } from '../stage1/stage1AcousticQualification';
@@ -204,9 +204,8 @@ const comparativeBenefit = ({gain,observedGain,concern}) => {
 };
 
 // UAT-11B: a separate commercial sentence, earned by the existing comparison.
-// The detailed technical description and every qualification/endorsement
-// decision are unchanged. Where a limitation or material trade-off prevents
-// an unambiguous benefit, omit the commercial sentence.
+// The detailed technical evidence and every engineering qualification remain
+// unchanged. The preferred card gets one commercial sentence.
 const commercialBenefitText={
   primaryResponse:'Smoother bass at Primary seats.',
   primary:'More consistent bass at Primary seats.',
@@ -235,25 +234,25 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
   // the existing seat-led authority. Never change the qualification itself.
   const pool=suitable.length?suitable:ranked;
   const comparisons=new Map(current?list.filter(o=>o!==current).map(o=>[o.evidenceKey,compare(current,o)]):[]);
+  // One commercial preference, not a new engineering rank. Move only for an
+  // unambiguous material gain, not a qualification-boundary crossing alone.
+  // The existing eligible/ranked order still governs which alternative wins.
   let leader=pool[0];
-  if(current&&pool.includes(current)) {
-    leader=pool.find(o=>o!==current&&comparisons.get(o.evidenceKey)?.gain&&!comparisons.get(o.evidenceKey)?.concern)||current;
+  if(current) {
+    leader=pool.find(o=>{
+      const c=comparisons.get(o.evidenceKey);
+      return o!==current && c?.gain && c.gain!=='seatingTargets' && !c.concern && !c.equivalent;
+    }) || current;
+  } else if(leader) {
+    const baseline=leader;
+    leader=pool.filter(o=>o.quantity<baseline.quantity&&compare(baseline,o).equivalent)
+      .sort((a,b)=>a.quantity-b.quantity)[0] || baseline;
   }
-  const endorsed=[];
-  if(leader) {
-    endorsed.push(leader);
-    // A very close, acoustically equivalent installation may straddle a
-    // qualification target. Its actual limitations are shown independently.
-    for(const candidate of ranked) {
-      if(candidate!==leader&&endorsed.every(peer=>compare(peer,candidate).equivalent)) {
-        const againstCurrent=comparisons.get(candidate.evidenceKey);
-        if(current&&pool.includes(current)&&againstCurrent?.concern&&!againstCurrent.equivalent) continue;
-        endorsed.push(candidate);
-      }
-    }
-  }
+  const simpler=leader && ranked.filter(o=>o.quantity<leader.quantity&&compare(leader,o).equivalent)
+    .sort((a,b)=>a.quantity-b.quantity)[0];
+  const simplerQuantity=simpler?.quantity ?? null;
   for(const option of list) {
-    const approved=endorsed.includes(option);
+    const approved=option===leader;
     const relative=comparisons.get(option.evidenceKey);
     let description='', commercialDescription='';
     if(approved) {
@@ -266,7 +265,7 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
       // genuinely less favourable same-quantity alternative, never against a
       // practically equivalent card or merely because of numerical rank.
       if(option===current) {
-        const other=ranked.find(o=>o!==current&&o.quantity===current.quantity&&!endorsed.includes(o)&&
+        const other=ranked.find(o=>o!==current&&o.quantity===current.quantity&&o!==leader&&
           (comparisons.get(o.evidenceKey)?.concern||!comparisons.get(o.evidenceKey)?.gain));
         if(other) {
           const retain=compare(other,current);
@@ -284,14 +283,28 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
     } else if(relative?.observedGain) {
       description=comparativeBenefit(relative);
     }
-    // A preferred layout with known shortcomings may be the best basis to
-    // improve; never suggest that it has passed qualification or will calibrate.
+    // Every actual limitation remains visible in Detailed Acoustic Analysis,
+    // including on the layouts that do not get the commercial recommendation.
     const caution=limitation(option,previews);
-    if(approved&&caution) description=description.replace(/\.$/,'')+'; '+caution.charAt(0).toLowerCase()+caution.slice(1);
+    if(caution) description=description ? description.replace(/\.$/,'')+'; '+caution.charAt(0).toLowerCase()+caution.slice(1) : caution;
+    if(option!==current && relative && !relative.gain && !relative.concern) {
+      const reason=relative.sameInstallation ? 'Cabinet positions are within the practical 50 mm comparison; no material benefit over the starting layout is established.'
+        : 'No material benefit over the starting layout is established.';
+      description=description ? reason+' '+description : reason;
+    }
+    // The prominent card is always explicit, even when all options have
+    // limitations. Never sell a trade-off as an unqualified acoustic upgrade.
+    if(approved) {
+      if(option===current) commercialDescription=option.planned
+        ? 'Recommended — keep your planned layout.' : 'Recommended — keep your current layout.';
+      else if(relative?.gain&&!relative.concern&&commercialBenefitText[relative.gain])
+        commercialDescription='Recommended — '+commercialBenefitText[relative.gain].replace(/^./,c=>c.toLowerCase());
+      else commercialDescription='Recommended — preferred starting layout.';
+    } else commercialDescription='';
     cards.set(option.evidenceKey,{endorsed:approved,description,commercialDescription});
   }
-  const message=endorsed.length&&!suitable.length
-    ? 'Highlighted layouts are the strongest starting points; further bass optimisation is needed.'
+  const message=leader&&!eligible(leader)
+    ? 'The recommended layout is the preferred starting point; further bass optimisation is needed.'
     : '';
-  return {cards,message};
+  return {cards,message,simplerQuantity};
 }
