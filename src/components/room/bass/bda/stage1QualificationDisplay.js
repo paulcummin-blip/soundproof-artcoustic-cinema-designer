@@ -18,7 +18,7 @@
 // Unavailable evidence reads "Not yet assessed", never a dash.
 // ---------------------------------------------------------------------------
 
-import { gradeP19, roundBassDeviation } from "@/components/utils/rp22/bassGradingAuthority";
+import { gradeP19, floorBassDeviation } from "@/components/utils/rp22/bassGradingAuthority";
 
 export const UNABLE_TEXT = "Not yet assessed";
 
@@ -26,7 +26,7 @@ const finite = (v) => v !== null && v !== "" && v !== undefined && Number.isFini
 
 /** Whole dB, nearest. Null when the value is not available. */
 export function roundDb(value) {
-  return finite(value) ? roundBassDeviation(value) : null;
+  return finite(value) ? floorBassDeviation(value) : null;
 }
 
 export function formatDeviationDb(value) {

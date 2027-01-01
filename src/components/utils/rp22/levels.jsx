@@ -3,7 +3,7 @@
  * Returns {level: string, ok: boolean}
  */
 
-import { formatP19Display } from "./resolveRp22DesignValue";
+import { formatP19Display, formatP19P20DeviationText } from "./resolveRp22DesignValue";
 import {
   floorBassDeviation,
   gradeP19,
@@ -85,16 +85,6 @@ export function levelP17_wsFR(dB) {
   return { level: 'L2', ok: true };
 }
 
-function directBassDeviation(dB) {
-  const numeric = Number(dB);
-  return Number.isFinite(numeric) ? numeric : null;
-}
-
-function formatDirectBassDeviation(dB) {
-  const rounded = floorBassDeviation(dB);
-  return rounded == null ? '—' : rounded.toFixed(1);
-}
-
 // Backward-compatible names. Quantisation and grading live only in
 // bassGradingAuthority.js.
 export const floorP19Deviation = floorBassDeviation;
@@ -111,8 +101,7 @@ export function levelP19_lfResponse(dB) {
 }
 
 export function formatP20Deviation(dB) {
-  const direct = directBassDeviation(dB);
-  return direct == null ? '—' : `±${formatDirectBassDeviation(direct)} dB`;
+  return formatP19P20DeviationText(dB) ?? "—";
 }
 
 export function levelP20_lfConsistency(dB) {

@@ -8,7 +8,7 @@
 // deviation itself, and no surface calculates a second P20 number.
 //
 // ROUNDING — Sound Proof practical policy, not a literal RP22 requirement:
-// deviations are rounded to the nearest 0.1 dB by the shared authority.
+// absolute deviations are floored to whole dB by the shared authority.
 // Full precision remains available internally for diagnostic calculations.
 //
 // METRIC — P20 is the maximum absolute deviation between a seat's 1/3-octave
@@ -22,7 +22,6 @@
 // the P20 result.
 
 import { resolveRp22DesignValue } from "@/components/utils/rp22/resolveRp22DesignValue";
-import { roundDbValue } from "@/components/utils/splDisplayFormatter";
 import { formatSeatLabel, formatSeatPillLabel } from "@/components/utils/seatLabel";
 import { resolveSeatPriority, PRIMARY, SECONDARY } from "@/components/utils/seatPriorityAuthority";
 
@@ -34,8 +33,8 @@ export const P20_SCOPE = Object.freeze({
   SEAT: "seat",
 });
 
-// Stated on every surface that shows an exact figure beside a rounded one.
-export const P20_ROUNDING_METHOD = "nearest 0.1 dB (Sound Proof design value)";
+// Diagnostic description of the shared design-value policy.
+export const P20_ROUNDING_METHOD = "floor to whole dB (Sound Proof design value)";
 
 const seatId = (value) => String(value ?? "").trim();
 const finite = (value) => value !== null && value !== "" && Number.isFinite(Number(value));
@@ -53,7 +52,7 @@ function columnNumber(seat) {
 }
 
 /**
- * Grade text. RP22 P20 does not define Level 1, but Sound Proof grades >5.0 dB as
+ * Grade text. RP22 P20 does not define Level 1, but Sound Proof grades a whole deviation of 6 dB or above as
  * L1 (not FAIL) because P20 is not applicable at Level 1. Only level 0 (genuine
  * failure / not computed) displays as "FAIL".
  */
@@ -108,9 +107,8 @@ export function resolveP20SeatDisplay(seatResult, {
     exactDeviationDb,
     displayDeviationDb,
     // Displayed text. Every surface uses these strings — never its own rounding.
-    displayVariationText: `±${displayDeviationDb.toFixed(1)} dB`,
-    exactVariationText: `±${roundDbValue(exactDeviationDb)} dB`,
-    displayDiffersFromExact: roundDbValue(exactDeviationDb) !== displayDeviationDb,
+    displayVariationText: `±${displayDeviationDb} dB`,
+    displayDiffersFromExact: exactDeviationDb !== displayDeviationDb,
     grade: p20GradeText(seatResult?.level),
     level: seatResult?.level ?? null,
     limitingFrequencyHz,

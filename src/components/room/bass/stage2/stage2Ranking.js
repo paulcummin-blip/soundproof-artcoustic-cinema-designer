@@ -1,4 +1,4 @@
-import { roundBassDeviation } from "@/components/utils/rp22/bassGradingAuthority";
+import { floorBassDeviation } from "@/components/utils/rp22/bassGradingAuthority";
 // stage2Ranking.js
 // Strict lexicographic ranking for Stage 2 canonical finalist evaluation.
 // No blended weighted score — acoustic Primary-seat performance always
@@ -125,14 +125,14 @@ export function buildStage2RankingTuple(result, seatPriorityMap) {
   const worstPrimaryCombined = worstPrimaryCombinedLevel(primarySeats);
   const primaryL4Count = primarySeats.filter((s) => p19ForGrading(s) >= 4 && (s.p20Level || 0) >= 4).length;
   const primaryL3PlusCount = primarySeats.filter((s) => p19ForGrading(s) >= 3 && (s.p20Level || 0) >= 3).length;
-  // Tenth-dB design deviations — raw fractional deviations remain as
+  // Whole-dB design deviations — raw fractional deviations remain as
   // diagnostics on the seat summary but are NOT ranking fields. This prevents
-  // fractional raw differences from overriding tenth-dB grading authority.
+  // fractional raw differences from overriding whole-dB grading authority.
   const worstPrimaryP19Deviation = primarySeats.length
-    ? roundBassDeviation(Math.max(...primarySeats.map((s) => Math.abs(s.p19VariationDb ?? 0))))
+    ? floorBassDeviation(Math.max(...primarySeats.map((s) => Math.abs(s.p19VariationDb ?? 0))))
     : 0;
   const worstPrimaryP20Deviation = primarySeats.length
-    ? roundBassDeviation(Math.max(...primarySeats.map((s) => Math.abs(s.p20VariationDb ?? 0))))
+    ? floorBassDeviation(Math.max(...primarySeats.map((s) => Math.abs(s.p20VariationDb ?? 0))))
     : 0;
   const primaryRowVariation = rowP19Variation(primarySeats);
 
@@ -141,10 +141,10 @@ export function buildStage2RankingTuple(result, seatPriorityMap) {
   const secondaryL4Count = secondarySeats.filter((s) => p19ForGrading(s) >= 4 && (s.p20Level || 0) >= 4).length;
   const secondaryL3PlusCount = secondarySeats.filter((s) => p19ForGrading(s) >= 3 && (s.p20Level || 0) >= 3).length;
   const worstSecondaryP19Deviation = secondarySeats.length
-    ? roundBassDeviation(Math.max(...secondarySeats.map((s) => Math.abs(s.p19VariationDb ?? 0))))
+    ? floorBassDeviation(Math.max(...secondarySeats.map((s) => Math.abs(s.p19VariationDb ?? 0))))
     : 0;
   const worstSecondaryP20Deviation = secondarySeats.length
-    ? roundBassDeviation(Math.max(...secondarySeats.map((s) => Math.abs(s.p20VariationDb ?? 0))))
+    ? floorBassDeviation(Math.max(...secondarySeats.map((s) => Math.abs(s.p20VariationDb ?? 0))))
     : 0;
   const secondaryRowVariation = rowP19Variation(secondarySeats);
   const secondaryP19Fail = secondarySeats.filter((s) => s.p19Level === 0).length;

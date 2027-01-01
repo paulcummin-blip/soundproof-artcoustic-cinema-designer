@@ -387,7 +387,7 @@ export function buildCalibrationCanonical(inputs) {
   const productFp = computeProductFingerprint(i);
   const canonical = {
     product: productFp,
-    bassGradingPolicy: "tenth-db-inclusive-v1",
+    bassGradingPolicy: "whole-db-floor-inclusive-v2",
     sharedPrediction: "priority-seat-v1",
     seatPriorities: sortById((Array.isArray(i.seatingPositions) ? i.seatingPositions : []).map((seat) => ({
       id: normalizeSeat(seat).id,

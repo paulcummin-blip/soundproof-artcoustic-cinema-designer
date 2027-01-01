@@ -144,8 +144,8 @@ function buildSeatLines(paramKey, seatData, shared) {
     ? ["Measured position", "RSP (Reference Seat Position)"]
     : ["Seat", formatSeatLabel(seatData.seatId)]);
   // P20 reads its value from the canonical display authority, so the pill, the
-  // marker and this tooltip always state the same floored figure. The exact
-  // value is shown too, but explicitly labelled exact.
+  // marker and this tooltip always state the same floored figure. Raw values
+  // remain internal.
   const p20Display = paramKey === "p20"
     ? (seatData.p20Display || resolveP20SeatDisplay(seatData))
     : null;
