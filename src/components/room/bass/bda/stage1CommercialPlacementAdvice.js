@@ -243,6 +243,18 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
     let description='';
     if(approved) {
       description=relative?.gain&&!relative.concern?comparativeBenefit(relative):absoluteBenefit(option,eligible(option));
+      // The retained installation can also earn a positive, specific reason
+      // for staying put. Use the existing comparison in reverse against a
+      // genuinely less favourable same-quantity alternative, never against a
+      // practically equivalent card or merely because of numerical rank.
+      if(option===current) {
+        const other=ranked.find(o=>o!==current&&o.quantity===current.quantity&&!endorsed.includes(o)&&
+          (comparisons.get(o.evidenceKey)?.concern||!comparisons.get(o.evidenceKey)?.gain));
+        if(other) {
+          const retain=compare(other,current);
+          if(retain.gain&&!retain.concern&&retain.gain!=='seatingTargets') description=comparativeBenefit(retain);
+        }
+      }
       if(relative?.concern&&!relative.equivalent) description=relative.observedGain?comparativeBenefit(relative):
         absoluteBenefit(option,eligible(option)).replace(/\.$/,'')+', '+relative.concern+'.';
     } else if(relative?.observedGain) {
