@@ -230,8 +230,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   const [showRsp, setShowRsp] = useState(true);
   const [showRealSeatOverlays, setShowRealSeatOverlays] = useState(false);
   const [curveVisibility, setCurveVisibility] = useState(DEFAULT_BASS_CURVE_VISIBILITY);
-  // Response Curves display mode: "room" (live room-only, the default) or
-  // "calculated" (authoritative layers, chosen in Graph Options). The engine
+  // Completed results default to the calculated response. The engine
   // locks to "room" while the calculated result is stale. Presentation only.
   const [curveDisplayMode, setCurveDisplayMode] = useState("calculated");
   const [technicalMode, setTechnicalMode] = useState(false);
@@ -582,7 +581,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
     return multiSeriesForGraph.filter((series) => series.kind === "raw");
   }, [roomPreviewActive, roomPreviewExclusive, placementPreviewGraphSeries, multiSeriesForGraph]);
 
-  // Default Room Response: the product-independent curve at a nominal level
+  // Live Room Response: the product-independent curve at a nominal level
   // (one constant display offset, no extra smoothing) with a range that holds
   // the whole response. Presentation only.
   const roomDisplay = useMemo(() => buildRoomResponseDisplay(roomOnlySeries), [roomOnlySeries]);
@@ -753,9 +752,9 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   const graphPresentation = useMemo(() => buildBassPresentation({
     view: presentationView, selectedSeatIds, allSeats: isAllSeatsSelected,
     compare: compareCalibration, series: multiSeriesForGraph, rspSeries: rspReferenceSeries,
-    markers: rp22GraphMarkers, p14: p14PresentationData, finalResponse: finalBassResponse,
+    markers: rp22GraphMarkers, p14: p14PresentationData, p14Headroom: parameterFocus?.metric === "p14" ? parameterFocus.explanation?.lines?.find(line => line.startsWith("Headroom:")) : null,
   }), [presentationView, selectedSeatIds, isAllSeatsSelected, compareCalibration, multiSeriesForGraph,
-    rspReferenceSeries, rp22GraphMarkers, p14PresentationData, finalBassResponse]);
+    rspReferenceSeries, rp22GraphMarkers, p14PresentationData, parameterFocus]);
   const effectiveVisibleSeries = effectiveCurveMode === "room"
     ? roomDisplay.series
     : technicalMode ? visibleMultiSeries : graphPresentation.series;
@@ -1168,6 +1167,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
               onCurveVisibilityChange={(visibility) => { setTechnicalMode(true); setCurveVisibility(visibility); }}
               layerAvailability={layerAvailability}
               markers={calculatedAvailable ? rp22GraphMarkers : null}
+              wholeFrequencies={true}
             />
             {calculatedAvailable && (
               <div className="mt-3 space-y-2">

@@ -29,6 +29,7 @@ export default function ResponseCurvesPanel({
   onCurveVisibilityChange,
   layerAvailability,
   markers = null,
+  wholeFrequencies = false,
 }) {
   const segmentStyle = (active, enabled) => ({
     flex: 1,
@@ -86,7 +87,7 @@ export default function ResponseCurvesPanel({
           />
           {markers ? (
             <div style={{ marginTop: 6 }}>
-              <Rp22GraphMarkerKey markers={markers} />
+              <Rp22GraphMarkerKey markers={markers} wholeFrequencies={wholeFrequencies} />
             </div>
           ) : null}
         </div>

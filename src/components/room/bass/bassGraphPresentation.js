@@ -23,7 +23,7 @@ export function bassGraphPositionLabel(ids, all) {
   return formatSeatLabel(ids[0]).replace(/\s*-\s*/g, " · ");
 }
 export function buildBassPresentation({ view, selectedSeatIds = [], allSeats = false,
-  compare = false, series = [], rspSeries = [], markers = {}, p14 = {}, finalResponse = null }) {
+  compare = false, series = [], rspSeries = [], markers = {}, p14 = {}, p14Headroom = null }) {
   const metric = resolveBassGraphView(view);
   const selection = bassGraphPositionLabel(selectedSeatIds, allSeats);
   const realIds = selectedSeatIds.filter(id => id !== "rsp");
@@ -83,6 +83,7 @@ export function buildBassPresentation({ view, selectedSeatIds = [], allSeats = f
     if (maximum) plot.push(present(maximum, "Usable in-room maximum", "#B45309", "3 4", 2.5));
     if (finite(p14.targetDb)) summary.push("Required output: " + formatSplDisplay(p14.targetDb) + " (integrated)");
     if (finite(p14.availableCapability)) summary.push("Available capability: " + formatSplDisplay(p14.availableCapability) + " (integrated)");
+    if (p14Headroom) summary.push(p14Headroom);
     if (!maximum) summary.push("Maximum output curve unavailable.");
     description = "Compare available system output with the predicted response and house target. The P14 output requirement is an integrated C-weighted level, not an SPL threshold at each frequency.";
   } else {

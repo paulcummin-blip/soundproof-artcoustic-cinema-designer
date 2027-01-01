@@ -21,7 +21,7 @@ const MarkerItem = ({ color, dash, children }) => (
   </div>
 );
 
-export default function Rp22GraphMarkerKey({ markers }) {
+export default function Rp22GraphMarkerKey({ markers, wholeFrequencies = false }) {
   const hasP18 = finite(markers?.p18FrequencyHz);
   const hasBand = finite(markers?.p19StartHz) && finite(markers?.p19EndHz);
   const hasP19Worst = finite(markers?.p19WorstFrequencyHz);
@@ -54,7 +54,7 @@ export default function Rp22GraphMarkerKey({ markers }) {
         return (
           <>
             <MarkerItem color="#2563EB" dash="5 4">
-              {p18Label.short}
+              {wholeFrequencies ? p18Label.short.replace(/(\d+)\.\d+(?= Hz)/g, "$1") : p18Label.short}
             </MarkerItem>
             {p18Label.detail && (
               <span style={{ color: "#64748B" }}>

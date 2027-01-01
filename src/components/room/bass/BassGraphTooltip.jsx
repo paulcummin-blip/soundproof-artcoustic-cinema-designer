@@ -42,6 +42,7 @@
 //   inventing values.
 
 import React from "react";
+import { resolveRp22DesignValue } from "@/components/utils/rp22/resolveRp22DesignValue";
 import { resolveTooltipCurveAuthority } from "./bassTooltipCurveAuthority";
 import { useEngineeringMode } from "@/components/state/useEngineeringMode";
 import { bassSmoothingLabel } from "./bassGraphSmoothing";
@@ -189,7 +190,9 @@ export default function BassGraphTooltip({
   // Residual statement: a sub-1 dB residual is not a fault and is never shown
   // as a decimal deviation. 1 dB or more is stated in whole-number dB.
   const residualStatement = isFinite(diffFromTarget)
-    ? formatResidualStatement(diffFromTarget)
+    ? (presentationMode && Math.abs(diffFromTarget) >= 1
+      ? (diffFromTarget < 0 ? "Below target " : "Above target ") + resolveRp22DesignValue(19, Math.abs(diffFromTarget)) + " dB"
+      : formatResidualStatement(diffFromTarget))
     : null;
   const residualColor = aboveTarget === null || residualStatement === "No meaningful deviation"
     ? COLORS.grey
