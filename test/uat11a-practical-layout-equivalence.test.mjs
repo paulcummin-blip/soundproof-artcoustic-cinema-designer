@@ -130,6 +130,7 @@ test('actual seven-seat reconstruction: exact 0/10/30/50 mm responses, graphs an
   assert.equal(previews.previews.length,2);
   const expected=mm<=10?['start','four']:['start'];
   const r=renderCheck(options,expected,{previews});
+  if(mm===50) assert.match(r.cards.get('start').description,/Less pronounced upper-bass cancellations predicted at Primary seats/);
   console.log('ACTUAL seven-seat',mm+'mm',JSON.stringify({before:metrics(initial),after:metrics(b),endorsed:marked(r),copy:[...r.cards.values()],message:r.message}));
  }
 });
