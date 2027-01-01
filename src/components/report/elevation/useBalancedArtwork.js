@@ -1,5 +1,5 @@
 import { createContext, useEffect, useRef, useState } from 'react';
-import { artworkMmPerPixel, getBalancedArtwork } from './balancedArtwork.js';
+import { artworkView, getBalancedArtwork } from './balancedArtwork.js';
 
 // The proof keeps the original A and other historical candidates available.
 export const OriginalArtworkProofContext = createContext(false);
@@ -16,12 +16,12 @@ export function useBalancedArtwork(key, enabled, width, height) {
     let root = image.ownerSVGElement;
     while (root?.ownerSVGElement) root = root.ownerSVGElement;
     const prepare = () => {
-      const mm = artworkMmPerPixel(image);
-      if (!(mm > 0)) return;
-      const scale = mm.toFixed(6);
+      const view = artworkView(image, key);
+      if (!(view?.mmPerPx > 0)) return;
+      const scale = view.mmPerPx.toFixed(6);
       if (scale === previous) return;
       previous = scale;
-      getBalancedArtwork(key, mm).then(href => {
+      getBalancedArtwork(key, view).then(href => {
         if (active && previous === scale) setRendered({ key, href });
       }).catch(error => {
         if (active) console.warn('Balanced artwork unavailable:', key, error.message);

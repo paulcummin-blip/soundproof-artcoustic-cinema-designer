@@ -12,14 +12,39 @@ export const WHITE_PAGE_KNOCKOUT = [
 const affected = new Set(['q43','q45','q63','q85','evolve_2_1','evolve_3_1','evolve_4_2','evolve_6_3','evolve_8_4']);
 export const usesBalancedArtwork = key => affected.has(key);
 
-/** The same reproduction scale used by the proof and appendReportPage. */
-export function artworkMmPerPixel(image, page, paper) {
-  const matrix = image.getScreenCTM();
-  if (!matrix) return 0;
-  const box = page?.getBoundingClientRect();
-  const mmPerCssPx = paper && box?.width > 0 && box?.height > 0
-    ? Math.min(paper.widthMm / box.width, paper.heightMm / box.height) : 25.4 / 96;
-  return Math.hypot(matrix.a, matrix.b) * mmPerCssPx;
+/** Measure the visible source exactly as the approved proof did: the
+ * native image fitted into the existing physical cabinet viewport. The
+ * small letterbox from a non-stretched aspect fit is part of that viewport.
+ * In particular the Q8-5's outer vertical lines must not be cropped again.
+ */
+export function artworkVisibleCrop(box, native, width, height) {
+  const scale = Math.min(width / box.width, height / box.height);
+  const halfW = width / scale / 2, halfH = height / scale / 2;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const x = Math.max(0, Math.floor(cx - halfW + 1e-8));
+  const y = Math.max(0, Math.floor(cy - halfH + 1e-8));
+  return { x, y,
+    width: Math.min(native.width, Math.ceil(cx + halfW - 1e-8)) - x,
+    height: Math.min(native.height, Math.ceil(cy + halfH - 1e-8)) - y,
+  };
+}
+
+/** The same reproduction scale used by the proof and appendReportPage.
+ * Read the authored nested SVG dimensions: print styles can temporarily
+ * override its CSS width, which the report preparation later restores.
+ */
+export function artworkView(image, key, page, paper) {
+  const viewport = image.ownerSVGElement;
+  const matrix = viewport?.parentNode?.getScreenCTM?.();
+  const { box, native } = ELEVATION_ART_AUTHORITY[key];
+  const width = Number(viewport?.getAttribute('width')), height = Number(viewport?.getAttribute('height'));
+  if (!matrix || !(width > 0 && height > 0)) return null;
+  const frame = page?.getBoundingClientRect();
+  const mmPerCssPx = paper && frame?.width > 0 && frame?.height > 0
+    ? Math.min(paper.widthMm / frame.width, paper.heightMm / frame.height) : 25.4 / 96;
+  const scale = Math.min(width / box.width, height / box.height);
+  return { crop: artworkVisibleCrop(box, native, width, height),
+    mmPerPx: Math.hypot(matrix.a, matrix.b) * scale * mmPerCssPx };
 }
 
 export function knockoutArtwork(data) {
@@ -29,19 +54,10 @@ export function knockoutArtwork(data) {
 }
 
 export function balancedArtworkPixels(original, native, crop, mmPerPx, analysis = analyseArtwork(original, native.width, crop)) {
-  const pixels = treatArtwork(original, native.width, analysis, BALANCED_ARTWORK_TREATMENT, mmPerPx);
-  // A letterbox cannot expose page pixels outside the measured cabinet crop.
-  for (let y = 0; y < native.height; y++) {
-    for (let x = 0; x < native.width; x++) {
-      if (x < crop.x || x >= crop.x + crop.width || y < crop.y || y >= crop.y + crop.height) {
-        pixels[(y * native.width + x) * 4 + 3] = 0;
-      }
-    }
-  }
-  return pixels;
+  return treatArtwork(original, native.width, analysis, BALANCED_ARTWORK_TREATMENT, mmPerPx);
 }
 
-const analyses = new Map(), outputs = new Map();
+const originals = new Map(), analyses = new Map(), outputs = new Map();
 function cached(map, key, limit, make) {
   if (map.has(key)) {
     const value = map.get(key);
@@ -57,7 +73,7 @@ function cached(map, key, limit, make) {
 const yieldPaint = () => new Promise(resolve => setTimeout(resolve, 0));
 
 async function readOriginal(key) {
-  const { href, native, box } = ELEVATION_ART_AUTHORITY[key];
+  const { href, native } = ELEVATION_ART_AUTHORITY[key];
   const image = new Image();
   image.crossOrigin = 'anonymous';
   image.src = href;
@@ -75,22 +91,27 @@ async function readOriginal(key) {
     // The proof analysed the native image after the same knockout.
     context.putImageData(raw, 0, 0);
     const original = context.getImageData(0, 0, native.width, native.height).data;
-    await yieldPaint();
-    return { original, analysis: analyseArtwork(original, native.width, box) };
+    return original;
   } finally { canvas.width = 0; canvas.height = 0; }
 }
 
 /** Same source and reproduction scale = one image however often it is placed. */
-export function getBalancedArtwork(key, mmPerPx) {
-  if (!usesBalancedArtwork(key) || !(mmPerPx > 0) || !Number.isFinite(mmPerPx)) {
+export function getBalancedArtwork(key, view) {
+  const { crop, mmPerPx } = view || {};
+  if (!usesBalancedArtwork(key) || !crop || !(mmPerPx > 0) || !Number.isFinite(mmPerPx)) {
     return Promise.reject(new Error('Unverified artwork or drawing scale'));
   }
   const scale = mmPerPx.toFixed(6); // existing proof's scale identity
-  const { native, box } = ELEVATION_ART_AUTHORITY[key];
-  return cached(outputs, key + '@' + scale, 24, async () => {
-    const { original, analysis } = await cached(analyses, key, 5, () => readOriginal(key));
+  const { native } = ELEVATION_ART_AUTHORITY[key];
+  const cropKey = key + '@' + [crop.x, crop.y, crop.width, crop.height].join('.');
+  return cached(outputs, cropKey + '@' + scale, 24, async () => {
+    const original = await cached(originals, key, 9, () => readOriginal(key));
+    const analysis = await cached(analyses, cropKey, 5, async () => {
+      await yieldPaint();
+      return analyseArtwork(original, native.width, crop);
+    });
     await yieldPaint();
-    const pixels = balancedArtworkPixels(original, native, box, mmPerPx, analysis);
+    const pixels = balancedArtworkPixels(original, native, crop, mmPerPx, analysis);
     const canvas = document.createElement('canvas');
     canvas.width = native.width; canvas.height = native.height;
     try {
@@ -115,7 +136,7 @@ export async function prepareBalancedArtworkPages(pages, paper, signal) {
     await Promise.all(images.map(async image => {
       signal?.throwIfAborted();
       const key = image.getAttribute('data-balanced-artwork');
-      const href = await getBalancedArtwork(key, artworkMmPerPixel(image, page, paper));
+      const href = await getBalancedArtwork(key, artworkView(image, key, page, paper));
       signal?.throwIfAborted();
       image.setAttribute('href', href);
       if (image.hasAttribute('xlink:href')) image.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', href);
