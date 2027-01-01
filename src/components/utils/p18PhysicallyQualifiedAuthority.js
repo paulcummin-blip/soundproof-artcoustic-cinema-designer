@@ -129,11 +129,17 @@ function findTargetRelativeF3Adjusted(curve, flatCutoffDb, validMinHz) {
     const windowEndHz = points[index].frequency * Math.pow(2, 1 / 3);
     // Require actual data spanning the local window, not a truncated peak.
     if (points.at(-1).frequency < windowEndHz) return false;
+    let supportingSample = false;
     for (let j = index; j < points.length; j++) {
-      if (points[j].frequency > windowEndHz) break;
+      if (points[j].frequency > windowEndHz) {
+        // Sparse data can still substantiate a window when the two sampled
+        // ends are above cutoff. A single high point with no support cannot.
+        return supportingSample || points[j].spl >= flatCutoffDb;
+      }
       if (points[j].spl < flatCutoffDb) return false;
+      if (j > index && points[j].frequency > points[index].frequency) supportingSample = true;
     }
-    return true;
+    return supportingSample;
   };
 
   if (points[0].spl >= flatCutoffDb && sustainedAt(0)) {

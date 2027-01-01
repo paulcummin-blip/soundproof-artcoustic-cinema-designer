@@ -169,8 +169,9 @@ function buildP14PassReturnObject(params) {
     p18Limitation: achievedP18FrequencyHz == null || achievedP18Level === 0
       ? "Canonical post-EQ extension does not achieve P18 Level 1"
       : null,
-    p18Evaluated: true,
-    p18NotEvaluatedReason: null,
+    p18Evaluated: extensionAssessment != null && !["missing-engineering-data", "preliminary-response-only"].includes(extensionAssessment.qualification),
+    p18NotEvaluatedReason: !extensionAssessment ? "missing-engineering-data"
+      : ["missing-engineering-data", "preliminary-response-only"].includes(extensionAssessment.qualification) ? extensionAssessment.qualification : null,
     requestedP18Pass,
     p18RequiredExtensionAssessment,
     requiredExtensionHz,
@@ -433,7 +434,16 @@ export function evaluateCanonicalBassAuthority({
       p20NotEvaluatedReason: assessmentBand.reason || "p18-extension-not-achieved",
       p20NotAssessable: true,
       p20NotAssessableReason: assessmentBand.reason || "p18-extension-not-achieved",
-      postEqCapabilityAssessment: null,
+      postEqCapabilityAssessment: buildPostEqBassCapabilityOutcome({
+        authority: { selectedTargetBasis: p14TargetBasis }, requestedLevel,
+        targetAnchorDb: selectedTargetDb, scalarP14: p14,
+        achievedP18Level, achievedP18FrequencyHz, p18RequiredExtensionAssessment,
+      }),
+      targetWarning: buildBassTargetWarning({
+        p14Pass: requestedP14Pass, p18Pass: requestedP18Pass,
+        p18ShortfallHz: p18RequiredExtensionAssessment?.shortfallHz ?? null,
+        p18RequiredExtensionHz: requiredExtensionHz,
+      }),
       limitation: "P18 extension not achieved — P19/P20 not evaluated",
     };
   }

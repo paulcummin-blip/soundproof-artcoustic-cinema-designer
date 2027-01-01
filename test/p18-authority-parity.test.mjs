@@ -11,6 +11,8 @@ import {
   RP22_BASS_METRIC_SCHEMA_VERSION,
 } from "../base44/shared/bassAuthorityVersion.js";
 
+import { buildCanonicalBassResult } from "../src/components/room/bass/canonicalBassResult.js";
+
 const FINGERPRINT = "cal:v5:p18-parity-fp-schema:28-metric:6";
 
 /**
@@ -27,7 +29,7 @@ function buildSnapshot({
   p20Worst = 48.5,
   realSeatCount = 2,
 } = {}) {
-  return {
+  const contract = {
     version: BASS_ANALYSIS_CONTRACT_VERSION,
     instanceAuthorityVersion: INSTANCE_AUTHORITY_VERSION,
     metricSchemaVersion: RP22_BASS_METRIC_SCHEMA_VERSION,
@@ -72,16 +74,18 @@ function buildSnapshot({
       officialP19WorstFrequencyHz: p19Worst,
       p20WorstSeatId: "seat-r2-c1",
       p20WorstFrequencyHz: p20Worst,
-      p19TargetIdentity: "practical-calibration-target",
+      p19TargetIdentity: "house-curve-target",
     },
     requestedP14TargetDb: 112,
     requestedP14Basis: "minimum",
     requestedP14Level: 2,
     requestedP18ExtensionHz: cardP18,
     metricPublication: { canonicalMetricPublicationValid: true },
-    provenance: { source: "optimiser", realSeatCount },
-    graphPayload: { postEqRspCurve: [{ frequency: 20, spl: 100 }] },
+    provenance: { source: "optimiser", realSeatCount, primarySeatIds: ["seat-r1-c1"] },
+    graphPayload: { referenceEq: [{ frequency: 20, spl: 100 }], postEqRspCurve: [{ frequency: 20, spl: 100 }] },
   };
+  contract.bassResult = buildCanonicalBassResult(contract, contract.graphPayload);
+  return contract;
 }
 
 test("PASS — all four P18 authorities agree at 27.992345 Hz → authoritative", () => {
