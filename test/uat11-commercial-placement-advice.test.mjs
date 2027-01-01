@@ -130,3 +130,53 @@ test('physical Cinema A reconstructed evidence: honest advice and actual rendera
   console.log('Cinema A reconstructed',JSON.stringify(options.map(o=>({quantity:o.quantity,status:o.recommendation.status,primary:o.recommendation.evidence.p20.primary.worstDb,secondary:o.recommendation.evidence.p20.secondary.worstDb,endorsement:result.cards.get(o.evidenceKey)}))));
   view.unmount();
 });
+
+test('UAT-11C: with a comparable smaller layout keep the current installation, flag a conditional simplification without a second endorsement',()=>{
+  const current=option('current-four',4,{current:true,output:0});
+  const smaller=option('smaller-two',2,{output:-5});
+  const options=[current,smaller];
+  const snapshot=JSON.stringify(options);
+  const result=advice(options,true);
+  assert.deepEqual(endorsed(result),['current-four']);
+  assert.equal(result.simplerQuantity,2,'placement comparison is not a product-specific output verdict');
+  assert.equal(result.cards.get('smaller-two').commercialDescription,'');
+  let view,commits=0;
+  Renderer.act(()=>{view=Renderer.create(React.createElement(Cards,{
+    status:'complete',options,roomDims,seatingPositions,rspPosition,subwooferInstances:[],
+    frontSubsCfg:{model:'SUB2-12'},rearSubsCfg:{model:'SUB3-12'},stage1Fingerprint:'fixed',
+    projectId:'disposable-uat11c',versionId:'fixture',commitInstances:()=>{commits++}
+  }));});
+  const count=()=>view.root.findAllByProps({'data-stage1-endorsed':'true'}).length;
+  assert.equal(count(),1);
+  const note=view.root.findByProps({'data-stage1-simpler-opportunity':'true'});
+  assert.match(note.props.children.join(''),/simpler installation may be possible with 2 subwoofers.*output and bass extension/);
+  assert.equal(view.root.findAllByProps({'data-stage1-benefit':'true'}).length,1);
+  const selected=()=>view.root.findAllByProps({'data-stage1-selected':'true'}).map(c=>c.props['data-stage1-evidence-key']);
+  assert.deepEqual(selected(),['current-four']);
+  const altCard=view.root.findByProps({'data-stage1-evidence-key':'smaller-two'});
+  Renderer.act(()=>altCard.findByType('button').props.onClick());
+  assert.deepEqual(selected(),['smaller-two']);
+  assert.equal(count(),1);
+  assert.equal(commits,0,'selection and endorsement never auto-apply');
+  assert.equal(JSON.stringify(options),snapshot);
+  assert.equal(advice([current,option('worse',2,{pr:6,pc:6,depth:12})],true).simplerQuantity,null);
+  view.unmount();
+});
+
+test('UAT-11C: no starting layout, decide once; a smaller equivalent placement is a useful preliminary default',()=>{
+  const smaller=option('two',2), larger=option('four',4,{pr:2.8,pc:1.8});
+  const result=advice([larger,smaller],true);
+  assert.deepEqual(endorsed(result),['two']);
+  assert.equal(result.simplerQuantity,null);
+  assert.deepEqual(endorsed(advice([larger,option('one',1,{pr:7,pc:7})],true)),['four']);
+});
+
+test('UAT-11C: do not relocate cabinets solely for a negligible qualification boundary crossing',()=>{
+  const current=option('start',4,{current:true,qualified:false,pc:6.01});
+  const alternative=option('alt',4,{pc:6,qualified:true});
+  const result=advice([current,alternative],true);
+  assert.deepEqual(endorsed(result),['start']);
+  assert.match(result.message,/further bass optimisation is needed/);
+  assert.equal(current.recommendation.status,'not_recommended');
+  assert.equal(alternative.recommendation.status,'recommended');
+});
