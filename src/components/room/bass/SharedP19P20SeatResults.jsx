@@ -23,7 +23,6 @@ import React from "react";
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
 import BassResultDetailTooltip from "@/components/room/bass/BassResultDetailTooltip";
 import { PRIMARY } from "@/components/utils/seatPriorityAuthority";
-import { formatCoverageSummaryFromRows } from "@/components/utils/seatCoverageSummary";
 import { useGraphInteraction, setGraphInteraction, clearGraphInteraction } from "@/components/room/bass/bda/graphInteractionStore";
 import { formatSeatPillLabel } from "@/components/utils/seatLabel";
 import {
@@ -96,16 +95,13 @@ function SeatGrid({ rows, compact, paramKey, selectedSeatId, onSelectSeat, showS
   );
 }
 
-function Panel({ title, paramKey, rows, publicationVerified, stateText, compact, authoritativeSummary = null, selectedSeatId, onSelectSeat, showSeatLabel, selectedLine = null }) {
+function Panel({ title, paramKey, rows, publicationVerified, stateText, compact, selectedSeatId, onSelectSeat, showSeatLabel, selectedLine = null }) {
   const showSeats = publicationVerified && rows.length > 0;
   return (
     <div className={`rounded-lg border border-[#DCDBD6] bg-white ${compact ? "p-2" : "p-3"}`}>
       <div className={`mb-1 font-semibold text-[#213428] ${compact ? "text-[10px]" : "text-[11px]"}`}>{title}</div>
       {showSeats ? (
         <>
-          {!compact && (
-            <div className="mb-1.5 text-[10px] font-medium text-[#625143]">{authoritativeSummary || formatCoverageSummaryFromRows(rows)}</div>
-          )}
           {/* A selected seat is labelled as a selection — never presented as
               the worst seat. */}
           {selectedLine && (
