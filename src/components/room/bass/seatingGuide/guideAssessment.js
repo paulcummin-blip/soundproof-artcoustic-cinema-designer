@@ -17,8 +17,13 @@ export function guideDepth(shortfall) {
 // Use the shared cancellation rule for risk. Keep the original smoothed
 // spectrum for the Guide's ancillary consistency comparison.
 export const CONSISTENCY_SAMPLE_STEP = 4;
+// The frequency-axis builder appends the exact upper endpoint, even when it
+// falls between logarithmic samples. Retain it when selecting the Layout axis.
+export function cancellationAssessmentCurve(curve, stride) {
+  return stride === 1 ? curve : curve.filter((_, i) => i % stride === 0 || i === curve.length - 1);
+}
 export function assessCurve(curve, reference, includeFocusSamples = false, cancellationStride = 1) {
-  const comparable = cancellationStride === 1 ? curve : curve.filter((_, i) => i % cancellationStride === 0);
+  const comparable = cancellationAssessmentCurve(curve, cancellationStride);
   const scores = assessCancellation(comparable, reference);
   if (!includeFocusSamples) return scores;
   const focusSamples = [];

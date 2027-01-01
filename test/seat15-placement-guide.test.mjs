@@ -4,7 +4,8 @@ import {buildPlacementGuideCatalog,resolvePlacementGuide,GUIDE_PLANE_HEIGHT_M} f
 import {DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physics} from '../src/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot.js';
 import {guideGrid,prepareGuide} from '../src/components/room/bass/seatingGuide/guideField.js';
 import {computeNormalizedRoomTransfer} from '../src/components/room/bass/normalizedRoomTransferEngine.js';
-import {assessCurve,driveReference} from '../src/components/room/bass/seatingGuide/guideAssessment.js';
+import {detectBroadCancellations,cancellationInBand,CANCELLATION_BANDS,PRIMARY_NULL_DEEP_DB} from '../src/components/room/bass/bda/stage1PrimaryNullMarkers.js';
+import {STAGE1_REFINEMENT_POINTS_PER_OCTAVE} from '../src/components/room/bass/stage1/stage1Constants.js';
 import {bassInputAdapter} from '../src/components/utils/subwooferInstanceMigration.js';
 import {applyPlacementPreset} from '../src/components/utils/subwooferInstanceCompatibility.js';
 
@@ -60,9 +61,19 @@ test('UAT-01 floor plan: each rear preset produces a distinct completed 20–120
   for(let i=0;i<fields.length;i++) for(let j=0;j<i;j++) assert.notDeepEqual(fields[i],fields[j]);
 });
 
-test('faster prepared guide repeats the original exact normalized transfer assessment',()=>{
+test('faster prepared guide agrees with the independent canonical Layout assessment',()=>{
   const c=buildPlacementGuideCatalog(installed,physics);const setup=JSON.parse(c.current.key);
   const listeners=[{x:1.04,y:.8,z:1.2},{x:5.05,y:4.31,z:1.2},{x:4.45,y:3.9,z:1.34},{x:7.6,y:6.25,z:1.2}];
-  const reference=computeNormalizedRoomTransfer({...setup,seatingPositions:listeners,pointsPerOctave:96,useExactPreviewBatch:false});
-  assert.deepEqual(prepareGuide(setup)(listeners),reference.seatCurves.map(c=>assessCurve(c.responseData,driveReference(setup.subsForSimulation,reference.normalizationReference.sourceCurveDb))));
+  const reference=computeNormalizedRoomTransfer({...setup,seatingPositions:listeners,pointsPerOctave:STAGE1_REFINEMENT_POINTS_PER_OCTAVE,useExactPreviewBatch:false});
+  assert.equal(reference.status,'complete');assert.equal(reference.seatCurves.length,listeners.length);
+  const actual=prepareGuide(setup)(listeners);
+  reference.seatCurves.forEach(({responseData},i)=>{
+    const events=detectBroadCancellations(responseData);
+    for(const band of ['standard','focus']){
+      const matches=events.filter(e=>cancellationInBand(e,CANCELLATION_BANDS[band]));
+      const expected=Math.max(0,...matches.map(e=>Math.min(30,9+e.depthDb-PRIMARY_NULL_DEEP_DB)));
+      assert.equal(actual[i][band]>0,expected>0);
+      assert.ok(Math.abs(actual[i][band]-expected)<1e-8);
+    }
+  });
 });
