@@ -18,6 +18,8 @@ function buildTarget(parameters, basis, selectedCandidate, p18TargetBasis) {
   const selectedP18Basis = normalizeP18TargetBasis(p18TargetBasis);
   const p18Assessment = assessP18Extension(p18Base.value, selectedP18Basis);
   const p18ResultAvailable = p18Assessment.level != null;
+  // Preserve a completed failed qualification with no numeric crossing.
+  const p18Level = p18ResultAvailable ? p18Assessment.level : p18Base.level === 0 ? 0 : null;
   // P14 level/value = USER-SELECTED target, not capability-graded.
   // The user explicitly chooses the P14 operating target (Minimum/Recommended
   // × L1–L4). That selection is authoritative. Available capability is retained
@@ -49,8 +51,8 @@ function buildTarget(parameters, basis, selectedCandidate, p18TargetBasis) {
     },
     p18: {
       ...p18Base,
-      level: p18Assessment.level,
-      passedL1: p18Assessment.level != null ? p18Assessment.level >= 1 : false,
+      level: p18Level,
+      passedL1: p18Level != null ? p18Level >= 1 : false,
       targetBasis: selectedP18Basis,
       targetBasisDetail: formatP18TargetBasisDetail(selectedP18Basis),
       designHz: p18Assessment.designHz,

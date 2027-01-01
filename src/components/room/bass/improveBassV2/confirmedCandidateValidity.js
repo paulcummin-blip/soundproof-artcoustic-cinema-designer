@@ -161,6 +161,13 @@ export function classifyCandidateAssessability(result) {
   }
   const p18 = finiteNum(result?.achievedP18Hz) ? Number(result.achievedP18Hz) : null;
   const transition = finiteNum(result?.transitionHz) ? Number(result.transitionHz) : null;
+  // A completed Method C rejection has no valid P18 lower boundary, so
+  // P19/P20 cannot be calculated. It is not a missing worker result.
+  // Incomplete product engineering stays INVALID, not a terminal rejection.
+  if (p18 == null && ["response-not-qualified", "capability-not-qualified"].includes(result?.p18Qualification)) {
+    return { assessable: false, reason: CANDIDATE_ASSESSABILITY_REASON.NO_VALID_P19_P20_ASSESSMENT_BAND,
+      achievedP18Hz: null, transitionHz: transition };
+  }
   if (p18 == null || p18 <= 0) return { assessable: true, reason: null, achievedP18Hz: p18, transitionHz: transition };
   if (transition == null || transition <= 0) return { assessable: true, reason: null, achievedP18Hz: p18, transitionHz: transition };
   if (p18 >= transition) {

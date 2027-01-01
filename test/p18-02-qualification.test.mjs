@@ -93,3 +93,26 @@ test("1/2/4 of each real model cannot get worse by adding capacity or improve by
     }
   }
 });
+
+test("completed physical failure and missing engineering remain distinct in the shared contract", async()=>{
+  const {adaptCurrentBassOptimisationResult}=await import("../src/components/room/bass/bassAnalysisAdapter.js");
+  for(const qualification of ["response-not-qualified","capability-not-qualified","missing-engineering-data"]){
+    const result=adaptCurrentBassOptimisationResult({detailedStatus:"COMPLETE",optimisationResult:{
+      selectedCandidate:{achievedP18FrequencyHz:null,p18AchievedAuthority:{qualification},requestedP14Pass:true,achievedP14Level:1,generatedFilterBank:[]},
+      achievedP18FrequencyHz:15,
+    },p18TargetBasis:"minimum"});
+    const param=result.productAnalysis.parameters.p18;
+    assert.equal(param.value,null);assert.equal(param.passedL1,false);
+    assert.equal(param.level,qualification==="missing-engineering-data"?null:0);
+    assert.equal(result.bassTargets.minimum.p18.level,param.level);
+    assert.equal(result.bassTargets.recommended.p18.level,param.level);
+  }
+});
+test("physical P18 rejection is terminal for layout recommendations, not missing worker evidence", async()=>{
+  const {classifyCandidateAssessability}=await import("../src/components/room/bass/improveBassV2/confirmedCandidateValidity.js");
+  for(const qualification of ["response-not-qualified","capability-not-qualified"]){
+    const a=classifyCandidateAssessability({requestedP14Pass:true,achievedP18Hz:null,transitionHz:120,p18Qualification:qualification});
+    assert.equal(a.assessable,false);
+  }
+  assert.equal(classifyCandidateAssessability({requestedP14Pass:true,achievedP18Hz:null,transitionHz:120,p18Qualification:"missing-engineering-data"}).assessable,true);
+});

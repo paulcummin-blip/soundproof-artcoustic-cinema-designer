@@ -576,6 +576,7 @@ export function evaluateStage2Confirmation(rawTransfer, {
     p14ShortfallDb,
     p14HeadroomDb,
     achievedP18Hz,
+    p18Qualification: authority.p18AchievedAuthority?.qualification ?? null,
     p18AchievedLevel: authority.achievedP18Level ?? canonicalResult.achievedP18Level ?? null,
     assessmentStartHz,
     assessmentEndHz,
