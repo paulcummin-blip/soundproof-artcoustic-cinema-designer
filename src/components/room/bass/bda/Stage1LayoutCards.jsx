@@ -187,7 +187,7 @@ function Stage1Card({
       <div className="min-h-8 text-[12px] leading-4 text-muted-foreground" data-stage1-placement-label="true">
         {layoutPlacementLabel(option.familyLabel, option, roomDims)}
       </div>
-      {reserveBenefitSpace && <div className="min-h-4">{copy.commercialDescription && <p data-stage1-benefit="true" className="text-[12px] leading-4 text-foreground">{copy.commercialDescription}</p>}</div>}
+      {reserveBenefitSpace && <div className="min-h-8">{copy.commercialDescription && <p data-stage1-benefit="true" className="text-[12px] leading-4 text-foreground">{copy.commercialDescription}</p>}</div>}
       <div className="mt-2">
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} layout illustration`}
@@ -531,13 +531,16 @@ export default function Stage1LayoutCards({
         <>
           <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} comparisonTable>
             {advice.message && !advice.cards.size && <p data-stage1-placement-advice="true" className="text-[12px] text-muted-foreground">{advice.message}</p>}
-            {orderedOptions.some(o=>advice.cards.get(o?.evidenceKey)?.description) && (
+            {orderedOptions.some(o=>advice.cards.get(o?.evidenceKey)?.description||o?.comparisonCentres?.length) && (
               <section data-stage1-placement-evidence="true" className="space-y-2 text-[12px] text-muted-foreground">
                 <h5 className="font-medium text-foreground">Placement comparison</h5>
-                {orderedOptions.filter(o=>advice.cards.get(o?.evidenceKey)?.description).map(o=>(
+                {orderedOptions.filter(o=>advice.cards.get(o?.evidenceKey)?.description||o?.comparisonCentres?.length).map(o=>(
                   <div key={o.evidenceKey}>
                     <div className="font-medium text-foreground">{o.isCurrent?"Starting layout · ":""}{LAYOUT_TITLES[o.quantity]} · {layoutPlacementLabel(o.familyLabel,o,roomDims)}</div>
-                    <p>{advice.cards.get(o.evidenceKey).description}</p>
+                    {advice.cards.get(o.evidenceKey)?.description && <p>{advice.cards.get(o.evidenceKey).description}</p>}
+                    {o.comparisonCentres?.length>0 && <p className="text-[11px] tabular-nums" data-stage1-placement-centres="true">
+                      Acoustic centres (X / Y / Z, mm): {o.comparisonCentres.map(c=>[c.x,c.y,c.z].map(m=>Math.round(m*1000)).join(" / ")).join(" · ")}
+                    </p>}
                   </div>
                 ))}
               </section>

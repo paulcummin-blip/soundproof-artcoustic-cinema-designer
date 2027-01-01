@@ -77,7 +77,7 @@ test('placement advice is not a final performance verdict; a failed or severe-ca
 });
 test('descriptions are based on wall geometry and comparison keeps real values and failure state without repeated warnings',()=>{
   const coords=mixed.sources.map(({xNorm,yNorm})=>({x:xNorm*5,y:yNorm*6,placement:yNorm===0?'front':'rear'}));
-  assert.equal(layoutPlacementLabel('Boundary custom',{coordinates:coords},roomDims),'Front quarters, rear corners');
+  assert.equal(layoutPlacementLabel('Boundary custom',{coordinates:coords},roomDims),'Front: ¼ width · Rear: Corners');
   const a=option('start',2,9,3,7,9,{isCurrent:true});
   a.recommendation.status='not_recommended';a.recommendation.evidence.failures=[{parameter:'P19',group:'rsp'},{parameter:'P20',group:'secondary'}];
   const b=option('best',4,2,2,3);

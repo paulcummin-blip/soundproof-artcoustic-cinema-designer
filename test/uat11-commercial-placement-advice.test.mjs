@@ -63,10 +63,20 @@ for(const [name,a,b,expected,benefit] of cases) test(name+' — existing evidenc
   assert.equal(card('start').props.style?.borderColor,expected.includes('start')?'var(--brand-green)':undefined);
   assert.equal(card('four').props.style?.borderColor,expected.includes('four')?'var(--brand-green)':undefined);
   assert.match(card('start').findByType('button').props.className,/bg-\[color:var\(--brand-green\)\]/);
-  if(benefit) assert.match(card('four').findByProps({'data-stage1-benefit':'true'}).props.children,benefit);
+  // UAT-11B: the technical benefit/qualification remains in the collapsed
+  // acoustic analysis, not on the main commercial cards.
+  if(benefit) assert.match(JSON.stringify(view.root.findByProps({'data-stage1-placement-evidence':'true'}).findAllByType('p').map(n=>n.props.children)),benefit);
+  for(const o of options) {
+    const c=card(o.evidenceKey), commercial=result.cards.get(o.evidenceKey)?.commercialDescription;
+    assert.equal(c.findAllByProps({'data-stage1-benefit':'true'}).length,commercial?1:0);
+    if(commercial) assert.equal(c.findByProps({'data-stage1-benefit':'true'}).props.children,commercial);
+    assert.doesNotMatch(JSON.stringify(c.findAllByProps({'data-stage1-benefit':'true'}).map(n=>n.props.children)),/cancellation|Hz|qualification|target not met|optimisation is needed/i);
+  }
+  assert.equal(view.root.findAllByProps({'data-stage1-placement-advice':'true'}).length,0);
   const json=JSON.stringify(view.toJSON());
   assert.doesNotMatch(json,/Highest-ranked placement|Best available layout|Equally suitable|Comparable acoustic performance|Could be improved/);
   assert.match(json,/Predicted placement response/);
+  assert.doesNotMatch(json,/Highlighted layouts are the strongest starting points/);
   assert.match(json,/158/);
   Renderer.act(()=>card('four').findByType('button').props.onClick());
   assert.deepEqual(selected(),['four']);

@@ -45,9 +45,14 @@ function renderCheck(options,expected,{input=context,previews,selectAlternate=fa
  assert.deepEqual(selected(),[options[0].evidenceKey]);
  for(const o of options) {
   assert.equal(card(o.evidenceKey).props.style?.borderColor,expected.includes(o.evidenceKey)?'var(--brand-green)':undefined);
-  if(r.cards.get(o.evidenceKey)?.description) assert.equal(card(o.evidenceKey).findByProps({'data-stage1-benefit':'true'}).props.children,r.cards.get(o.evidenceKey).description);
+  const copy=r.cards.get(o.evidenceKey), commercial=copy?.commercialDescription;
+  assert.equal(card(o.evidenceKey).findAllByProps({'data-stage1-benefit':'true'}).length,commercial?1:0);
+  if(commercial) assert.equal(card(o.evidenceKey).findByProps({'data-stage1-benefit':'true'}).props.children,commercial);
+  if(copy?.description) assert.ok(view.root.findByProps({'data-stage1-placement-evidence':'true'}).findAllByType('p').some(n=>n.props.children===copy.description));
+  assert.doesNotMatch(JSON.stringify(card(o.evidenceKey).findAllByProps({'data-stage1-benefit':'true'}).map(n=>n.props.children)),/cancellation|Hz|qualification|target not met|optimisation is needed/i);
  }
  assert.equal(JSON.stringify(options),original);
+ assert.doesNotMatch(JSON.stringify(view.toJSON()),/Highlighted layouts are the strongest starting points/);
  assert.doesNotMatch(JSON.stringify(view.toJSON()),/Equally suitable|Joint best|Comparable acoustic performance|Highest-ranked placement|Mathematically equivalent|Within positional tolerance/);
  if(previews) assert.ok(view.root.findAllByType('svg').length>=2);
  if(selectAlternate) {
