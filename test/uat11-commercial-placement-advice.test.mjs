@@ -41,14 +41,14 @@ const cases=[
   ['D meaningful Primary cancellation improvement',start({depth:12}),alt({depth:0}),['four'],/low-bass cancellations/],
   ['E meaningful consistency improvement',start({pc:4.5,spread:5}),alt({pc:1.5,spread:2}),['four'],/consistent bass predicted at Primary seats/],
   ['F material trade-off',start({pc:4.5}),alt({pc:1.5,pr:4.5}),['start'],/but individual Primary-seat response is less smooth/],
-  ['G all limited',start({qualified:false,depth:18}),alt({qualified:false,depth:16}),[],null],
+  ['G all limited',start({qualified:false,depth:18}),alt({qualified:false,depth:16}),['four'],/Significant low-bass cancellations remain/i],
 ];
 for(const [name,a,b,expected,benefit] of cases) test(name+' — existing evidence, rendered endorsements and exact selection',()=>{
   const options=[a,b], snapshot=JSON.stringify(options);
   const result=advice(options,true);
   assert.deepEqual(new Set(endorsed(result)),new Set(expected));
   if(benefit) assert.match(copy(result,'four'),benefit);
-  if(!expected.length) assert.match(result.message,/Significant bass cancellations remain/);
+  if(name.startsWith('G ')) {assert.match(result.message,/further bass optimisation is needed/);assert.equal(b.recommendation.status,'not_recommended');}
   assert.equal(JSON.stringify(options),snapshot,'presentation cannot alter engineering evidence');
   const props={status:'complete',options,roomDims,seatingPositions,rspPosition,subwooferInstances:[],
     frontSubsCfg:{model:'SUB2-12'},rearSubsCfg:{model:'SUB2-12'},stage1Fingerprint:'fixed',

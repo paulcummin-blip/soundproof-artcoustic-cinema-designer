@@ -1660,12 +1660,22 @@ A green outline signifies endorsement and the filled Selected button
 signifies selection. Share the outline across genuinely comparable layouts
 without adding equivalence labels; a numerical advantage alone is not a
 reason to change a good installation. Show a material benefit relative to the
-starting design and disclose meaningful trade-offs. If evidence is missing or
-no layout gives a satisfactory foundation, withhold unsupported endorsement.
+starting design and disclose meaningful trade-offs. If evidence is missing
+or stale, withhold endorsement. UAT-11A clarifies that an endorsement
+is relative placement advice, not a preliminary qualification or an RP22
+pass: when every arrangement has limitations, identify the strongest
+practical starting point and state the remaining limitation. For presentation
+only, corresponding exact acoustic centres in the same installation groups
+and within 50 mm in 3D are the same practical installation when the existing
+acoustic materiality and seat protections confirm equivalence. Larger moves
+can also be acoustically equivalent; smaller moves never hide real acoustic
+differences, newly affected seats, or output losses. This tolerance must never
+change design identity, persistence, clearance or engineering calculations.
 Preserve the arrangement count, drawings, curves, cancellation markers,
 detailed analysis and UAT-10 integrated product selection.
 
 **Enforced by** `stage1CommercialPlacementAdvice.js`, `Stage1LayoutCards.jsx`,
 `Stage1SelectionSummary.jsx`, `test/uat11-commercial-placement-advice.test.mjs`
-and `test/permanent-requirements-guard.test.mjs`. All other application
+and `test/uat11a-practical-layout-equivalence.test.mjs`,
+`test/permanent-requirements-guard.test.mjs`. All other application
 surfaces follow this standing principle; UAT-11 changes only Subwoofer Layout.

@@ -35,7 +35,7 @@ function bijection(left,right,compatible) {
 export function samePracticalInstallation(a,b) {
   const A=a?.comparisonCentres,B=b?.comparisonCentres;
   const valid=p=>p&&[p.x,p.y,p.z].every(finite)&&['front','rear'].includes(p.placement);
-  return a?.quantity===b?.quantity && a.quantity>0 &&
+  return Number.isInteger(a?.quantity) && a.quantity===b?.quantity && a.quantity>0 &&
     Array.isArray(A)&&Array.isArray(B)&&A.length===a.quantity&&B.length===b.quantity&&
     A.every(valid)&&B.every(valid)&&bijection(A,B,(p,q)=>p.placement===q.placement&&
       Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<=PRACTICAL_POSITION_TOLERANCE_M+1e-12);
@@ -48,12 +48,12 @@ export function samePracticalInstallation(a,b) {
 // differences and the existing materiality margin; require every affected seat
 // and group event to match, in both directions.
 function sameCancellationEvidence(a,b) {
-  const A=a.preliminaryAcoustics.occupied,B=b.preliminaryAcoustics.occupied;
   const valid=e=>[e.centreHz,e.widthHz,e.depthDb].every(finite)&&e.widthHz>0;
-  return A.every(valid)&&B.every(valid)&&bijection(A,B,(p,q)=>
+  const match=(A,B)=>A.every(valid)&&B.every(valid)&&bijection(A,B,(p,q)=>
     p.scope===q.scope&&String(p.seatId)===String(q.seatId)&&p.priority===q.priority&&
     Math.abs(p.centreHz-q.centreHz)<=Math.max(p.widthHz,q.widthHz)/2&&
     Math.abs(p.depthDb-q.depthDb)<material);
+  return match(a.preliminaryAcoustics.occupied,b.preliminaryAcoustics.occupied)&&match(events(a),events(b));
 }
 const severe = (o,previews) => events(o)?.some(e=>cancellationInBand(e,CANCELLATION_BANDS.standard)&&e.depthDb>=PRIMARY_NULL_SEVERE_DB) ||
   previews?.get(o.evidenceKey)?.nullMarkers?.some(m=>m.severe);
@@ -89,15 +89,16 @@ const benefitText = {
 function compare(before,after) {
   if (!hasEvidence(before)||!hasEvidence(after)) return {gain:null,concern:null,equivalent:false};
   const sameInstallation=samePracticalInstallation(before,after);
-  const matchedEvents=sameInstallation&&sameCancellationEvidence(before,after);
+  const comparableEvents=sameCancellationEvidence(before,after);
+  const matchedEvents=sameInstallation&&comparableEvents;
   const practical=comparePracticalEvidence(before.practical,after.practical,material);
   const differences=describePracticalDifferences(before.practical,after.practical,material);
   const standings=practicalStandings(practical);
   const {earned,notEarned}=judge(entry(before),entry(after));
   const safe=protectsPlacementSeats(before,after);
-  const cancellationWin=preferPracticalCancellation(before,[after])===after;
-  const focusGain=bandDepth(before,CANCELLATION_BANDS.focus)-bandDepth(after,CANCELLATION_BANDS.focus)>=material;
-  const upperGain=bandDepth(before,CANCELLATION_BANDS.upper)-bandDepth(after,CANCELLATION_BANDS.upper)>=material;
+  const cancellationWin=!matchedEvents&&preferPracticalCancellation(before,[after])===after;
+  const focusGain=!matchedEvents&&bandDepth(before,CANCELLATION_BANDS.focus)-bandDepth(after,CANCELLATION_BANDS.focus)>=material;
+  const upperGain=!matchedEvents&&bandDepth(before,CANCELLATION_BANDS.upper)-bandDepth(after,CANCELLATION_BANDS.upper)>=material;
   let gain=null;
   if(safe) {
     if(cancellationWin&&(focusGain||upperGain)) gain=focusGain?'primaryFoundation':'primaryUpper';
@@ -106,13 +107,17 @@ function compare(before,after) {
   }
   const a=seatLedMeasures(before),b=seatLedMeasures(after);
   const secondaryResponseWorse=finite(a[2])&&finite(b[2])&&b[2]-a[2]>=material;
-  const primaryCancellationWorse=[CANCELLATION_BANDS.focus,CANCELLATION_BANDS.upper]
+  const primaryCancellationWorse=!matchedEvents&&[CANCELLATION_BANDS.focus,CANCELLATION_BANDS.upper]
     .some(band=>bandDepth(after,band)-bandDepth(before,band)>=material);
   const worsens=(i,limit)=>finite(a[i])&&finite(b[i])&&b[i]-a[i]>=limit;
   const practicalConcern=standings.find(x=>x.kind==='concern');
   const newFinding=!matchedEvents&&differences?.concerns?.find(x=>x.id.startsWith('cancellation.'));
+  const newSeatEvent=after.preliminaryAcoustics.occupied.find(e=>e.scope==='seat'&&
+    !before.preliminaryAcoustics.occupied.some(p=>p.scope==='seat'&&String(p.seatId)===String(e.seatId)&&
+      Math.abs(p.centreHz-e.centreHz)<=Math.max(p.widthHz,e.widthHz)/2));
   const concernText = newFinding
     ? 'but a significant '+(newFinding.id.endsWith('foundation')?'low-bass':'upper-bass')+' cancellation is introduced'
+    : newSeatEvent ? 'but a significant cancellation is introduced at a '+(newSeatEvent.priority==='primary'?'Primary':'Secondary')+' seat'
     : practicalConcern?.side==='consistency' ? 'but low bass is less consistent across the seating area'
     : practicalConcern ? 'but the '+(practicalConcern.region==='foundation'?'low-bass':'upper-bass')+' response is less smooth'+
       (practicalConcern.side.startsWith('primary')?' at Primary seats':practicalConcern.side.startsWith('secondary')?' at Secondary seats':' across the seating area')
@@ -136,11 +141,11 @@ function compare(before,after) {
     .map(e=>[String(e.seatId),e.priority,...[CANCELLATION_BANDS.focus,CANCELLATION_BANDS.upper].map(band=>Number(cancellationInBand(e,band)))].join(':')).sort().join('|');
   const acousticEquivalent=comparableSeats&&comparableSpread&&safe&&protectsPlacementSeats(after,before)&&
     (before.quantity!==after.quantity || (finite(output(before))&&finite(output(after)))) &&
-    comparableCancellations(before,after) && !standings.length &&
+    (matchedEvents||comparableCancellations(before,after)) && !standings.length &&
     !earned && !cancellationWin && !judge(entry(after),entry(before)).earned;
   const exactPracticalMatch=signatures(before)===signatures(after)&&
     !differences?.strengths?.length&&!differences?.concerns?.length;
-  const equivalent=acousticEquivalent && (matchedEvents ||
+  const equivalent=acousticEquivalent && comparableEvents && (matchedEvents ||
     (exactPracticalMatch&&meetsSeatingCriteria(before)===meetsSeatingCriteria(after)));
   // Close placements can straddle a preliminary qualification boundary by a
   // negligible fraction. Keep the actual verdict/limitation, not a claim of
@@ -235,7 +240,7 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
     // A preferred layout with known shortcomings may be the best basis to
     // improve; never suggest that it has passed qualification or will calibrate.
     const caution=limitation(option,previews);
-    if(approved&&caution) description=description+' '+caution;
+    if(approved&&caution) description=description.replace(/\.$/,'')+'; '+caution.charAt(0).toLowerCase()+caution.slice(1);
     cards.set(option.evidenceKey,{endorsed:approved,description});
   }
   const message=endorsed.length&&!suitable.length
