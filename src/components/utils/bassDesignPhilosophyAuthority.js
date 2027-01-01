@@ -36,6 +36,7 @@
 
 import { applyBassSmoothing } from "@/components/room/bass/bassGraphSmoothing";
 import { requiredP14ExtensionHz } from "@/components/utils/p14HouseCurveNormalisation";
+import { resolveP18DesignHz } from "@/components/utils/p18ExtensionAuthority";
 import { computeResponseTargetF3, computeCapabilityTargetF3 } from "@/components/utils/p18PhysicallyQualifiedAuthority";
 
 export const BASS_DESIGN_PHILOSOPHY = Object.freeze({
@@ -130,14 +131,9 @@ export function assessP18AgainstRequiredExtension({
   const productFloorHz = Number.isFinite(Number(productCurveMinHz)) ? Number(productCurveMinHz) : null;
   const validMinHz = productFloorHz != null ? Math.max(simulationMinHz, productFloorHz) : simulationMinHz;
 
-  // P18 F3 = physically qualified operating-target F3 (Method C).
-  //
-  // response F3: lowest f where response(f) >= target(f) - 3
-  //   where target(f) = selectedP14TargetDb + artcousticHouseCurveOffsetAt(f)
-  //
-  // capability F3: lowest f where productLimit(f) >= target(f) - 3
-  //
-  // achieved P18 = max(responseF3, capabilityF3) — the more restrictive.
+  // P18 F3 (Method C): response >= selected house target - 3 dB;
+  // product capability >= selected house target + 3 dB residual headroom.
+  // Both must qualify; response-only results are diagnostic, not verified.
   const rspF3 = computeResponseTargetF3(rspPostEqCurve, targetDb, validMinHz);
   const rspBounded = rspF3.bounded === true;
   const rspExtensionHz = rspBounded ? rspF3.upperBoundHz : rspF3.f3Hz;
@@ -157,14 +153,6 @@ export function assessP18AgainstRequiredExtension({
     achievedExtensionHz = Math.max(rspExtensionHz, capExtensionHz);
     achievedExtensionBounded = rspBounded && capBounded;
     extensionUpperBoundHz = achievedExtensionBounded ? achievedExtensionHz : null;
-  } else if (rspExtensionHz != null) {
-    achievedExtensionHz = rspExtensionHz;
-    achievedExtensionBounded = rspBounded;
-    extensionUpperBoundHz = rspBounded ? rspExtensionHz : null;
-  } else if (capExtensionHz != null) {
-    achievedExtensionHz = capExtensionHz;
-    achievedExtensionBounded = capBounded;
-    extensionUpperBoundHz = capBounded ? capExtensionHz : null;
   }
 
   const seatResults = seatCurves.map((seat) => {
@@ -180,10 +168,16 @@ export function assessP18AgainstRequiredExtension({
   const worstSeatExtensionHz = validSeatExtensions.length ? Math.max(...validSeatExtensions) : null;
   const worstSeatId = seatResults.filter((seat) => isFiniteNumber(seat.extensionHz))
     .sort((a, b) => b.extensionHz - a.extensionHz)[0]?.seatId ?? null;
-  const passes = isFiniteNumber(achievedExtensionHz) && achievedExtensionHz <= requiredHz;
+  const designHz = resolveP18DesignHz(achievedExtensionHz);
+  const passes = designHz != null && designHz <= requiredHz;
   const shortfallHz = passes
     ? null
     : (isFiniteNumber(achievedExtensionHz) ? achievedExtensionHz - requiredHz : null);
+  const qualification = !activeSubs?.length ? "preliminary-response-only"
+    : rspF3.qualification === "missing-data" || capF3?.qualification === "missing-data" ? "missing-engineering-data"
+    : rspExtensionHz == null ? "response-not-qualified"
+    : capExtensionHz == null ? "capability-not-qualified"
+    : achievedExtensionBounded ? "bounded" : "crossing";
 
   return {
     selectedP14TargetDb: Number.isFinite(targetDb) ? targetDb : null,
@@ -195,6 +189,10 @@ export function assessP18AgainstRequiredExtension({
     configuredUsableLfHz: usableLfHz,
     rspExtensionHz,
     capabilityExtensionHz: capExtensionHz,
+    responseQualification: rspF3.qualification,
+    capabilityQualification: capF3?.qualification ?? "missing-data",
+    qualification,
+    designHz,
     worstSeatExtensionHz,
     worstSeatId,
     seatResults,

@@ -335,7 +335,8 @@ export function evaluateCanonicalBassAuthority({
     p14CapabilityPass: requestedP14Pass,
     conditionalOnP14: false,
     passes: requestedP18Pass,
-    failureReason: extensionShapePass === false ? "in-room-extension-shortfall" : null,
+    failureReason: extensionShapePass === false
+      ? (extensionAssessment.achievedExtensionHz == null ? extensionAssessment.qualification : "in-room-extension-shortfall") : null,
   } : null;
   const achievedP18FrequencyHz = extensionAssessment?.achievedExtensionHz ?? null;
   const independentP18Assessment = assessP18Extension(achievedP18FrequencyHz, selectedP18TargetBasis);
@@ -348,7 +349,7 @@ export function evaluateCanonicalBassAuthority({
     targetBasis: selectedP18TargetBasis,
     gradedIndependentlyFromP14: true,
     p14CapabilityPass: requestedP14Pass,
-    source: "in-room-60-200-median-sustained-extension",
+    source: "physically-qualified-operating-target-f3",
   } : null;
 
   // ── Single P19/P20 assessment-band authority ──

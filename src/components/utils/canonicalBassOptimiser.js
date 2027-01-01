@@ -547,9 +547,9 @@ function buildCanonicalCandidate({
   // correction, product envelope, post-EQ clamp, P14, P18, P19, P20, and
   // primary-seat safety. No duplicated maths — see p19BoundedRefinement.js.
   const selectedP18Basis = p18TargetBasis || p14TargetBasis;
-  const resolvedP18RequiredExtensionHz = Number.isFinite(Number(p18RequiredExtensionHz))
-    ? Number(p18RequiredExtensionHz)
-    : p18ThresholdHzForLevel(selectedP18Basis, 1);
+  // The calibration design frequency follows the selected P14 target; the
+  // separate P18 assessment must always use the selected P18 basis L1 floor.
+  const resolvedP18RequiredExtensionHz = p18ThresholdHzForLevel(selectedP18Basis, 1);
 
   // Position-aware P14/P18 capability is independent of candidate EQ: its
   // authority applies the fixed 3 dB reserve, with zero positive EQ cost.

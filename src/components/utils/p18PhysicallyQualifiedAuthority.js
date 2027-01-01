@@ -110,8 +110,8 @@ function adjustForHouseCurve(curve) {
 //   - f3Hz!=null:    actual interpolated crossing
 //   - both null:     curve never reaches cutoff (FAIL — no extension at this target)
 function findTargetRelativeF3Adjusted(curve, flatCutoffDb, validMinHz) {
-  const empty = { f3Hz: null, bounded: false, upperBoundHz: null };
-  if (!Array.isArray(curve) || curve.length === 0) return empty;
+  const empty = { f3Hz: null, bounded: false, upperBoundHz: null, qualification: "missing-data" };
+  if (!Array.isArray(curve) || curve.length === 0 || !isNum(flatCutoffDb)) return empty;
 
   const curveMinHz = curve[0].frequency;
   const floorHz = isNum(validMinHz) && validMinHz > 0
@@ -119,27 +119,34 @@ function findTargetRelativeF3Adjusted(curve, flatCutoffDb, validMinHz) {
     : curveMinHz;
 
   const points = curve.filter((p) => p.frequency >= floorHz && p.frequency <= 200 && isNum(p.spl));
-  if (!points.length) {
-    return { f3Hz: null, bounded: true, upperBoundHz: floorHz };
-  }
+  if (points.length < 2) return empty;
 
-  // Bounded: adjusted curve is still above cutoff at the lowest valid frequency.
-  if (points[0].spl >= flatCutoffDb) {
-    return { f3Hz: null, bounded: true, upperBoundHz: floorHz };
+  // The same local sustained window applies to BOTH an interpolated crossing
+  // and a result bounded by the validated data floor. A lone sample cannot
+  // establish usable extension. Never claim a frequency below the first
+  // validated sample, even if the requested floor falls between samples.
+  const sustainedAt = (index) => {
+    const windowEndHz = points[index].frequency * Math.pow(2, 1 / 3);
+    // Require actual data spanning the local window, not a truncated peak.
+    if (points.at(-1).frequency < windowEndHz) return false;
+    for (let j = index; j < points.length; j++) {
+      if (points[j].frequency > windowEndHz) break;
+      if (points[j].spl < flatCutoffDb) return false;
+    }
+    return true;
+  };
+
+  if (points[0].spl >= flatCutoffDb && sustainedAt(0)) {
+    return { f3Hz: null, bounded: true, upperBoundHz: points[0].frequency, qualification: "bounded" };
   }
 
   // Search upward for the first sustained crossing of flatCutoffDb.
   let f3Hz = null;
-  for (let index = 0; index < points.length; index++) {
-    if (points[index].spl < flatCutoffDb) continue;
-    // Local 1/3-octave sustained window: [crossing, crossing × 2^(1/3)].
-    const windowEndHz = points[index].frequency * Math.pow(2, 1 / 3);
-    let sustained = true;
-    for (let j = index; j < points.length; j++) {
-      if (points[j].frequency > windowEndHz) break;
-      if (points[j].spl < flatCutoffDb) { sustained = false; break; }
-    }
-    if (!sustained) continue;
+  for (let index = 1; index < points.length; index++) {
+    if (points[index].spl < flatCutoffDb || !sustainedAt(index)) continue;
+    // A qualifying window must start at an actual rising crossing, not
+    // partway through the rejected peak at the floor.
+    if (points[index - 1].spl >= flatCutoffDb) continue;
     // Interpolate the exact crossing from the previous point.
     const previous = points[index - 1];
     if (!previous || previous.spl >= flatCutoffDb) {
@@ -153,10 +160,10 @@ function findTargetRelativeF3Adjusted(curve, flatCutoffDb, validMinHz) {
 
   if (f3Hz == null) {
     // No crossing found — curve never reaches cutoff (FAIL).
-    return { f3Hz: null, bounded: false, upperBoundHz: null };
+    return { f3Hz: null, bounded: false, upperBoundHz: null, qualification: "no-sustained-crossing" };
   }
 
-  return { f3Hz, bounded: false, upperBoundHz: null };
+  return { f3Hz, bounded: false, upperBoundHz: null, qualification: "crossing" };
 }
 
 // ---------------------------------------------------------------------------
@@ -196,7 +203,7 @@ export function buildProductCapabilityCurve(activeSubs) {
       const modelKey = sub?.modelKey ?? sub?.model;
       const curve = getSubwooferCurve(modelKey);
       const meta = getSpeakerModelMeta(modelKey);
-      if (!Array.isArray(curve) || curve.length < 2) return null;
+      if (!Array.isArray(curve) || curve.length < 2 || curve.some((p) => !isNum(Number(p.hz)) || !isNum(Number(p.db)) || p.hz == null || p.db == null)) return null;
       const frequencies = curve.map((p) => Number(p.hz)).filter(Number.isFinite).sort((a, b) => a - b);
       const usableLfHz = Number(meta?.bassCapability?.usableLF_neg6dB);
       return {
@@ -208,7 +215,8 @@ export function buildProductCapabilityCurve(activeSubs) {
     })
     .filter(Boolean);
 
-  if (!products.length) return null;
+  // Missing engineering for even one active product is not a verified system curve.
+  if (!products.length || products.length !== (activeSubs || []).length) return null;
 
   const productLfLimits = products.map((p) => p.dataFloorHz).filter(isNum);
   const physicalLfHz = productLfLimits.length ? Math.max(...productLfLimits) : 0;
@@ -260,7 +268,7 @@ export function buildProductCapabilityCurve(activeSubs) {
 export function computeCapabilityTargetF3(activeSubs, p14TargetDb, validMinHz = null) {
   const product = buildProductCapabilityCurve(activeSubs);
   if (!product || !product.curve.length) {
-    return { f3Hz: null, bounded: false, upperBoundHz: null };
+    return { f3Hz: null, bounded: false, upperBoundHz: null, qualification: "missing-data" };
   }
   const adjusted = adjustForHouseCurve(product.curve);
   const flatCutoffDb = Number(p14TargetDb) + P18_RESIDUAL_HEADROOM_DB;
