@@ -238,6 +238,7 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
   // unambiguous material gain, not a qualification-boundary crossing alone.
   // The existing eligible/ranked order still governs which alternative wins.
   let leader=pool[0];
+  let simplerDefault=null;
   if(current) {
     leader=pool.find(o=>{
       const c=comparisons.get(o.evidenceKey);
@@ -245,21 +246,19 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
     }) || current;
   } else if(leader) {
     const baseline=leader;
-    leader=pool.filter(o=>o.quantity<baseline.quantity&&compare(baseline,o).equivalent)
-      .sort((a,b)=>a.quantity-b.quantity)[0] || baseline;
+    simplerDefault=pool.filter(o=>o.quantity<baseline.quantity&&compare(baseline,o).equivalent)
+      .sort((a,b)=>a.quantity-b.quantity)[0] || null;
+    leader=simplerDefault || baseline;
   }
   const simpler=leader && ranked.filter(o=>o.quantity<leader.quantity&&compare(leader,o).equivalent)
     .sort((a,b)=>a.quantity-b.quantity)[0];
-  const simplerQuantity=simpler?.quantity ?? null;
+  const simplerQuantity=simpler?.quantity ?? simplerDefault?.quantity ?? null;
   for(const option of list) {
     const approved=option===leader;
     const relative=comparisons.get(option.evidenceKey);
     let description='', commercialDescription='';
     if(approved) {
       description=relative?.gain&&!relative.concern?comparativeBenefit(relative):absoluteBenefit(option,eligible(option));
-      if(relative?.gain&&!relative.concern) commercialDescription=commercialBenefitText[relative.gain]||'';
-      else if(eligible(option)) commercialDescription=events(option).some(e=>cancellationInBand(e,CANCELLATION_BANDS.focus))
-        ? 'Consistent bass across the seating area.' : 'Good low-bass foundation for calibration.';
       // The retained installation can also earn a positive, specific reason
       // for staying put. Use the existing comparison in reverse against a
       // genuinely less favourable same-quantity alternative, never against a
@@ -271,14 +270,12 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
           const retain=compare(other,current);
           if(retain.gain&&!retain.concern&&retain.gain!=='seatingTargets') {
             description=comparativeBenefit(retain);
-            commercialDescription=commercialBenefitText[retain.gain]||'';
           }
         }
       }
       if(relative?.concern&&!relative.equivalent) {
         description=relative.observedGain?comparativeBenefit(relative):
           absoluteBenefit(option,eligible(option)).replace(/\.$/,'')+', '+relative.concern+'.';
-        commercialDescription='';
       }
     } else if(relative?.observedGain) {
       description=comparativeBenefit(relative);
@@ -299,6 +296,9 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
         ? 'Recommended — keep your planned layout.' : 'Recommended — keep your current layout.';
       else if(relative?.gain&&!relative.concern&&commercialBenefitText[relative.gain])
         commercialDescription='Recommended — '+commercialBenefitText[relative.gain].replace(/^./,c=>c.toLowerCase());
+      else if(simplerDefault===option) commercialDescription='Recommended — simpler starting layout.';
+      else if(eligible(option)&&!events(option).some(e=>cancellationInBand(e,CANCELLATION_BANDS.focus)))
+        commercialDescription='Recommended — good low-bass foundation for calibration.';
       else commercialDescription='Recommended — preferred starting layout.';
     } else commercialDescription='';
     cards.set(option.evidenceKey,{endorsed:approved,description,commercialDescription});

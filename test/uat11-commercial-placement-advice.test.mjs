@@ -167,7 +167,8 @@ test('UAT-11C: no starting layout, decide once; a smaller equivalent placement i
   const smaller=option('two',2), larger=option('four',4,{pr:2.8,pc:1.8});
   const result=advice([larger,smaller],true);
   assert.deepEqual(endorsed(result),['two']);
-  assert.equal(result.simplerQuantity,null);
+  assert.equal(result.simplerQuantity,2);
+  assert.match(result.cards.get('two').commercialDescription,/simpler starting layout/);
   assert.deepEqual(endorsed(advice([larger,option('one',1,{pr:7,pc:7})],true)),['four']);
 });
 
