@@ -38,6 +38,8 @@
 // remains the physical footprint the caller already computed.
 // ---------------------------------------------------------------------------
 import React from "react";
+import { BalancedArtworkContext, useBalancedArtwork } from "./useBalancedArtwork.js";
+import { usesBalancedArtwork } from "./balancedArtwork.js";
 import {
   ELEVATION_ART_MODE,
   resolveElevationArtwork,
@@ -58,6 +60,9 @@ export default function ElevationArtworkIcon({
 }) {
   const resolved = resolveElevationArtwork(artworkKey);
   const normalised = resolved.mode !== ELEVATION_ART_MODE.FALLBACK;
+  const filterId = React.useContext(BalancedArtworkContext);
+  const balanced = Boolean(filterId) && normalised && usesBalancedArtwork(artworkKey);
+  const treatment = useBalancedArtwork(artworkKey, balanced, width, height);
 
   const viewBox = normalised
     ? `${resolved.box.x} ${resolved.box.y} ${resolved.box.width} ${resolved.box.height}`
@@ -84,7 +89,11 @@ export default function ElevationArtworkIcon({
         y="0"
         width={imageWidth}
         height={imageHeight}
-        href={href}
+        ref={treatment.ref}
+        href={treatment.href || href}
+        filter={balanced && !treatment.href ? `url(#${filterId})` : undefined}
+        data-balanced-artwork={balanced ? artworkKey : undefined}
+        data-artwork-treatment={balanced ? (treatment.href ? "D" : "pending") : undefined}
         preserveAspectRatio={normalised ? resolved.preserveAspect : "xMidYMid meet"}
       />
     </svg>

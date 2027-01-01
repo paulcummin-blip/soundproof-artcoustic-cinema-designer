@@ -30,6 +30,7 @@ import { assembleReportPages } from './assembleReportPages.js';
 
 import { jsPDF } from 'jspdf';
 import { inlineSvgCaptureImages } from './inlineSvgCaptureImages';
+import { prepareBalancedArtworkPages } from '../report/elevation/balancedArtwork.js';
 import { centreCapturedRp22Labels } from './centreCapturedRp22Labels';
 import { waitForCapturePaint, withCaptureDeadline, reportGrace } from './captureTiming';
 import {
@@ -533,6 +534,9 @@ async function captureComposition({ retrySnapshot, nodeHtml, pageSelector, bodyC
     }
     if(proposalRoot)frameProposalPhotos(proposalRoot);
     const pages = collected;
+    // ELEVATION-02: resolve the approved treatment at the final paper scale,
+    // including captures before hidden drawings' React effects run.
+    await diag.span('artwork_balanced', () => prepareBalancedArtworkPages(pages, paper, signal), ds, { checkpoint: true });
 
     // REPORT-05B: a report page is never issued with content cut through. The
     // rendered content of every page is measured against its own printable area;

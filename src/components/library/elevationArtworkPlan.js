@@ -24,7 +24,7 @@
 import { readArtworkFilter } from './artworkFilterPixels.js';
 
 /** Change whenever published output for the same drawing would change. */
-export const ARTWORK_PUBLICATION_VERSION = 1;
+export const ARTWORK_PUBLICATION_VERSION = 2;
 
 const NON_PAINTING = new Set(['defs', 'style', 'title', 'desc', 'metadata', 'clipPath', 'filter', 'mask', 'symbol', 'marker', 'linearGradient', 'radialGradient', 'pattern']);
 const MATCH_TOLERANCE_PX = 1;

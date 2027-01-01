@@ -524,10 +524,10 @@ export default function ScreenWallConstructionGraphic({
           const y = mapY(drawZM) - h / 2;
           return (
             <g key={`${item.role}-${item.xM}-${item.zM}`}>
-              {isQ63 ? <ProductArtwork backing={{ x, y, width: w, height: h }}><Q63FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
-               isQ43 ? <ProductArtwork backing={{ x, y, width: w, height: h }}><Q43FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
-               isQ45 ? <ProductArtwork backing={{ x, y, width: w, height: h }}><Q45FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
-               isQ85 ? <ProductArtwork backing={{ x, y, width: w, height: h }}><Q85FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
+              {isQ63 ? <ProductArtwork artworkKey="q63" backing={{ x, y, width: w, height: h }}><Q63FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
+               isQ43 ? <ProductArtwork artworkKey="q43" backing={{ x, y, width: w, height: h }}><Q43FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
+               isQ45 ? <ProductArtwork artworkKey="q45" backing={{ x, y, width: w, height: h }}><Q45FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
+               isQ85 ? <ProductArtwork artworkKey="q85" backing={{ x, y, width: w, height: h }}><Q85FaceIcon x={x} y={y} width={w} height={h} /></ProductArtwork> :
                <rect x={x} y={y} width={w} height={h} fill="none" stroke={COLORS.speaker} strokeWidth="1" />}
               <text x={x + w / 2} y={y - 6} fontSize={LABEL} fill={COLORS.text} textAnchor="middle" fontFamily={BODY_FONT} fontWeight="600">
                 {item.role}

@@ -30,18 +30,12 @@
 // ---------------------------------------------------------------------------
 import React, { useId } from "react";
 
-// Opacity becomes the source alpha times the pixel's distance from white:
-// pure white pages disappear, the darker the ink the more opaque it is, and a
-// region that is already transparent stays transparent. RGB is untouched, so
-// the artwork keeps its own ink colour.
-const WHITE_PAGE_KNOCKOUT = [
-  "1 0 0 0 0",
-  "0 1 0 0 0",
-  "0 0 1 0 0",
-  "-0.333 -0.333 -0.333 1 0",
-].join("   ");
+import { WHITE_PAGE_KNOCKOUT, usesBalancedArtwork } from "./elevation/balancedArtwork.js";
+import { BalancedArtworkContext, OriginalArtworkProofContext } from "./elevation/useBalancedArtwork.js";
 
-export default function ProductArtwork({ children, backing = null }) {
+export default function ProductArtwork({ children, backing = null, artworkKey = null }) {
+  const originalProof = React.useContext(OriginalArtworkProofContext);
+  const balanced = !originalProof && usesBalancedArtwork(artworkKey);
   // A per-instance id keeps the filter self-contained: the artwork is never
   // rendered with a reference to a filter that is not in the document.
   const rawId = useId();
@@ -78,7 +72,9 @@ export default function ProductArtwork({ children, backing = null }) {
           <feColorMatrix type="matrix" values={WHITE_PAGE_KNOCKOUT} />
         </filter>
       </defs>
-      <g filter={`url(#${filterId})`}>{children}</g>
+      <BalancedArtworkContext.Provider value={balanced ? filterId : null}>
+        <g filter={balanced ? undefined : `url(#${filterId})`}>{children}</g>
+      </BalancedArtworkContext.Provider>
     </>
   );
 }

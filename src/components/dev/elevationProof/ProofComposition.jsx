@@ -1,4 +1,5 @@
 import React from 'react';
+import { OriginalArtworkProofContext } from '../../report/elevation/useBalancedArtwork.js';
 import { AppStateContext } from '@/components/AppStateProvider';
 import ReportPrintStyles from '@/components/report/ReportPrintStyles';
 import ReportTypographyStyles from '@/components/report/typography/ReportTypographyStyles';
@@ -6,7 +7,7 @@ import ClientReportPrintStyles from '@/components/report/client/ClientReportPrin
 import TechnicalReportDrawings from '@/components/report/technical/TechnicalReportDrawings';
 
 /** The Technical Report's own elevation sheets, given a disposable design. */
-export default function ProofComposition({ design }) {
+export default function ProofComposition({ design, originalArtwork = false }) {
   const app = {
     dolbyLayout: '9.1.6',
     speakerSystem: { placedSpeakers: design.speakers },
@@ -15,6 +16,7 @@ export default function ProofComposition({ design }) {
     getSpeakerVisibility: () => true,
   };
   return (
+    <OriginalArtworkProofContext.Provider value={originalArtwork}>
     <AppStateContext.Provider value={app}>
       <div className="client-report-root" data-proof-composition="true">
         <ReportTypographyStyles scope=".client-report-root" profile="a4" includeBodyRole={false} />
@@ -44,5 +46,6 @@ export default function ProofComposition({ design }) {
       <ReportPrintStyles />
       <ClientReportPrintStyles />
     </AppStateContext.Provider>
+    </OriginalArtworkProofContext.Provider>
   );
 }

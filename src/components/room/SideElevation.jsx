@@ -1276,7 +1276,7 @@ export default function SideElevation({
                     <g clipPath={`url(#${clipId})`}>
                       {/* Product artwork is line art on an opaque white page — the
                           page is knocked out so only the cabinet's own drawing shows. */}
-                      <ProductArtwork>
+                      <ProductArtwork artworkKey={elevationArtworkKeyForModel(normModelKey(spk.model))}>
                         <FaceIcon x={adjustedIconX} y={adjustedIconY} width={adjustedIconW} height={adjustedIconH} />
                       </ProductArtwork>
                     </g>

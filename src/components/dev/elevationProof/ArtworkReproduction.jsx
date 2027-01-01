@@ -50,7 +50,7 @@ export default function ArtworkReproduction({ params, set }) {
     <section className="space-y-6">
       <div className="space-y-1">
         <h2 className="text-lg">Artwork reproduction</h2>
-        <p className="max-w-2xl text-sm text-muted-foreground">Six treatments of the same sheet. Only the speaker artwork differs. Customer reports still use the original until one is approved. Judge the whole page first, then enlarge.</p>
+        <p className="max-w-2xl text-sm text-muted-foreground">Six treatments of the same sheet. Only the speaker artwork differs. D · Balanced was approved for the affected Q and Evolve raster drawings. A preserves the original comparison. Judge the whole page first, then enlarge.</p>
       </div>
       <div className="flex flex-wrap gap-3">
         <select aria-label="Product" className={select} value={product} onChange={(e) => set('product', e.target.value)}>
@@ -69,7 +69,7 @@ export default function ArtworkReproduction({ params, set }) {
         <ArtworkComparison key={title} captured={captured} comparison={comparison} name={`${product}-${width}m-${PROOF_PAGES[sheet - 1].toLowerCase()}`}
           pair={pair} onPair={setPair} initialZoom={zoom} />
       )}
-      <ProofComposition key={design} design={artworkProofDesign(product, width)} />
+      <ProofComposition key={design} originalArtwork design={artworkProofDesign(product, width)} />
     </section>
   );
 }

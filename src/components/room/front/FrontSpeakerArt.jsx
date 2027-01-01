@@ -212,6 +212,7 @@ export function drawFrontSpeakerArt(opts, ctx) {
                 footprint (iconBoxW × iconBoxH): a vertical cabinet brings its
                 backing round with the rotated face, and nothing larger appears. */}
             <ProductArtwork
+              artworkKey={faceIconArtworkKey}
               backing={{ x: cx - iconBoxW / 2, y: cy - iconBoxH / 2, width: iconBoxW, height: iconBoxH }}
             >
               {renderFaceIcon()}
