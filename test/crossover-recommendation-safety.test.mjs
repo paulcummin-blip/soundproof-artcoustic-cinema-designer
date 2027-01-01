@@ -7,7 +7,9 @@ const baseline={achievedP19VariationDb:1,achievedP20VariationDb:8,p14HeadroomDb:
 const candidate={...baseline,achievedP20VariationDb:6,perSeatP20:[{seatId:"a",isPrimary:true,variationDbRaw:6}]};
 test("joint recommendation protects complete seat evidence and fixed band",()=>{
  assert.deepEqual(integrationSafetyIssues(baseline,candidate),[]);
- for(const patch of [{perSeatP20:[]},{assessmentEndHz:NaN},{perSeatP20:[{seatId:"a",isPrimary:false,variationDbRaw:6}]},{perSeatP20:[{seatId:"a",isPrimary:true,variationDbRaw:NaN}]},{p14HeadroomDb:3},{achievedP19VariationDb:2}]) assert.ok(integrationSafetyIssues(baseline,{...candidate,...patch}).length);
+ // Exactly 1 dB of existing L4 RSP margin is permitted only for material Primary improvement.
+ assert.deepEqual(integrationSafetyIssues(baseline,{...candidate,achievedP19VariationDb:2}),[]);
+ for(const patch of [{perSeatP20:[]},{assessmentEndHz:NaN},{perSeatP20:[{seatId:"a",isPrimary:false,variationDbRaw:6}]},{perSeatP20:[{seatId:"a",isPrimary:true,variationDbRaw:NaN}]},{p14HeadroomDb:3},{achievedP19VariationDb:2.01}]) assert.ok(integrationSafetyIssues(baseline,{...candidate,...patch}).length);
 });
 test("joint Apply owns the whole recommendation, preventing partial auto-apply",()=>{
  assert.deepEqual(confirmedCalibrationCandidates({selection:{integrationRecommendation:{integrationVerified:true},calibrationResult:{candidateId:"delay",appliedTuning:[{delayMs:2}]}}}),[]);
