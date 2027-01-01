@@ -375,8 +375,8 @@ export function computeHouseCurveFingerprint(houseCurvePoints) {
 
 // Product fingerprint + house-curve fingerprint, EQ cut/boost constraints
 // (from the active fit profile config), assessment start/end frequencies,
-// active fitting profiles, and usable LF limit. Excludes selected intent,
-// priority mode, graph smoothing/
+// active fitting profiles, usable LF limit and explicit listening-seat priorities.
+// Excludes selected intent, priority mode, graph smoothing/
 // scale, and diagnostics visibility.
 //
 // Phase 2A: Uses live values from the selected candidate when available.
@@ -388,6 +388,11 @@ export function buildCalibrationCanonical(inputs) {
   const canonical = {
     product: productFp,
     bassGradingPolicy: "tenth-db-inclusive-v1",
+    sharedPrediction: "priority-seat-v1",
+    seatPriorities: sortById((Array.isArray(i.seatingPositions) ? i.seatingPositions : []).map((seat) => ({
+      id: normalizeSeat(seat).id,
+      priority: seat?.priority === "secondary" ? "secondary" : "primary",
+    }))),
     houseCurveFingerprint: i.houseCurveFingerprint || null,
     eqConstraints: {
       maxBoostDb: num(i.eqConstraints?.maxBoostDb, 2),

@@ -169,11 +169,13 @@ function responseCurve(response) {
   return raw.filter((point, index) => !raw[index + 1] || Math.abs(point.frequency - raw[index + 1].frequency) >= 1e-9);
 }
 
-export function buildAuthoritativeResponseCurves(seatResponses) {
+export function buildAuthoritativeResponseCurves(seatResponses, seatingPositions = []) {
+  const seatPriority = new Map(seatingPositions.map((seat) => [String(seat.id), seat.priority !== "secondary"]));
   return {
     rspRawCurve: responseCurve(seatResponses?.rsp),
     perSeatRawCurves: Object.entries(seatResponses || {}).filter(([seatId]) => seatId !== "rsp").map(([seatId, response]) => ({
       seatId,
+      ...(seatPriority.has(String(seatId)) ? { isPrimary: seatPriority.get(String(seatId)) } : {}),
       responseData: responseCurve(response).filter((point) => Number.isFinite(point.spl)),
     })).filter((seat) => seat.responseData.length > 0),
   };
@@ -676,7 +678,7 @@ export function useAuthoritativeBassResponse({ appState, frontSubsLive, rearSubs
     });
   }, [integrationTransfers, crossover, rspPosition?.id]);
   const subOnlyResponseCurves = useMemo(() =>
-    buildAuthoritativeResponseCurves(simulationResults?.seatResponses), [simulationResults]);
+    buildAuthoritativeResponseCurves(simulationResults?.seatResponses, seatingPositions), [simulationResults, seatingPositions]);
   const { rspRawCurve, perSeatRawCurves } = useMemo(() => {
     if (!assessCombined) return subOnlyResponseCurves;
     if (!combinedSystem?.available) return { rspRawCurve: [], perSeatRawCurves: [] };

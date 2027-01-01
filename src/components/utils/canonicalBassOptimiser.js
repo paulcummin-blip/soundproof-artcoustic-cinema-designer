@@ -22,6 +22,8 @@ import { salvagePartialBank, buildSalvageEqResult } from "@/components/utils/des
 import { calculatePairedP14P18ProductionAuthority } from "@/components/utils/pairedP14P18ProductionAuthority";
 import { buildPairedP14P18CandidateSummary } from "@/components/utils/pairedP14P18CandidateSummary";
 import { predictRealisticPostCalibrationCorrection } from "@/components/utils/realisticPostCalibrationPrediction";
+import { evaluateCanonicalBassAuthority } from "@/components/utils/canonicalBassAuthorityEvaluation";
+import { isProtectedFrequency } from "@/components/utils/houseCurveFitProtection";
 import { buildPracticalCalibrationTargetFromCapability } from "@/components/utils/practicalCalibrationTarget";
 import { refineP19GlobalNormalisation } from "@/components/utils/p19BoundedRefinement";
 import { getProductCurveFrequencyRange } from "@/components/models/speakers/registry";
@@ -557,7 +559,7 @@ function buildCanonicalCandidate({
   // changes the correction receipt. This preserves the exact authority while
   // avoiding repeated product/transfer interpolation for every trim trial.
   const pairedCapability = calculatePairedP14P18ProductionAuthority(pairedAuthorityInputs || {});
-  const evaluateCandidate = (globalTrimDbOverride) => {
+  const evaluateCandidate = (globalTrimDbOverride, sharedPrediction = null) => {
     const realisticResult = predictRealisticPostCalibrationCorrection({
       maximumCapabilityCurve: maximumSplCurveBeforeEq,
       targetCurve: predictorTargetCurve,
@@ -570,14 +572,14 @@ function buildCanonicalCandidate({
       ...((globalTrimDbOverride !== null && globalTrimDbOverride !== undefined && Number.isFinite(Number(globalTrimDbOverride)))
         ? { globalTrimDbOverride: Number(globalTrimDbOverride) } : {}),
     });
-    const correctionCurve = realisticResult.correctionCurve;
+    const correctionCurve = sharedPrediction?.correctionCurve ?? realisticResult.correctionCurve;
     const globalTrimDb = realisticResult.globalTrimDb;
     const operatingPreEqCurve = realisticResult.operatingPreEqCurve;
     // The REAL pre-smoothing correction envelope. Carried (never rebuilt) so the
     // published correction trace can prove whether smoothing limited a
     // frequency, and so the smoothing counterfactual has the actual envelope.
-    const rawCorrectionCurve = Array.isArray(realisticResult.rawCorrectionCurve)
-      ? realisticResult.rawCorrectionCurve : [];
+    const rawCorrectionCurve = sharedPrediction?.rawCorrectionCurve ?? (Array.isArray(realisticResult.rawCorrectionCurve)
+      ? realisticResult.rawCorrectionCurve : []);
     const achievedPre = operatingPreEqCurve.map((point) => ({ ...point }));
 
     // Build the product operating envelope from THIS candidate's correction
@@ -849,6 +851,127 @@ function buildCanonicalCandidate({
     }
   }
 
+  // Priority-seat calibration prediction: one shared response adjustment,
+  // not a filter bank. RSP is still the unmodified assessment reference.
+  // Evaluate a bounded compromise only after the existing RSP-led prediction,
+  // and retain that prediction whenever the compromise is not credible.
+  const baseline = refinementResult?.refinementImproved && refinementResult.refinedEvaluation
+    ? refinementResult.refinedEvaluation : pass1Evaluation;
+  const prioritySeats = perSeatMaximumSplCurves.filter((seat) => seat.isPrimary === true);
+  let prioritySeatPrediction = { applied: false, primarySeatCount: prioritySeats.length };
+  if (prioritySeats.length && baseline.p14Pass && baseline.assessmentBand?.valid
+      && baseline.physicalEqAuthorityPassed && baseline.operatingOutputValid) {
+    const authorityFor = (evaluation) => evaluateCanonicalBassAuthority({
+      canonicalResult: {
+        selectedCandidateId: "shared-prediction-assessment",
+        canonicalPostEqRsp: evaluation.finalPostEqCurve,
+        canonicalPostEqSeatResponses: evaluation.perSeatPostEqCurves,
+        canonicalTargetCurve: targetCurve,
+        practicalCalibrationTarget: predictorTargetCurve,
+        positiveEqDemandCurve: evaluation.correctionCurve.map((p) => ({ frequency: p.frequency, demandDb: Math.max(0, p.spl) })),
+        maximumSplCurveBeforeEq,
+        maximumSplCurveAfterEq: maximumAfterEq.curve,
+        assessmentEndHz: domains.p19EndHz,
+        protectedNullRegions,
+      },
+      activeSubs, usableLfHz, p14TargetBasis, p18TargetBasis: selectedP18Basis,
+      requestedLevel: pairedAuthorityInputs?.requestedLevel,
+    });
+    const baseAuthority = authorityFor(baseline);
+    const primaryIds = new Set(prioritySeats.map((s) => s.seatId));
+    // Use the SAME unchanged house target and achieved assessment band for
+    // the listening objective. No seat is individually level-normalised.
+    const seatErrors = (authority) => (authority?.alignedPostEqSeatResponses || []).map((seat) => {
+      const samples = applyBassSmoothing(seat.responseData, "third").filter((p) =>
+        p.frequency >= baseAuthority.assessmentStartHz && p.frequency <= baseAuthority.assessmentEndHz
+        && Number.isFinite(p.spl));
+      return { seatId: seat.seatId, rms: samples.length
+        ? Math.sqrt(samples.reduce((sum, p) => sum + (p.spl - interpolateCorrection(targetCurve, p.frequency)) ** 2, 0) / samples.length)
+        : Infinity };
+    });
+    const meanPrimary = (errors) => errors.filter((s) => primaryIds.has(s.seatId)).reduce((sum, s) => sum + s.rms, 0) / prioritySeats.length;
+    const baseErrors = seatErrors(baseAuthority);
+    const baseMean = meanPrimary(baseErrors);
+    const primaryAverage = maximumSplCurveBeforeEq.map((p) => ({
+      frequency: p.frequency,
+      spl: prioritySeats.reduce((sum, seat) => sum + interpolateCorrection(seat.responseData, p.frequency), 0) / prioritySeats.length,
+    }));
+    const desired = predictRealisticPostCalibrationCorrection({
+      maximumCapabilityCurve: primaryAverage, targetCurve: predictorTargetCurve,
+      assessmentStartHz: domains.p19StartHz, assessmentEndHz: domains.p19EndHz,
+      protectedNullRegions, activeSubs, usableLfHz, requestedSystemOutputDb: selectedOperatingOutputDb,
+      globalTrimDbOverride: baseline.globalTrimDb,
+    });
+    const low = baseAuthority?.assessmentStartHz, high = baseAuthority?.assessmentEndHz;
+    const rspSmoothed = applyBassSmoothing(baseAuthority?.alignedPostEqRsp || [], "third");
+    const deltas = baseline.correctionCurve.map((p, i) => {
+      if (isProtectedFrequency(p.frequency, protectedNullRegions) || !Number.isFinite(low) || !Number.isFinite(high)) return 0;
+      const residual = interpolateCorrection(rspSmoothed, p.frequency) - interpolateCorrection(targetCurve, p.frequency);
+      // Keep the useful seat-led compromise small. This is an internal
+      // prediction constraint, not an RP22 grading threshold.
+      const delta = Math.max(Math.min(0, -1.5 - residual), Math.min(Math.max(0, 1.5 - residual), desired.correctionCurve[i].spl - p.spl));
+      const taper = Math.max(0, Math.min(1, Math.log2(p.frequency / low) * 12, Math.log2(high / p.frequency) * 12));
+      return delta * taper;
+    });
+    // Smooth only the suggested common adjustment over a broad 1/6-octave
+    // window: never change the existing acoustic/assessment resolution.
+    const rounded = deltas.map((_, i) => {
+      const p = baseline.correctionCurve[i];
+      if (isProtectedFrequency(p.frequency, protectedNullRegions) || p.frequency <= low || p.frequency >= high) return 0;
+      let sum = 0, count = 0;
+      for (let j = 0; j < deltas.length; j++) {
+        if (Math.abs(Math.log2(baseline.correctionCurve[j].frequency / p.frequency)) <= 1 / 12) {
+          sum += deltas[j]; count++;
+        }
+      }
+      return count ? sum / count : 0;
+    });
+    if (baseAuthority?.p19Evaluated && Number.isFinite(baseMean)) {
+      for (const strength of [1, 0.75, 0.5]) {
+        const correctionCurve = baseline.correctionCurve.map((p, i) => {
+          const desiredDb = desired.correctionCurve[i].spl;
+          // Stay within the two already headroom-limited predictions.
+          const proposed = Math.max(Math.min(p.spl, desiredDb), Math.min(Math.max(p.spl, desiredDb), p.spl + strength * rounded[i]));
+          return { ...p, spl: proposed };
+        });
+        const rawCorrectionCurve = baseline.rawCorrectionCurve.map((p, i) => ({
+          ...p, spl: Math.max(Math.min(p.spl, desired.rawCorrectionCurve[i].spl),
+            Math.min(Math.max(p.spl, desired.rawCorrectionCurve[i].spl), p.spl + strength * deltas[i])),
+        }));
+        const trial = evaluateCandidate(baseline.globalTrimDb, { correctionCurve, rawCorrectionCurve });
+        if (!trial.physicalEqAuthorityPassed || !trial.p14Pass || !trial.operatingOutputValid || !trial.p18Passes) continue;
+        const authority = authorityFor(trial);
+        if (!authority?.p19Evaluated || !authority.p20Available || authority.requestedP14Pass !== true || authority.requestedP18Pass !== true
+          || authority.achievedP14Level < baseAuthority.achievedP14Level || authority.achievedP14Db < baseAuthority.achievedP14Db - 0.1
+          || authority.achievedP18Level < baseAuthority.achievedP18Level || authority.achievedP18FrequencyHz > baseAuthority.achievedP18FrequencyHz + 0.5
+          || authority.achievedP19Level < baseAuthority.achievedP19Level
+          || authority.achievedP19VariationDb > Math.max(baseAuthority.achievedP19VariationDb, 2)
+          || authority.achievedP20VariationDb > baseAuthority.achievedP20VariationDb + 0.1) continue;
+        const seatConsistencySafe = baseAuthority.perSeatP20Results.every((seat) =>
+          authority.perSeatP20Results.some((s) => s.seatId === seat.seatId && s.variationDbRaw <= seat.variationDbRaw + 0.25
+            && (primaryIds.has(seat.seatId) || s.level >= seat.level)));
+        const errors = seatErrors(authority);
+        const improvedMean = meanPrimary(errors);
+        if (!seatConsistencySafe || !(improvedMean <= baseMean - 0.1)
+          || errors.length !== baseErrors.length || errors.reduce((sum, s) => sum + s.rms, 0) > baseErrors.reduce((sum, s) => sum + s.rms, 0)
+          || baseErrors.some((s) => primaryIds.has(s.seatId) && !errors.some((n) => n.seatId === s.seatId && n.rms <= s.rms + 0.001))) continue;
+        realisticCorrectionCurve = trial.correctionCurve;
+        realisticRawCorrectionCurve = trial.rawCorrectionCurve;
+        realisticGlobalTrimDb = trial.globalTrimDb;
+        realisticOperatingPreEqCurve = trial.operatingPreEqCurve;
+        achievedPreEqCurve = trial.achievedPreEqCurve;
+        unconstrainedPostEqCurve = trial.unconstrainedPostEqCurve;
+        productOperatingEnvelope = trial.productOperatingEnvelope;
+        productLimitAttenuationCurve = trial.productLimitAttenuationCurve || [];
+        finalPostEqCurve = trial.finalPostEqCurve;
+        perSeatPostEqCurves = trial.perSeatPostEqCurves;
+        prioritySeatPrediction = { applied: true, primarySeatCount: prioritySeats.length,
+          baselinePrimaryRmsDb: baseMean, predictedPrimaryRmsDb: improvedMean, strength };
+        break;
+      }
+    }
+  }
+
   // Candidate authority judges the response that can actually be delivered.
   // The fitter's requested curve may use local positive EQ up to the fixed
   // product-plus-room ceiling; anything above that ceiling is capability
@@ -864,7 +987,7 @@ function buildCanonicalCandidate({
     ...achievedProtectedNullBoostViolations,
   ];
   const achievedPhysicalEqAuthorityPassed = achievedPhysicalAuthorityViolations.length === 0;
-  // Per-seat: apply the same RSP-derived global trim and EQ correction. The
+  // Per-seat: apply the same global trim and shared predicted correction. The
   // per-seat maximum-SPL curves (perSeatMaximumSplCurves = seatRaw − SAFETY_MARGIN)
   // are NOT level-normalised — they are built from the raw engine seats, not
   // from levelNormalisedSeats. Therefore the seat offset is the full
@@ -1015,6 +1138,7 @@ function buildCanonicalCandidate({
     designEqBankDiagnostics: eq.bankDiagnostics || null,
     houseCurveDiagnostics: eq.houseCurveDiagnostics || null,
     p19BoundedRefinementDiagnostics,
+    prioritySeatPrediction,
   };
 }
 
