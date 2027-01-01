@@ -16,13 +16,13 @@ import { gradeP14Minimum, gradeP14Recommended, gradeP14ForBasis } from "@/compon
 import { ceilSplDisplayValue, formatSplDisplay } from "@/components/utils/splDisplayFormatter";
 import { resolveRp22DesignValue } from "@/components/utils/rp22/resolveRp22DesignValue";
 
-// Shared practical tenth-dB policy (positive and negative deviations).
+// Whole absolute dB, with the existing inclusive level limits preserved.
 for (const [raw, rounded, p19, p20] of [
-  [0, 0, 4, 4], [2.998, 3, 4, 4], [3.0, 3, 4, 4],
-  [3.049, 3, 4, 4], [3.051, 3.1, 3, 3],
-  [3.998, 4, 3, 3], [4.051, 4.1, 2, 2],
-  [4.998, 5, 2, 2], [5.021928, 5, 2, 2], [5.061, 5.1, 1, 1],
-  [5.99, 6, 1, 1], [6.051, 6.1, 0, 1], [12.8, 12.8, 0, 1],
+  [0, 0, 4, 4], [2.998, 2, 4, 4], [3.0, 3, 4, 4],
+  [3.049, 3, 4, 4], [3.999, 3, 4, 4], [4, 4, 3, 3],
+  [4.999, 4, 3, 3], [5, 5, 2, 2], [5.3, 5, 2, 2],
+  [5.9, 5, 2, 2], [5.999999, 5, 2, 2], [6, 6, 1, 1],
+  [6.999, 6, 1, 1], [7, 7, 0, 1], [12.8, 12, 0, 1],
 ]) {
   test(`P19/P20: ±${raw} → ${rounded} dB, ranks ${p19}/${p20}`, () => {
     for (const magnitude of [raw, -raw]) {

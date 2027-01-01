@@ -4,7 +4,7 @@
 // The fixture values are the real published P20 authority values.
 //
 //   TEST 1  Integer Floor Policy: 2.99→2, 10.6→10, 12.9→12, 12.0→12
-//   TEST 2  Marquee R1S2: exact 12.2436 → displayed ±12.2 dB at 73 Hz, L1
+//   TEST 2  Marquee R1S2: exact 12.2436 → displayed ±12 dB at 73 Hz, L1
 //   TEST 3  Overall worst all-seat display + marker label
 //   TEST 4  Selected seat is scoped apart from the all-seat worst
 //   TEST 5  Exactly one module rounds a P20 value
@@ -44,29 +44,28 @@ const MARQUEE = [
   { seatId: 'seat-r2-c5', variationDbRaw: 10.34582539197099, worstFrequencyHz: MARQUEE_FREQ_R2, level: 1 },
 ];
 
-test('TEST 1: Tenth-dB design policy — rounded to nearest 0.1 dB', () => {
+test('TEST 1: Whole-dB design policy — floor the absolute deviation', () => {
   const cases = [
-    [2.99, 3], [10.6, 10.6], [12.9, 12.9], [12.0, 12], [12.991, 13],
-    [0.9, 0.9], [12.243607518059065, 12.2], [13.0, 13],
+    [2.99, 2], [10.6, 10], [12.9, 12], [12.0, 12], [12.991, 12],
+    [0.9, 0], [12.243607518059065, 12], [13.0, 13], [5.3, 5], [5.9, 5], [5.999999, 5], [6.0, 6],
   ];
   for (const [exact, expected] of cases) {
     const display = resolveP20SeatDisplay({ seatId: 'seat-x', variationDbRaw: exact, level: 1 });
     assert.equal(display.displayDeviationDb, expected, `${exact} → ${expected} dB`);
-    assert.equal(display.displayVariationText, `±${expected.toFixed(1)} dB`);
+    assert.equal(display.displayVariationText, `±${expected} dB`);
     assert.equal(display.roundingMethod, P20_ROUNDING_METHOD);
   }
   // A would-be Math.round value must not leak in: 10.6 must never display as 11.
   assert.notEqual(resolveP20SeatDisplay({ seatId: 'seat-x', variationDbRaw: 10.6, level: 1 }).displayVariationText, '±11 dB');
 });
 
-test('TEST 2: Marquee R1S2 states the floored value and the exact value separately', () => {
+test('TEST 2: Marquee R1S2 states the floored value and retains the exact raw measurement', () => {
   const display = resolveP20SeatDisplay(MARQUEE[1], { selectedSeatId: null });
   assert.equal(display.seatId, 'seat-r1-c2');
   assert.equal(display.exactDeviationDb, 12.243607518059065);
-  assert.equal(display.displayDeviationDb, 12.2);
-  assert.equal(display.displayVariationText, '±12.2 dB');
-  assert.equal(display.exactVariationText, '±12.2 dB');
-  assert.equal(display.displayDiffersFromExact, false, 'same tenth-dB displayed value');
+  assert.equal(display.displayDeviationDb, 12);
+  assert.equal(display.displayVariationText, '±12 dB');
+  assert.equal(display.displayDiffersFromExact, true, 'raw value is preserved internally');
   assert.equal(display.limitingFrequencyHz, MARQUEE_FREQ_R1);
   assert.equal(display.displayFrequencyHz, 73);
   assert.equal(display.displayFrequencyText, '73 Hz');
@@ -77,21 +76,21 @@ test('TEST 3: overall worst all-seat display and graph marker label agree', () =
   const worst = resolveP20WorstDisplay(MARQUEE);
   assert.equal(worst.seatId, 'seat-r1-c2', 'worst = largest deviation, 12.2436');
   assert.equal(worst.scope, P20_SCOPE.OVERALL_ALL_SEAT);
-  assert.equal(worst.displayVariationText, '±12.2 dB');
+  assert.equal(worst.displayVariationText, '±12 dB');
   assert.equal(
     formatP20MarkerLabel(worst),
-    'P20 worst point · seat-r1-c2 · 73 Hz · ±12.2 dB',
+    'P20 worst point · seat-r1-c2 · 73 Hz · ±12 dB',
   );
 });
 
 test('TEST 4: a selected seat is never presented as the all-seat worst', () => {
   const selected = resolveP20SelectedSeatDisplay(MARQUEE, 'seat-r2-c3');
   assert.equal(selected.scope, P20_SCOPE.SELECTED_SEAT);
-  assert.equal(selected.displayVariationText, '±10.2 dB', '10.1579 → 10.2 dB');
+  assert.equal(selected.displayVariationText, '±10 dB', '10.1579 → 10 dB');
   assert.equal(selected.displayFrequencyText, '45 Hz');
   assert.equal(
     formatP20MarkerLabel(selected, { prefix: 'P20 point (selected seat)' }),
-    'P20 point (selected seat) · seat-r2-c3 · 45 Hz · ±10.2 dB',
+    'P20 point (selected seat) · seat-r2-c3 · 45 Hz · ±10 dB',
   );
   // The two scopes carry different values and different frequencies.
   const worst = resolveP20WorstDisplay(MARQUEE);
@@ -156,11 +155,11 @@ test('TEST 5: exactly one module rounds a P20 value', () => {
     'only the P20 branch of the improvement copy is routed through the authority');
 });
 
-test('TEST 6: display is always round(exact × 10)/10 for every Marquee seat', () => {
+test('TEST 6: display is always floor(exact) for every Marquee seat', () => {
   for (const seat of MARQUEE) {
     const display = resolveP20SeatDisplay(seat);
-    assert.equal(display.displayDeviationDb, Math.round(display.exactDeviationDb * 10) / 10);
-    assert.ok(Math.abs(display.displayDeviationDb - display.exactDeviationDb) <= 0.05 + 1e-9);
+    assert.equal(display.displayDeviationDb, Math.floor(display.exactDeviationDb));
+    assert.ok(display.exactDeviationDb - display.displayDeviationDb >= 0 && display.exactDeviationDb - display.displayDeviationDb < 1);
   }
 });
 

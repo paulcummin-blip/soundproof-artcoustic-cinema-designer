@@ -115,7 +115,7 @@ function deriveRp22Evidence(dominant, currentResult) {
       const curRaw = Math.abs(Number(cur.variationDbRaw) || 0);
       const delta = curRaw - candRaw;
       if (delta >= 1.0) {
-        changes.push({ parameter: 'P19', from: `${curRaw.toFixed(1)} dB`, to: `${candRaw.toFixed(1)} dB` });
+        changes.push({ parameter: 'P19', from: formatP19P20DeviationText(curRaw), to: formatP19P20DeviationText(candRaw) });
       }
     }
   }

@@ -13,7 +13,7 @@
 // Row structure follows real seating rows (Row 1 = 2 seats, Row 2 = 3 seats).
 
 import React from "react";
-import { roundDbValue } from "@/components/utils/splDisplayFormatter";
+import { formatP19Display, formatP19P20DeviationText } from "@/components/utils/rp22/resolveRp22DesignValue";
 import RP22GradingPill from "@/components/ui/RP22GradingPill";
 import { PRIMARY } from "@/components/utils/seatPriorityAuthority";
 const REFERENCE_IDS = new Set(["rsp", "mlp", "synthetic-rsp", "synthetic_rsp"]);
@@ -32,13 +32,11 @@ function buildResultMap(results) {
 }
 
 function formatP19Db(raw) {
-  if (!Number.isFinite(Number(raw))) return "—";
-  return `±${roundDbValue(Math.abs(Number(raw)))} dB`;
+  return formatP19Display(raw) ?? "—";
 }
 
 function formatP20Db(raw) {
-  if (!Number.isFinite(Number(raw))) return "—";
-  return `±${roundDbValue(Math.abs(Number(raw)))} dB`;
+  return formatP19P20DeviationText(raw) ?? "—";
 }
 
 function p19LevelText(level) {

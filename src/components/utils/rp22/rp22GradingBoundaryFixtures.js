@@ -27,21 +27,20 @@ export function runRp22GradingBoundaryFixtures() {
   [3.1, 11.3, 1000000].forEach((value) => expect(`P17 worse value ${value}`, levelP17_wsFR, value, "L2"));
   check("No finite P17 result produces L1 or FAIL", [-100, 0, 1.5, 1.6, 3, 3.1, 1000000].every((value) => ["L4", "L3", "L2"].includes(levelP17_wsFR(value).level)));
 
-  // Sound Proof practical tenth-dB grade.
+  // Whole-dB policy: a deviation never reaches the next integer early.
   const p19Cases = [
-    [1.99, "2.0", "L4"], [2.99, "3.0", "L4"], [3.0, "3.0", "L4"],
-    [3.051, "3.1", "L3"], [3.99, "4.0", "L3"],
-    [4.051, "4.1", "L2"], [4.99, "5.0", "L2"],
-    [5.022, "5.0", "L2"], [5.061, "5.1", "L1"], [5.99, "6.0", "L1"],
-    [6.051, "6.1", "FAIL"],
+    [1.99, "1", "L4"], [2.99, "2", "L4"], [3.0, "3", "L4"],
+    [3.99, "3", "L4"], [4.0, "4", "L3"], [4.99, "4", "L3"],
+    [5.0, "5", "L2"], [5.3, "5", "L2"], [5.9, "5", "L2"],
+    [5.999999, "5", "L2"], [6.0, "6", "L1"], [6.99, "6", "L1"], [7.0, "7", "FAIL"],
   ];
   p19Cases.forEach(([value, display, level]) => {
-    expect(`P19 ${value} grades at tenth-dB resolution`, levelP19_lfResponse, value, level);
+    expect(`P19 ${value} grades at whole-dB resolution`, levelP19_lfResponse, value, level);
     check(`P19 ${value} displays ±${display} dB`, floorP19Deviation(value) === Number(display) && formatP19Deviation(value) === `±${display} dB`);
   });
-  const p20Cases = [...p19Cases.slice(0, -1), [6.051, "6.1", "L1"], [11.4, "11.4", "L1"]];
+  const p20Cases = [...p19Cases.slice(0, -1), [7.0, "7", "L1"], [11.4, "11", "L1"]];
   p20Cases.forEach(([value, display, level]) => {
-    expect(`P20 ${value} grades at tenth-dB resolution`, levelP20_lfConsistency, value, level);
+    expect(`P20 ${value} grades at whole-dB resolution`, levelP20_lfConsistency, value, level);
     check(`P20 ${value} displays ±${display} dB`, floorP20Deviation(value) === Number(display) && formatP20Deviation(value) === `±${display} dB`);
   });
   const singleSeat = adaptCurrentBassOptimisationResult({
@@ -59,12 +58,12 @@ export function runRp22GradingBoundaryFixtures() {
     perSeatRawCurves: [{ seatId: "seat-1" }, { seatId: "seat-2" }],
   });
   check("P20 retains full precision internally", fullPrecision.productAnalysis.parameters.p20.value === 4.9 && fullPrecision.selectedCandidate.achievedP20VariationDb === 4.9);
-  check("P20 contract grades 4.9 as L2", fullPrecision.productAnalysis.parameters.p20.level === 2);
+  check("P20 contract grades 4.9 as L3", fullPrecision.productAnalysis.parameters.p20.level === 3);
   const p20Error = adaptCurrentBassOptimisationResult({ detailedStatus: "ERROR", perSeatRawCurves: [{ seatId: "seat-1" }, { seatId: "seat-2" }] });
   check("P20 genuine job error remains error", p20Error.productAnalysis.parameters.p20.status === "error");
   const p20Uncalculated = adaptCurrentBassOptimisationResult({ perSeatRawCurves: [{ seatId: "seat-1" }, { seatId: "seat-2" }] });
   check("P20 not calculated remains uncalculated", p20Uncalculated.productAnalysis.parameters.p20.status === "uncalculated" && p20Uncalculated.productAnalysis.parameters.p20.value === null);
-  check("P20 grades L1 above 5.0 dB", [5.1, 11.4, 1000000].every((value) => levelP20_lfConsistency(value).level === "L1") && [0, 2, 3, 4, 5].every((value) => levelP20_lfConsistency(value).level !== "L1"));
+  check("P20 grades L1 at 6 dB or above", [6, 11.4, 1000000].every((value) => levelP20_lfConsistency(value).level === "L1") && [0, 2, 3, 4, 5, 5.9].every((value) => levelP20_lfConsistency(value).level !== "L1"));
 
   [[-12, "L4"], [-11.9, "L3"], [-10, "L3"], [-9.9, "L2"], [-8, "L2"], [-7.9, "L1"], [0, "L1"]]
     .forEach(([value, level]) => expect(`P21 ${value}`, levelP21_earlyReflections, value, level));

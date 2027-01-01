@@ -188,5 +188,5 @@ test('the P20 result values and grades are unchanged', () => {
   expect(display.level).toBe('L1');
   // Display-only whole-dB design value; the exact deviation is kept alongside it.
   expect(display.displayVariationText).toBe('±15 dB');
-  expect(display.exactVariationText).toBe('±15.6 dB');
+  expect(display.exactDeviationDb).toBe(15.6);
 });

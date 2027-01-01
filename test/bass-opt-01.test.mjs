@@ -21,7 +21,7 @@ test("primary improvements survive an unchanged worst secondary seat and a small
 test("same L4 margin is bounded; any grade drop, insufficient headroom or seat regression rejects",()=>{
   for(const [label,patch] of [
     ["RSP >1 dB",{achievedP19VariationDb:1.85}],
-    ["RSP lower grade",{achievedP19VariationDb:3.1}],
+    ["RSP lower grade",{achievedP19VariationDb:4}],
     ["Primary regression",{perSeatP20:[s("a",true,5.6),s("b",true,4.9),s("c",false,8.3)]}],
     ["Secondary regression",{perSeatP20:[s("a",true,4),s("b",true,4.9),s("c",false,10.4)]}],
     ["Headroom",{p14HeadroomDb:8.9}],
@@ -31,9 +31,9 @@ test("same L4 margin is bounded; any grade drop, insufficient headroom or seat r
   ]) assert.ok(integrationSafetyIssues(base,{...safer,...patch}).length,label);
   assert.ok(integrationSafetyIssues({...base,achievedP19VariationDb:3.5},{...safer,achievedP19VariationDb:3.8}).includes("RSP P19 regression"));
 });
-test("existing tenth dB P19/P20 thresholds are unchanged",()=>{
-  assert.equal(gradeP19(3.04),4);assert.equal(gradeP19(3.06),3);
-  assert.equal(gradeP20(5.021928),2);assert.equal(gradeP20(5.06),1);
+test("existing level limits use the whole-dB design value",()=>{
+  assert.equal(gradeP19(3.99),4);assert.equal(gradeP19(4),3);
+  assert.equal(gradeP20(5.9),2);assert.equal(gradeP20(6),1);
 });
 
 const shape=[15,20,25,31.5,40,50,63,80,100,120,150,200,400].map(f=>({frequency:f,offsetDb:offset(f)}));
