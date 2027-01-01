@@ -19,8 +19,9 @@
 // is independently feasible. A nonexistent secondary seating group is not a
 // failed parameter.
 //
-// A physical recommendation must deliver a genuine RP22 Level improvement —
-// a same-level dB gain alone never justifies moving subwoofers or seating.
+// A physical recommendation needs meaningful canonical evidence. Retain the
+// group-level route and also admit protected, whole-dB seat improvements for
+// the existing physical materiality and canonical recommendation checks.
 //
 // This module is PURE: it reads existing canonical results and diagnostics
 // and decides eligibility. It performs no acoustic calculation, no search,
@@ -33,6 +34,8 @@
 
 import { readRspP19 } from "./p19Authority.js";
 import { isMaterialImprovement } from "./materialityGate.js";
+import { PHYSICAL_MATERIAL_DAMAGE_DB } from "./physicalMaterialityGate.js";
+import { evaluateProtectedSeatSafety } from "./protectedSeatSafetyAuthority.js";
 
 /** Canonical RP22 level 0..4 (0 = FAIL), or null when unstated. */
 function numericLevel(value) {
@@ -289,35 +292,103 @@ export function hasGenuineLevelImprovement(baseline, candidate) {
   return improved;
 }
 
-/**
- * Whether a P14 operating-point regression is present on a candidate.
- * Read-only: uses the candidate's own P14 evidence fields. Never recomputes.
- */
+// Commercial comparison only. Do not change the authoritative RP22 grade,
+// raw transfer response, assessment or requested operating-point check.
+function wholeDesignValue(value) {
+  return Number.isFinite(value) ? Math.floor(Math.abs(value) + 1e-9) : null;
+}
+
+function levelPreserved(before, after) {
+  const b = numericLevel(before), a = numericLevel(after);
+  return b != null && a != null && a >= b;
+}
+
+/** P14 capability: retain the real grade and compare whole-dB capability. */
 function hasP14Regression(baseline, candidate) {
-  const baseAchieved = Number(baseline?.p14AchievedDb);
-  const candAchieved = Number(candidate?.p14AchievedDb);
+  const baseAchieved = wholeDesignValue(baseline?.p14AchievedDb);
+  const candAchieved = wholeDesignValue(candidate?.p14AchievedDb);
   const baseLevel = numericLevel(baseline?.p14AchievedLevel);
   const candLevel = numericLevel(candidate?.p14AchievedLevel);
-  if (Number.isFinite(baseLevel) && Number.isFinite(candLevel) && candLevel < baseLevel) return true;
-  if (Number.isFinite(baseAchieved) && Number.isFinite(candAchieved) && candAchieved < baseAchieved - 0.05) return true;
+  if (baseLevel != null && candLevel != null && candLevel < baseLevel) return true;
+  if (baseAchieved != null && candAchieved != null && candAchieved < baseAchieved) return true;
+  if (candidate?.requestedP14Pass === false) return true;
   if (candidate?.p14NotAchievedReason && !baseline?.p14NotAchievedReason) return true;
   return false;
 }
 
 /**
- * Whether a physical candidate is acceptable as a recommendation. A physical
- * recommendation must (a) be a material improvement by the existing canonical
- * materiality gate AND (b) deliver a genuine RP22 Level improvement on an
- * applicable metric AND (c) not regress P14 capability. Electronic
- * candidates are NOT subject to this gate.
+ * The additional seating-improvement route is deliberately conservative.
+ * Match actual seats, preserve every canonical grade and the full-precision
+ * safety vetoes, and require a better whole-dB result, primary seats first.
+ * The downstream physical materiality gate still decides whether movement
+ * is commercially worthwhile (a genuine level gain or the existing 6 dB rule).
+ */
+function hasProtectedWholeDbSeatImprovement(baseline, candidate) {
+  // Unlike the legacy group route, this additional route requires complete
+  // confirmed capability evidence; the exact output safety authority remains
+  // the final arbiter in confirmedRecommendationSelection.
+  if (candidate.requestedP14Pass !== true || candidate.physicalValidation?.passed !== true
+    || candidate.p14NotAchievedReason || !Number.isFinite(candidate.p14TargetDb)
+    || !Number.isFinite(candidate.operatingOutputDb)
+    || !Number.isFinite(candidate.p14AchievedDb)
+    || candidate.operatingOutputDb < candidate.p14TargetDb - 1e-7
+    || candidate.p14AchievedDb < candidate.p14TargetDb - 1e-7
+    || !Number.isFinite(baseline.p14AchievedDb)
+    || !levelPreserved(baseline.p14AchievedLevel, candidate.p14AchievedLevel)) return false;
+
+  for (const field of ["achievedP19Level", "achievedP20Level", "p18AchievedLevel"]) {
+    if (!levelPreserved(baseline[field], candidate[field])) return false;
+  }
+  // Extension and RSP deviation are lower-is-better design values.
+  for (const field of ["achievedP18Hz", "achievedP19VariationDb"]) {
+    const b = wholeDesignValue(baseline[field]), a = wholeDesignValue(candidate[field]);
+    if (b == null || a == null || a > b) return false;
+  }
+
+  const before = baseline.perSeatP20 || [], after = candidate.perSeatP20 || [];
+  const byId = new Map(before.map(seat => [String(seat.seatId), seat]));
+  if (!before.length || before.length !== after.length || byId.size !== before.length
+    || new Set(after.map(seat => String(seat.seatId))).size !== after.length) return false;
+  const pairs = [];
+  for (const seat of after) {
+    const old = byId.get(String(seat.seatId));
+    if (!old || !!seat.isPrimary !== !!old.isPrimary || !levelPreserved(old.level, seat.level)
+      || !Number.isFinite(old.variationDbRaw) || !Number.isFinite(seat.variationDbRaw)
+      || seat.variationDbRaw > old.variationDbRaw + PHYSICAL_MATERIAL_DAMAGE_DB) return false;
+    pairs.push({ primary: !!seat.isPrimary,
+      before: wholeDesignValue(old.variationDbRaw), after: wholeDesignValue(seat.variationDbRaw) });
+  }
+  if (!evaluateProtectedSeatSafety(candidate, baseline).safe) return false;
+
+  const primary = pairs.filter(pair => pair.primary);
+  if (!primary.length) return false;
+  const summary = group => ({
+    beforeWorst: Math.max(...group.map(pair => pair.before)),
+    afterWorst: Math.max(...group.map(pair => pair.after)),
+    beforeTotal: group.reduce((total, pair) => total + pair.before, 0),
+    afterTotal: group.reduce((total, pair) => total + pair.after, 0),
+  });
+  const p = summary(primary), all = summary(pairs);
+  if (p.afterWorst > p.beforeWorst || p.afterTotal > p.beforeTotal || all.afterWorst > all.beforeWorst) return false;
+  const improved = group => group.afterWorst < group.beforeWorst
+    || (group.afterWorst === group.beforeWorst && group.afterTotal < group.beforeTotal);
+  const primaryUnchanged = primary.every(pair => pair.after === pair.before);
+  return pairs.some(pair => pair.after < pair.before)
+    && (improved(p) || (primaryUnchanged && improved(all)));
+}
+
+/**
+ * The established group-level route remains valid. The new whole-dB route
+ * admits a protected individual-seat or same-level improvement to canonical
+ * selection, which retains the stricter physical materiality and safety gates.
+ * Electronic candidates are NOT subject to this filter.
  */
 export function isPhysicalRecommendationAcceptable(baseline, candidate) {
-  if (!baseline || !candidate) return false;
+  if (!baseline || !candidate || hasP14Regression(baseline, candidate)) return false;
   const material = isMaterialImprovement(baseline, candidate);
-  if (!material?.material) return false;
-  if (!hasGenuineLevelImprovement(baseline, candidate)) return false;
-  if (hasP14Regression(baseline, candidate)) return false;
-  return true;
+  if (material?.material && hasGenuineLevelImprovement(baseline, candidate)) return true;
+  if (material?.valid === false) return false;
+  return hasProtectedWholeDbSeatImprovement(baseline, candidate);
 }
 
 /**
@@ -339,9 +410,9 @@ export function isPhysicalCandidate(result) {
 }
 
 /**
- * Filter a candidate pool for physical significance: remove physical
- * candidates that lack a genuine level improvement. Electronic candidates
- * pass through untouched (they are not subject to the physical gate).
+ * Filter the physical candidate pool for canonical selection. A protected
+ * whole-dB seating improvement can qualify without changing a group grade.
+ * Electronic candidates pass through untouched.
  */
 export function filterPhysicalForSignificance(candidates, baseline) {
   if (!Array.isArray(candidates)) return [];
