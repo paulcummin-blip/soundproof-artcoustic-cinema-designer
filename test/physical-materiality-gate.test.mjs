@@ -109,7 +109,7 @@ test("3. L1 → L1 with 6 dB improvement: physical recommendation allowed", () =
   assert.equal(m.rule, "physical-l1-l1-variation");
 });
 
-test("4. L1 → L1 with 5.9 dB improvement: rejected", () => {
+test("4. L1 → L1 with a six-whole-dB improvement: allowed", () => {
   const baseline = result({
     p19Var: 5.0, p20Var: 11.0,
     perSeatP20: [seat("s1", 11.0), seat("s2", 10.0, false)],
@@ -119,7 +119,22 @@ test("4. L1 → L1 with 5.9 dB improvement: rejected", () => {
     perSeatP20: [seat("s1", 5.1), seat("s2", 5.1, false)],
   });
   const m = isPhysicalMaterialImprovement(baseline, candidate);
-  assert.equal(m.material, false, `Expected NOT material, got: ${m.reason}`);
+  assert.equal(m.material, true, `Expected the whole-dB difference to qualify, got: ${m.reason}`);
+  assert.equal(m.rule, "physical-l1-l1-variation");
+  assert.equal(m.details.improvement, 6);
+});
+
+test("4a. L1 → L1 with a five-whole-dB improvement: rejected", () => {
+  const baseline = result({
+    p19Var: 5.0, p20Var: 11.0,
+    perSeatP20: [seat("s1", 11.0), seat("s2", 10.0, false)],
+  });
+  const candidate = result({
+    p19Var: 5.0, p20Var: 6.1,
+    perSeatP20: [seat("s1", 6.1), seat("s2", 6.1, false)],
+  });
+  const m = isPhysicalMaterialImprovement(baseline, candidate);
+  assert.equal(m.material, false);
   assert.equal(m.rule, "physical-below-materiality");
 });
 
