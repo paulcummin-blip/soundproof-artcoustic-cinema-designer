@@ -22,4 +22,4 @@
 export const INSTANCE_AUTHORITY_VERSION = 4;
 export const BASS_ANALYSIS_CONTRACT_VERSION = 24; // v24: P19 target authority alignment — P19 graded against canonical house target H(f) (same as graph), NOT capability-shaped practical target T(f). Protected nulls no longer excluded from P19 scan — they suppress positive EQ but remain in scoring. T(f) retained as internal prediction guide only.
 export const COMPLETED_BASS_CACHE_VERSION = 14; // v14: compact graph authority persists the canonical correction curve required by the production graph gate.
-export const RP22_BASS_METRIC_SCHEMA_VERSION = 22; // v22: P18 requires both sustained Method C qualifications; use common whole-Hz assessment and refresh pre-correction results.
+export const RP22_BASS_METRIC_SCHEMA_VERSION = 23; // v23: received-domain P18 uses the fixed P14-total-normalised house target; both Method C qualifications and grading unchanged.

@@ -35,7 +35,8 @@
 // regenerate the EQ filter bank when the response shape is unchanged.
 
 import { applyBassSmoothing } from "@/components/room/bass/bassGraphSmoothing";
-import { requiredP14ExtensionHz } from "@/components/utils/p14HouseCurveNormalisation";
+import { normaliseHouseCurveToP14Total } from "@/components/utils/p14HouseCurveNormalisation";
+import { artcousticHouseCurveOffsetAt } from "@/components/utils/artcousticHouseCurve";
 import { resolveP18DesignHz } from "@/components/utils/p18ExtensionAuthority";
 import { computeResponseTargetF3, computeCapabilityTargetF3 } from "@/components/utils/p18PhysicallyQualifiedAuthority";
 
@@ -105,14 +106,15 @@ export function assessP18AgainstRequiredExtension({
   upperLfeHz = 120,
   productCurveMinHz = null,
   activeSubs = [],
+  responseDomain = "per-frequency",
 }) {
   if (!Array.isArray(rspPostEqCurve) || !rspPostEqCurve.length) return null;
   const targetDb = Number(selectedP14TargetDb);
   const requiredHz = Number(requiredExtensionHz);
-  // p18CutoffDb (= P14Target − 3) is NOT used as an absolute per-frequency SPL
-  // floor for the in-room response. It remains in the return for diagnostic
-  // compatibility with product-extension consumers, but the achieved in-room
-  // F3 uses the response's own 60–200 Hz median (METHOD A).
+  // The source capability branch retains the selected P14 target and 3 dB
+  // reserve. A broadband-normalised received response must instead be compared
+  // with the immutable, equally normalised house target (not a lowered fitting
+  // target, a seat-specific offset, or the broadband dBC number at each bin).
   const absoluteCutoffDb = Number.isFinite(Number(p18CutoffDb)) ? Number(p18CutoffDb) : null;
   const usableLfHz = Number.isFinite(Number(configuredUsableLfHz))
     ? Number(configuredUsableLfHz)
@@ -134,7 +136,18 @@ export function assessP18AgainstRequiredExtension({
   // P18 F3 (Method C): response >= selected house target - 3 dB;
   // product capability >= selected house target + 3 dB residual headroom.
   // Both must qualify; response-only results are diagnostic, not verified.
-  const rspF3 = computeResponseTargetF3(rspPostEqCurve, targetDb, validMinHz);
+  const responseTargetDb = responseDomain === "p14-total-normalised"
+    ? normaliseHouseCurveToP14Total({
+        houseCurveShape: [15,20,25,31.5,40,50,63,80,100,120,150,200,400]
+          .map(frequency => ({ frequency, offsetDb: artcousticHouseCurveOffsetAt(frequency) })),
+        selectedP14TargetDb: targetDb, requiredExtensionHz: 20, upperLfeHz: 120,
+      })?.operatingCurveOffsetDb ?? null
+    : targetDb;
+  // Fail closed if the fixed normalisation cannot be established.
+  const responseF3 = curve => Number.isFinite(responseTargetDb)
+    ? computeResponseTargetF3(curve, responseTargetDb, validMinHz)
+    : { f3Hz: null, bounded: false, upperBoundHz: null, qualification: "missing-data" };
+  const rspF3 = responseF3(rspPostEqCurve);
   const rspBounded = rspF3.bounded === true;
   const rspExtensionHz = rspBounded ? rspF3.upperBoundHz : rspF3.f3Hz;
 
@@ -156,7 +169,7 @@ export function assessP18AgainstRequiredExtension({
   }
 
   const seatResults = seatCurves.map((seat) => {
-    const seatF3 = computeResponseTargetF3(seat.responseData, targetDb, validMinHz);
+    const seatF3 = responseF3(seat.responseData);
     const seatBounded = seatF3.bounded === true;
     return {
       seatId: seat.seatId,
@@ -183,8 +196,9 @@ export function assessP18AgainstRequiredExtension({
     selectedP14TargetDb: Number.isFinite(targetDb) ? targetDb : null,
     requiredExtensionHz: requiredHz,
     p18CutoffDb: absoluteCutoffDb,
-    rspRefDb: null,
-    rspCutoffDb: null,
+    responseDomain,
+    rspRefDb: Number.isFinite(responseTargetDb) ? responseTargetDb : null,
+    rspCutoffDb: Number.isFinite(responseTargetDb) ? responseTargetDb - 3 : null,
     relativeCutoffDb: -3,
     configuredUsableLfHz: usableLfHz,
     rspExtensionHz,

@@ -318,6 +318,7 @@ export function evaluateCanonicalBassAuthority({
     .filter(Number.isFinite);
   const productCurveMinHz = productCurveMinHzValues.length ? Math.max(...productCurveMinHzValues) : null;
   const extensionAssessment = assessP18AgainstRequiredExtension({
+      responseDomain: "p14-total-normalised",
     rspPostEqCurve: canonicalResult.canonicalPostEqRsp,
     canonicalTargetCurve: canonicalResult.canonicalTargetCurve,
     perSeatPostEqCurves: canonicalResult.canonicalPostEqSeatResponses,

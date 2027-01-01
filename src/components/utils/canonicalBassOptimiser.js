@@ -647,6 +647,7 @@ function buildCanonicalCandidate({
 
     // P18 via the SAME authority used by production
     const p18Assessment = assessP18AgainstRequiredExtension({
+      responseDomain: "p14-total-normalised",
       rspPostEqCurve: finalPost,
       canonicalTargetCurve: targetCurve,
       perSeatPostEqCurves: candidatePerSeatCurves,
