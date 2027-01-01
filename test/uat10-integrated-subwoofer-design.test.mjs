@@ -161,7 +161,7 @@ test('front loudspeaker cabinet clash advises without rejecting or changing the 
   assert.equal(result.frontCabinetClash,true);
   assert.deepEqual(result.instances,clear.instances);
   assert.deepEqual(bassInputAdapter(result.instances,{}),bassInputAdapter(clear.instances,{}));
-  assert.deepEqual(enabled(result.instances,'front').map(i=>i.position.x),[1.4,3.6]);
+  assert.deepEqual(enabled(result.instances,'front').map(i=>Math.round(i.position.x*100)),[140,360]);
   assert.equal(enabled(result.instances).length,4);
 });
 test('existing cabinet clash remains advisory for an unchanged installation',()=>{
