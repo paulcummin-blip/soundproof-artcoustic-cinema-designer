@@ -17,7 +17,7 @@ import { buildAuthoritativeAutoAlignDelays } from "../useAuthoritativeBassRespon
 //   3. Gather placement candidates (Stage 2 finalists only — Current excluded)
 //   4. Compute raw transfers per candidate (worker — modal simulation)
 //   5. Search delay + polarity + trim per CHALLENGER candidate (main thread)
-//   6. Promote 2-3 best challengers
+//   6. Promote up to five challengers (existing three + two seat-informed)
 //   7. Canonical confirmation on promoted challengers (worker — EQ, P14/P18/P19/P20)
 //   8. If no valid authority existed, confirm Current with INSTALLED tuning (no search)
 //   9. Primary-seat protection (reject candidates that damage primary seats)
@@ -80,7 +80,7 @@ import { allowsAutomaticPlacement, automaticPositionPhases, requiresLateralSymme
 import { eligibleCrossQuantityPlacements } from './eligibleCrossQuantityPlacements.js';
 import { enrichCoordinatedDiagnosticsWithEvaluations } from "./coordinatedDiagnosticsEnrichment.js";
 import { setCombinedResult } from "./improveBassV2Store.js";
-import { computeProxyCandidateMetrics, promoteProxyChallengers } from "./proxyCandidateMetrics.js";
+import { computeProxyCandidateMetrics, promoteSeatInformedChallengers } from "./proxyCandidateMetrics.js";
 import { selectCanonicalObjectives, explainFinalSelection, dedupeCandidates } from "./canonicalObjectiveSelection.js";
 import { buildCandidateLedger, buildProxyIndex } from "./candidateLedger.js";
 import {
@@ -91,7 +91,7 @@ import { createCrossQuantityAuditTrail } from "./crossQuantityAuditTrail.js";
 import { V2_ENGINE_REVISION } from "./v2EngineRevision.js";
 import { buildElectronicConfirmationLedger } from "./electronicConfirmationLedger.js";
 
-const MAX_CHALLENGERS = 3;
+const MAX_CHALLENGERS = 5;
 
 // Bounded concurrency for INDEPENDENT canonical confirmations. The V2
 // engine's search phases stay sequential on one worker; only confirmation
@@ -449,9 +449,14 @@ function runProxySearch(candidate) {
   const sources = rawTransfer.sources || [];
   const sourceCount = sources.length;
   if (sourceCount <= 1) {
+    const tuning = [{ delayMs: 0, gainDb: 0, polarity: 0 }];
+    // Keep the original single-source legacy ranking; new slots can still
+    // compare actual seat-to-RSP differences without searching electronics.
+    const { proxySeatDeviations } = computeProxyCandidateMetrics(rawTransfer, tuning, { includeSeatDeviations: true });
     return {
-      tuning: [{ delayMs: 0, gainDb: 0, polarity: 0 }],
+      tuning,
       delays: [0], gains: [0], polarities: [0], score: Infinity,
+      proxySeatDeviations,
     };
   }
 
@@ -464,7 +469,7 @@ function runProxySearch(candidate) {
   if (!best?.tuning) return null;
 
   const tuning = best.tuning;
-  const proxyMetrics = computeProxyCandidateMetrics(rawTransfer, tuning);
+  const proxyMetrics = computeProxyCandidateMetrics(rawTransfer, tuning, { includeSeatDeviations: true });
 
   return {
     tuning, delays: best.delays, gains: best.gains, polarities: best.polarities,
@@ -474,6 +479,7 @@ function runProxySearch(candidate) {
     proxyWorstSeatRange: proxyMetrics.proxyWorstSeatRange,
     proxyAllSeatRange: proxyMetrics.proxyAllSeatRange,
     proxyBalancedRange: proxyMetrics.proxyBalancedRange,
+    proxySeatDeviations: proxyMetrics.proxySeatDeviations,
   };
 }
 
@@ -1628,7 +1634,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
     // retain the existing ordered escalation and materiality stops.
     //
     // Each phase generates many candidates, fast-screens them, and promotes
-    // only 2-3 into the expensive V2 pipeline. The funnel ensures
+    // up to five from the merged shortlist into the expensive V2 pipeline. The funnel ensures
     // FULL_STAGE2_PLACEMENT_EVALUATIONS correspond to promoted candidates,
     // NOT generated local candidates.
     let materialSubImprovementFound = false;
@@ -1666,6 +1672,11 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
       { name: "individual", label: "Testing final position options", confirmLabel: "Confirming final solution" },
     ];
 
+    // Score Current's already-captured transfers at its installed tuning exactly
+    // once. This is a read-only comparison for the extra slots, never a search.
+    const currentSeatDeviations = placementGate
+      ? computeProxyCandidateMetrics(savedCurrentRawTransfer, savedEffectiveBaseline, { includeSeatDeviations: true }).proxySeatDeviations
+      : null;
     const activePositionPhases = automaticPositionPhases(currentPositions.length);
     for (const escPhase of escalationPhases.filter(p => activePositionPhases.includes(p.name))) {
       // Placement gate: skip the entire physical escalation when the gate is
@@ -1751,7 +1762,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
       allCandidates = [...allCandidates, ...phaseResult.promoted];
 
       // ── Promote from merged pool (global + all local so far)
-      const promoted = promoteProxyChallengers(allCandidates, MAX_CHALLENGERS);
+      const promoted = promoteSeatInformedChallengers(allCandidates, MAX_CHALLENGERS, currentSeatDeviations);
 
       // ── Confirm only NEW promoted candidates (skip already-confirmed)
       const confirmedIds = new Set(confirmedResults.map((r) => r.candidateId));
@@ -1814,6 +1825,7 @@ export async function runImproveBassV2(projectId, versionId, params, callbacks) 
                lateralSymmetryVerified: requiresLateralSymmetry(candidate.finalist.sources.length),
                movementDescription:candidate.movement,positionCoordinates:candidate.coordinates || result.coordinates,
               candidateOrigin:candidate.candidateOrigin || "global-placement"});
+            if (candidate.seatInformedPromotion) bound.seatInformedPromotion = candidate.seatInformedPromotion;
             if (optionIndex > 0) bound.candidateId = String(candidate.id || "position") + "::alt" + optionIndex;
             const check=validateCandidateForRun(bound,validationContextForCandidate(candidate,validationContext));
             if(check.nonAssessable){recordNonAssessable(escPhase.name,bound,check);}
