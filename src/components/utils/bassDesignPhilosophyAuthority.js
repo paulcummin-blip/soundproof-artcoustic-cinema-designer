@@ -35,7 +35,7 @@
 // regenerate the EQ filter bank when the response shape is unchanged.
 
 import { applyBassSmoothing } from "@/components/room/bass/bassGraphSmoothing";
-import { normaliseHouseCurveToP14Total } from "@/components/utils/p14HouseCurveNormalisation";
+import { normaliseHouseCurveToP14Total, requiredP14ExtensionHz } from "@/components/utils/p14HouseCurveNormalisation";
 import { artcousticHouseCurveOffsetAt } from "@/components/utils/artcousticHouseCurve";
 import { resolveP18DesignHz } from "@/components/utils/p18ExtensionAuthority";
 import { computeResponseTargetF3, computeCapabilityTargetF3 } from "@/components/utils/p18PhysicallyQualifiedAuthority";
