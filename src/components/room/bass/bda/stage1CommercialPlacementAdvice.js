@@ -49,10 +49,21 @@ export function samePracticalInstallation(a,b) {
 // and group event to match, in both directions.
 function sameCancellationEvidence(a,b) {
   const valid=e=>[e.centreHz,e.widthHz,e.depthDb].every(finite)&&e.widthHz>0;
-  const match=(A,B)=>A.every(valid)&&B.every(valid)&&bijection(A,B,(p,q)=>
-    p.scope===q.scope&&String(p.seatId)===String(q.seatId)&&p.priority===q.priority&&
+  const similar=(p,q)=>p.scope===q.scope&&String(p.seatId)===String(q.seatId)&&p.priority===q.priority&&
     Math.abs(p.centreHz-q.centreHz)<=Math.max(p.widthHz,q.widthHz)/2&&
-    Math.abs(p.depthDb-q.depthDb)<material);
+    Math.abs(p.depthDb-q.depthDb)<material;
+  const match=(A,B)=>{
+    if(!A.every(valid)||!B.every(valid)) return false;
+    const individual=E=>E.filter(e=>e.scope!=='group');
+    const grouped=E=>E.filter(e=>e.scope==='group');
+    // Group averages can merge two adjacent troughs when the recovery between
+    // them crosses the detector boundary. Do not call that a changed installation
+    // if all individually affected seats still match and every aggregate trough
+    // has a counterpart of comparable depth in the same frequency region.
+    return bijection(individual(A),individual(B),similar)&&
+      grouped(A).every(p=>grouped(B).some(q=>similar(p,q)))&&
+      grouped(B).every(q=>grouped(A).some(p=>similar(p,q)));
+  };
   return match(a.preliminaryAcoustics.occupied,b.preliminaryAcoustics.occupied)&&match(events(a),events(b));
 }
 const severe = (o,previews) => events(o)?.some(e=>cancellationInBand(e,CANCELLATION_BANDS.standard)&&e.depthDb>=PRIMARY_NULL_SEVERE_DB) ||

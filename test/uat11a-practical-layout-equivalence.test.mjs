@@ -13,7 +13,7 @@ import { DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physicsOptions } from '@/components/
 
 const marked=a=>[...a.cards].filter(([,v])=>v.endorsed).map(([k])=>k);
 const centres=[{x:1.25,y:.1375,z:1.1,placement:'front'},{x:3.75,y:.1375,z:1.1,placement:'front'},{x:1.25,y:6.0625,z:.4,placement:'rear'},{x:3.75,y:6.0625,z:.4,placement:'rear'}];
-const context={roomDims:{widthM:5,lengthM:6.2,heightM:2.5},rspPosition:{x:2.5,y:4.13,z:1.2},seatingPositions:[
+const context={roomDims:{widthM:5,lengthM:6.2,heightM:2.5},rspPosition:{x:2.5,y:3.23,z:1.2},seatingPositions:[
  ...[1.9,2.5,3.1].map((x,i)=>({id:'R1S'+(i+1),x,y:3.23,z:1.2,priority:i===1?'primary':'secondary'})),
  ...[1.6,2.2,2.8,3.4].map((x,i)=>({id:'R2S'+(i+1),x,y:5.03,z:1.6,priority:i===1||i===2?'primary':'secondary'}))],physicsOptions};
 const event=(depth=7)=>({scope:'seat',seatId:'p',priority:'primary',centreHz:101,startHz:95,endHz:107,widthHz:12,depthDb:depth});
@@ -120,7 +120,7 @@ function metrics(o){
    events:o.preliminaryAcoustics.occupied.filter(e=>e.scope==='seat'&&e.priority==='primary').map(({seatId,centreHz,depthDb,widthHz})=>({seatId,centreHz,depthDb,widthHz}))};
 }
 test('actual seven-seat reconstruction: exact 0/10/30/50 mm responses, graphs and honest endorsements',()=>{
- const initial=physicalOption(context,centres,'start',true); console.log('DEBUG baseline',JSON.stringify(initial.preliminaryAcoustics.occupied));
+ const initial=physicalOption(context,centres,'start',true);
  for(const mm of [0,10,30,50]){
   const xyz=centres.map(p=>({...p,x:p.x<2.5?p.x+mm/1000:p.x-mm/1000}));
   const b=physicalOption(context,xyz,'four');assert.ok(near(initial,b));
@@ -128,7 +128,6 @@ test('actual seven-seat reconstruction: exact 0/10/30/50 mm responses, graphs an
   // Preserve the actual current / candidate response evidence in the graph.
   const previews=normalisePreviewsForDisplay(options.map(buildStage1PreviewFromQualification));
   assert.equal(previews.previews.length,2);
-  console.log('DEBUG seven',mm,JSON.stringify({metrics:metrics(b),occupied:b.preliminaryAcoustics.occupied,advice:[...advice(options,true).cards]}));
   const expected=mm<=10?['start','four']:['start'];
   const r=renderCheck(options,expected,{previews});
   console.log('ACTUAL seven-seat',mm+'mm',JSON.stringify({before:metrics(initial),after:metrics(b),endorsed:marked(r),copy:[...r.cards.values()],message:r.message}));
@@ -147,7 +146,6 @@ test('actual Cinema A reconstruction: official generated coordinates and height 
   const b=physicalOption(input,xyz.map(p=>({...p,z:p.z+mm/1000})),'four');
   assert.equal(near(a,b),mm<=50);
   const options=[a,b],previews=normalisePreviewsForDisplay(options.map(buildStage1PreviewFromQualification));
-  console.log('DEBUG A',mm,JSON.stringify({before:metrics(a),after:metrics(b),beforeEvents:a.preliminaryAcoustics.occupied,afterEvents:b.preliminaryAcoustics.occupied,advice:[...advice(options,true).cards]}));
   const r=renderCheck(options,['start','four'],{input,previews});
   console.log('ACTUAL Cinema A height',mm+'mm',JSON.stringify({before:metrics(a),after:metrics(b),endorsed:marked(r),copy:[...r.cards.values()]}));
  }
