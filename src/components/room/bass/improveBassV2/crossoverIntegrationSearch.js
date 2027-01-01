@@ -303,6 +303,30 @@ export function runCrossoverIntegrationSearch({
       screen({crossover:cross,tuning});
     }
   }
+  // Use the remaining budget to refine the best installed-crossover paired
+  // solutions. Explore differential gain and phase jointly rather than only
+  // small random moves. The grid is bounded and uses actual candidate values.
+  if (linked.length === 2 && currentTuning.length === 4 && new Set(linked.flat()).size === 4) {
+    const installedRecords=all.filter(c=>JSON.stringify(c.crossover)===JSON.stringify(currentCrossover));
+    const primarySeeds=[...installedRecords].sort((a,b)=>a.score-b.score);
+    const safeSeeds=primarySeeds.filter(c=>seatProtectionsHold(baselineScreen?.perSeat,c.perSeat,priorityMap));
+    const first = new Set(linked[0]);
+    const parents=[...new Map([primarySeeds[0],safeSeeds[0],...[...installedRecords].sort((a,b)=>a.allSeatScore-b.allSeatScore).slice(0,1)].filter(Boolean).map(c=>[c.key,c])).values()].slice(0,2);
+    const startCount=diagnostics.screened;
+    outerFine: for(const parent of parents) {
+      for(const da of [0,-1,1]) for(const db of [0,-1,1])
+        for(const dg of [0,1.5,-1.5]) for(const pa of [0,-20,20]) for(const pb of [0,20,40]) {
+          if(diagnostics.screened>=maxScreenings)break outerFine;
+          const tuning=parent.tuning.map((t,i)=>({...t,
+            delayMs:clamp(Math.round((t.delayMs+(first.has(i)?da:db))*4)/4,0,20),
+            gainDb:clamp(t.gainDb+(first.has(i)?dg:0),-6,0),
+            phaseControlDeg:clamp(Math.round((t.phaseControlDeg+(first.has(i)?pa:pb))/5)*5,0,175),
+          }));
+          screen({crossover:{...parent.crossover},tuning});
+        }
+    }
+    diagnostics.installedRefinementTrials=diagnostics.screened-startCount;
+  }
   diagnostics.refinementMs = performance.now() - refinementStarted;
   diagnostics.refinementCandidates = diagnostics.screened - diagnostics.crossoverCandidates - diagnostics.jointCandidates;
   // Seat-consistency finalists as before, plus the best response-quality
@@ -341,8 +365,9 @@ export function runCrossoverIntegrationSearch({
   // of the two strongest primary-seat outcomes.
   candidates.sort(compareZeroFailFirst);
   const bestRsp=[...candidates].sort((a,b)=>p19(a)-p19(b)||compareZeroFailFirst(a,b))[0];
-  const retained=candidates.slice(0,3);
-  if(bestRsp && !retained.includes(bestRsp)) retained[2]=bestRsp;
+  const baselineGrades=new Map((baseline.perSeatP20||[]).map(s=>[s.seatId,s.level]));
+  const bestNoGradeLoss=candidates.find(c=>(c.perSeatP20||[]).every(s=>s.level>=baselineGrades.get(s.seatId)));
+  const retained=[...new Set([candidates[0],bestNoGradeLoss,bestRsp,...candidates].filter(Boolean))].slice(0,3);
   diagnostics.confirmationMs=performance.now()-confirmationStarted;
   diagnostics.runtimeMs=performance.now()-started;
   diagnostics.status=candidates.length?"completed":"no_safe_improvement";
