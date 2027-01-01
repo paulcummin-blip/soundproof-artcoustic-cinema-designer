@@ -203,6 +203,21 @@ const comparativeBenefit = ({gain,observedGain,concern}) => {
   return concern ? phrase.replace(/\.$/,'')+', '+concern+'.' : phrase;
 };
 
+// UAT-11B: a separate commercial sentence, earned by the existing comparison.
+// The detailed technical description and every qualification/endorsement
+// decision are unchanged. Where a limitation or material trade-off prevents
+// an unambiguous benefit, omit the commercial sentence.
+const commercialBenefitText={
+  primaryResponse:'Smoother bass at Primary seats.',
+  primary:'More consistent bass at Primary seats.',
+  secondary:'More consistent bass at Secondary seats.',
+  foundation:'Smoother low bass across the seating area.',
+  upperBass:'Smoother upper bass across the seating area.',
+  consistency:'More consistent bass across the seating area.',
+  primaryFoundation:'Smoother low bass at Primary seats.',
+  primaryUpper:'Smoother upper bass at Primary seats.',
+};
+
 export function buildCommercialPlacementAdvice(options, assessmentReady, previews) {
   const cards=new Map();
   const list=(options||[]).filter(Boolean);
@@ -240,9 +255,12 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
   for(const option of list) {
     const approved=endorsed.includes(option);
     const relative=comparisons.get(option.evidenceKey);
-    let description='';
+    let description='', commercialDescription='';
     if(approved) {
       description=relative?.gain&&!relative.concern?comparativeBenefit(relative):absoluteBenefit(option,eligible(option));
+      if(relative?.gain&&!relative.concern) commercialDescription=commercialBenefitText[relative.gain]||'';
+      else if(eligible(option)) commercialDescription=events(option).some(e=>cancellationInBand(e,CANCELLATION_BANDS.focus))
+        ? 'Consistent bass across the seating area.' : 'Good low-bass foundation for calibration.';
       // The retained installation can also earn a positive, specific reason
       // for staying put. Use the existing comparison in reverse against a
       // genuinely less favourable same-quantity alternative, never against a
@@ -252,11 +270,17 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
           (comparisons.get(o.evidenceKey)?.concern||!comparisons.get(o.evidenceKey)?.gain));
         if(other) {
           const retain=compare(other,current);
-          if(retain.gain&&!retain.concern&&retain.gain!=='seatingTargets') description=comparativeBenefit(retain);
+          if(retain.gain&&!retain.concern&&retain.gain!=='seatingTargets') {
+            description=comparativeBenefit(retain);
+            commercialDescription=commercialBenefitText[retain.gain]||'';
+          }
         }
       }
-      if(relative?.concern&&!relative.equivalent) description=relative.observedGain?comparativeBenefit(relative):
-        absoluteBenefit(option,eligible(option)).replace(/\.$/,'')+', '+relative.concern+'.';
+      if(relative?.concern&&!relative.equivalent) {
+        description=relative.observedGain?comparativeBenefit(relative):
+          absoluteBenefit(option,eligible(option)).replace(/\.$/,'')+', '+relative.concern+'.';
+        commercialDescription='';
+      }
     } else if(relative?.observedGain) {
       description=comparativeBenefit(relative);
     }
@@ -264,7 +288,7 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
     // improve; never suggest that it has passed qualification or will calibrate.
     const caution=limitation(option,previews);
     if(approved&&caution) description=description.replace(/\.$/,'')+'; '+caution.charAt(0).toLowerCase()+caution.slice(1);
-    cards.set(option.evidenceKey,{endorsed:approved,description});
+    cards.set(option.evidenceKey,{endorsed:approved,description,commercialDescription});
   }
   const message=endorsed.length&&!suitable.length
     ? 'Highlighted layouts are the strongest starting points; further bass optimisation is needed.'

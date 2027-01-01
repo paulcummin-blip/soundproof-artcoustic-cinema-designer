@@ -159,6 +159,7 @@ function Stage1Card({
   canCancelSelection,
   copy,
   reserveBenefitSpace,
+  reserveStartingLabel,
   onSelect,
   isApplied,
   optionKey,
@@ -175,19 +176,19 @@ function Stage1Card({
     <div data-stage1-card-quantity={option.quantity} data-stage1-evidence-key={option.evidenceKey} data-stage1-selected={highlightSelection ? "true" : undefined}
       data-stage1-acoustic-distinction={copy.endorsed ? "Recommended placement" : undefined}
       data-stage1-endorsed={copy.endorsed ? "true" : undefined}
-      className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card p-4"
+      className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card p-3"
       style={copy.endorsed ? { borderColor:"var(--brand-green)", boxShadow:"inset 0 0 0 2px var(--brand-green)" } : undefined}>
-      <div className="min-h-8 text-[11px] font-semibold leading-4 text-[color:var(--brand-green)]">
+      {reserveStartingLabel && <div className="min-h-4 text-[11px] font-semibold leading-4 text-[color:var(--brand-green)]">
         {option.isCurrent ? "Starting layout" : ""}
-      </div>
+      </div>}
       <div className="text-[16px] font-semibold leading-5 text-foreground font-report-heading">
         {LAYOUT_TITLES[option.quantity] || `${option.quantity} Subwoofers`}
       </div>
-      <div className="h-8 text-[12px] leading-4 text-muted-foreground">
+      <div className="min-h-8 text-[12px] leading-4 text-muted-foreground" data-stage1-placement-label="true">
         {layoutPlacementLabel(option.familyLabel, option, roomDims)}
       </div>
-      {reserveBenefitSpace && <div className="min-h-[3.25rem]">{copy.description && <p data-stage1-benefit="true" className="mb-1 text-[12px] leading-relaxed text-foreground">{copy.description}</p>}</div>}
-      <div className="mt-3">
+      {reserveBenefitSpace && <div className="min-h-4">{copy.commercialDescription && <p data-stage1-benefit="true" className="text-[12px] leading-4 text-foreground">{copy.commercialDescription}</p>}</div>}
+      <div className="mt-2">
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} layout illustration`}
           renderEnlarged={() => (
@@ -197,7 +198,7 @@ function Stage1Card({
           <LayoutMiniSchematic option={option} roomDims={roomDims} seatingPositions={seatingPositions} rspPosition={rspPosition} />
         </Stage1HoverEnlarge>
       </div>
-      <div className="mt-3">
+      <div className="mt-2">
         <div className="mb-1 text-[11px] text-muted-foreground">Predicted placement response</div>
         <Stage1HoverEnlarge
           label={`${LAYOUT_TITLES[option.quantity]} response graph`}
@@ -224,7 +225,7 @@ function Stage1Card({
           />
         </Stage1HoverEnlarge>
       </div>
-      <div className="mt-auto flex items-center gap-2 pt-5">
+      <div className="mt-auto flex items-center gap-2 pt-3">
         <button type="button" onClick={() => onSelect(highlightSelection ? null : optionKey)}
           disabled={!option.ready || (highlightSelection && !canCancelSelection)}
           aria-label={canCancelSelection ? "Selected, cancel selection" : highlightSelection ? "Selected" : undefined}
@@ -450,10 +451,9 @@ export default function Stage1LayoutCards({
       )}
 
       <CollapsibleRegion open={showFull} instant={presentation.instant} data-stage1-comparison="true">
-      <div className="space-y-6 pt-6">
+      <div className="space-y-4 pt-3">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
 
-      {advice.message && <p data-stage1-placement-advice="true" className="text-[12px] text-muted-foreground">{advice.message}</p>}
       <div className="grid gap-4" style={{gridTemplateColumns: orderedOptions.length === 4 ? "repeat(auto-fit,minmax(min(100%,max(320px,calc(50% - 8px))),1fr))" : "repeat(auto-fit,minmax(min(100%,260px),1fr))"}}>
         {discovering && [0, 1, 2].map((q) => (
           <div key={q} className="h-24 animate-pulse rounded-lg border border-dashed border-[#C9C2B8] bg-[#F8F7F4]" />
@@ -475,7 +475,8 @@ export default function Stage1LayoutCards({
               responseYMin={stage1Previews?.yMin}
               responseYMax={stage1Previews?.yMax}
               copy={advice.cards.get(option?.evidenceKey) || {}}
-              reserveBenefitSpace={[...advice.cards.values()].some(c=>c.description)}
+              reserveBenefitSpace={[...advice.cards.values()].some(c=>c.commercialDescription)}
+              reserveStartingLabel={orderedOptions.some(o=>o?.isCurrent)}
               highlightSelection={highlightedKey === key}
               canCancelSelection={highlightedKey === key && highlightedKey !== defaultSelection}
               onSelect={key => {
@@ -529,6 +530,18 @@ export default function Stage1LayoutCards({
       {!discovering && !waiting && !orderedOptions.every((o) => !o) && (
         <>
           <Stage1DetailedAnalysis options={orderedOptions} seatingPositions={seatingPositions} roomDims={roomDims} comparisonTable>
+            {advice.message && !advice.cards.size && <p data-stage1-placement-advice="true" className="text-[12px] text-muted-foreground">{advice.message}</p>}
+            {orderedOptions.some(o=>advice.cards.get(o?.evidenceKey)?.description) && (
+              <section data-stage1-placement-evidence="true" className="space-y-2 text-[12px] text-muted-foreground">
+                <h5 className="font-medium text-foreground">Placement comparison</h5>
+                {orderedOptions.filter(o=>advice.cards.get(o?.evidenceKey)?.description).map(o=>(
+                  <div key={o.evidenceKey}>
+                    <div className="font-medium text-foreground">{o.isCurrent?"Starting layout · ":""}{LAYOUT_TITLES[o.quantity]} · {layoutPlacementLabel(o.familyLabel,o,roomDims)}</div>
+                    <p>{advice.cards.get(o.evidenceKey).description}</p>
+                  </div>
+                ))}
+              </section>
+            )}
             {showRoomAdvisory && <Stage1ChallengingRoomAdvisory />}
           </Stage1DetailedAnalysis>
         </>
