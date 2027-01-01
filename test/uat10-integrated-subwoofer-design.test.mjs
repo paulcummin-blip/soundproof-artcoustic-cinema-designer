@@ -145,11 +145,70 @@ test('reselecting the identical physical installation is a true no-op',()=>{
   assert.equal(result.valid,true,result.reason);assert.equal(result.unchanged,true);
   assert.equal(result.instances,before);
 });
-test('a genuine front loudspeaker cabinet clash blocks the proposed installation',()=>{
-  const result=run([front(2.5)],{designState:{speakerSystem:{placedSpeakers:[{
-    role:'FC',model:'Q4-3',position:{x:2.5,y:0.1,z:1.1}
-  }]}}});
-  assert.equal(result.valid,false,result.reason);assert.match(result.reason,/clash/);
+// Reproduce the 28% / 72% four-SUB3-12 layout with a Q8-5 front stage.
+const clashCoords=[front(1.4),front(3.6),rear(1.4),rear(3.6)];
+const clashModels={front:'sub3-12',rear:'sub3-12'};
+const clashState=z=>({speakerSystem:{placedSpeakers:[
+  {role:'FL',model:'Q8-5',position:{x:1.4,y:0.1,z}},
+  {role:'FR',model:'Q8-5',position:{x:3.6,y:0.1,z}},
+]}});
+test('front loudspeaker cabinet clash advises without rejecting or changing the proposed installation',()=>{
+  const clear=run(clashCoords,{models:clashModels});
+  const result=run(clashCoords,{models:clashModels,designState:clashState(1.1)});
+  assert.equal(clear.valid,true,clear.reason);
+  assert.equal(clear.frontCabinetClash,false);
+  assert.equal(result.valid,true,result.reason);
+  assert.equal(result.frontCabinetClash,true);
+  assert.deepEqual(result.instances,clear.instances);
+  assert.deepEqual(bassInputAdapter(result.instances,{}),bassInputAdapter(clear.instances,{}));
+  assert.deepEqual(enabled(result.instances,'front').map(i=>i.position.x),[1.4,3.6]);
+  assert.equal(enabled(result.instances).length,4);
+});
+test('existing cabinet clash remains advisory for an unchanged installation',()=>{
+  const result=run(clashCoords,{models:clashModels,designState:clashState(1.1)});
+  const args={mode:'installed',instances:result.instances,models:clashModels,room,frontCfg:cfg,rearCfg:cfg};
+  const unchanged=prepareIntegratedSubwooferDesign({...args,designState:clashState(1.1)});
+  assert.equal(unchanged.valid,true);
+  assert.equal(unchanged.unchanged,true);
+  assert.equal(unchanged.frontCabinetClash,true);
+  assert.equal(unchanged.instances,result.instances);
+  const moved=prepareIntegratedSubwooferDesign({...args,designState:clashState(2.1)});
+  assert.equal(moved.frontCabinetClash,false);
+  const lowered=result.instances.map(i=>i.legacyGroup==='front'?{...i,bottomHeightM:0.1}:i);
+  assert.equal(prepareIntegratedSubwooferDesign({...args,instances:lowered,designState:clashState(1.1)}).frontCabinetClash,false);
+});
+test('draft clash is shown before Apply, remains live after Apply, clears on manual height adjustment',()=>{
+  const opts=[option(clashCoords)];
+  let view, calls=[];
+  const subCfg={...cfg,model:'SUB3-12'};
+  const props={status:'complete',options:opts,roomDims:room,subwooferInstances:[],frontSubsCfg:subCfg,rearSubsCfg:subCfg,
+    stage1Fingerprint:'fixed',projectId:'test-project',versionId:'test-version',seatingPositions:[],
+    designState:clashState(1.1),commitInstances:i=>calls.push(i)};
+  const render=p=>React.createElement(Cards,p);
+  const draftWarning={'data-draft-cabinet-clash':'true'};
+  const installedWarning={'data-installed-cabinet-clash':'true'};
+  const applyButton={'data-integrated-sub-apply':'true'};
+  Renderer.act(()=>{view=Renderer.create(render(props));});
+  Renderer.act(()=>view.root.findByProps({'data-stage1-card-quantity':4}).findByType('button').props.onClick());
+  assert.equal(view.root.findAllByProps(draftWarning).length,1);
+  assert.equal(view.root.findAllByProps(installedWarning).length,0);
+  assert.equal(view.root.findByProps(applyButton).props.disabled,false);
+  Renderer.act(()=>view.root.findByProps(applyButton).props.onClick());
+  assert.equal(calls.length,1);
+  assert.equal(view.root.findAllByProps({role:'alert'}).length,0);
+  const applied={...props,subwooferInstances:calls[0]};
+  Renderer.act(()=>view.update(render(applied)));
+  assert.equal(view.root.findAllByProps(installedWarning).length,1);
+  assert.equal(view.root.findAllByProps(draftWarning).length,0);
+  Renderer.act(()=>view.update(render({...applied,designState:clashState(2.1)})));
+  assert.equal(view.root.findAllByProps(installedWarning).length,0);
+  Renderer.act(()=>view.update(render(applied)));
+  assert.equal(view.root.findAllByProps(installedWarning).length,1);
+  const lowered=calls[0].map(i=>i.legacyGroup==='front'?{...i,bottomHeightM:0.1}:i);
+  Renderer.act(()=>view.update(render({...applied,subwooferInstances:lowered})));
+  assert.equal(view.root.findAllByProps(installedWarning).length,0);
+  assert.equal(calls.length,1);
+  view.unmount();
 });
 test('stale assessment, changed manual model and project identity cannot apply an old draft',()=>{
   const opts=[option([...f,...r])]; let view,commits=0;
