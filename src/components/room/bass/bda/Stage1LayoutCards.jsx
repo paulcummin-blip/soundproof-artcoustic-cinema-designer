@@ -27,7 +27,7 @@
 
 import useCurrentDesign from './useCurrentDesign';
 import {compareDesigns} from './currentDesignAdvice';
-import { DESIGN_MODELS, WALL_GROUPS, installedDesignIdentity, defaultLayoutModels, layoutModelCounts, prepareIntegratedSubwooferDesign } from './integratedSubwooferDesign';
+import { DESIGN_MODELS, WALL_GROUPS, installedDesignIdentity, defaultLayoutModels, layoutModelCounts, prepareIntegratedSubwooferDesign, frontCabinetClash } from './integratedSubwooferDesign';
 import { subwooferDisplayLabel } from '@/components/utils/subwooferDisplayLabel';
 import {buildStage1PreviewFromQualification, normalisePreviewsForDisplay} from './stage1ResponseRecovery';
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -357,6 +357,15 @@ export default function Stage1LayoutCards({
   const modelChanges=WALL_GROUPS.some(g=>modelCounts[g]&&activeModels[g]!==modelDefaults[g]);
   const incompleteInstalled=selectedMode==='installed'&&WALL_GROUPS.some(g=>modelCounts[g]&&!modelDefaults[g]);
   const needsApply=selectedMode!=='installed'||modelChanges||incompleteInstalled;
+  // Keep the advisory live from the canonical installed cabinets even when
+  // the comparison is collapsed or its acoustic assessment is refreshing.
+  const installedClash=frontCabinetClash(subwooferInstances,frontSubsCfg,designState);
+  // The same draft preparation used by Apply checks real cabinets, not
+  // schematic discovery symbols. It performs no writes or acoustic work.
+  const draftClash=needsApply && modelsChosen && selectedOption?.ready && !discovering && !waiting && !pending
+    && prepareIntegratedSubwooferDesign({mode:selectedMode,option:selectedOption,centres:geometry?.centres,
+      instances:subwooferInstances,models:activeModels,room:roomDims,frontCfg:frontSubsCfg,
+      rearCfg:rearSubsCfg,designState}).frontCabinetClash;
   const showRoomAdvisory = assessmentReady && !current && showChallengingRoomAdvisory(orderedOptions) &&
     !orderedOptions.some((option) => presentationStateOf(option) === "primary");
 
@@ -417,6 +426,11 @@ export default function Stage1LayoutCards({
         )}
         </CollapsibleRegion>
       </div>
+
+      {installedClash && <p role="status" data-installed-cabinet-clash="true"
+        className="mt-2 text-[12px] font-medium text-amber-800">
+        Front loudspeaker and subwoofer cabinets overlap. Adjust their heights or positions in Front Elevation before installation.
+      </p>}
 
       {/* Selection confirmation (full comparison open) and compact summary (folded). */}
       {summary && (
@@ -518,7 +532,7 @@ export default function Stage1LayoutCards({
               </label>
             ))}
           </div>
-          {needsApply&&<p className="text-[12px] text-muted-foreground">Cabinet fit and the installed acoustic response will be checked for your chosen models.</p>}
+          {needsApply&&<p className="text-[12px] text-muted-foreground">The installed acoustic response will be calculated for your chosen models. Check cabinet clearances before installation.</p>}
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" data-integrated-sub-apply="true"
               disabled={!modelsChosen||!needsApply||pending||typeof commitInstances!=='function'}
@@ -528,6 +542,9 @@ export default function Stage1LayoutCards({
             </button>
             {currentDraft&&<button type="button" onClick={resetDraft} className="min-h-10 rounded-md border border-border px-4 py-2 text-[12px]">Cancel</button>}
           </div>
+          {draftClash&&<p role="status" data-draft-cabinet-clash="true" className="text-[12px] font-medium text-amber-800">
+            Front loudspeaker and subwoofer cabinets overlap. You can apply this layout and adjust their heights or positions in Front Elevation.
+          </p>}
           {applyError&&<p role="alert" className="text-[12px] text-red-700">{applyError}</p>}
         </div>
       ):null}

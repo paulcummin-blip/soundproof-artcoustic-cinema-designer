@@ -83,6 +83,15 @@ function lockedScreenClash(instances,room,designState) {
   });
 }
 
+// A front-stage cabinet overlap is installation advice, not an acoustic
+// layout veto. Check the actual proposed/installed cabinet geometry, not the
+// model-independent discovery symbols; never move a cabinet automatically.
+export function frontCabinetClash(instances,frontCfg,designState) {
+  return hasFrontLcrSubClash({speakers:designState?.speakerSystem?.placedSpeakers,
+    frontSubs:active(instances).filter(i=>validModel(i.model,i.orientation)).map(i=>({...i,group:groupOf(i)})),
+    frontSubsCfg:frontCfg});
+}
+
 export function prepareIntegratedSubwooferDesign({mode,option,centres,instances=[],models={},room,frontCfg,rearCfg,designState}) {
   if(!room || ![room.widthM,room.lengthM,room.heightM].every(v=>Number.isFinite(v)&&v>0)) return fail('Room dimensions are not ready.');
   const installed=active(instances), counts=layoutModelCounts(mode,option,centres,instances,room);
@@ -155,7 +164,7 @@ export function prepareIntegratedSubwooferDesign({mode,option,centres,instances=
     }
   } catch(e) {return fail(e.message);}
   if(active(next).every(i=>validModel(i.model,i.orientation))&&physicalIdentity(next)===physicalIdentity(instances))
-    return {valid:true,unchanged:true,instances};
+    return {valid:true,unchanged:true,instances,frontCabinetClash:frontCabinetClash(instances,frontCfg,designState)};
   const proposed=active(next);
   if(proposed.length!==counts.front+counts.rear || proposed.some(i=>!validModel(i.model,i.orientation)))
     return fail('Select a valid Artcoustic model for every subwoofer.');
@@ -166,9 +175,6 @@ export function prepareIntegratedSubwooferDesign({mode,option,centres,instances=
     return fail('The selected cabinets do not fit symmetrically at these positions.');
   const validation=validateAppliedInstances(next,room);
   if(!validation.valid) return fail(validation.reason);
-  if(hasFrontLcrSubClash({speakers:designState?.speakerSystem?.placedSpeakers,
-    frontSubs:proposed.map(i=>({...i,group:groupOf(i)})),frontSubsCfg:frontCfg}))
-    return fail('Front loudspeaker and subwoofer cabinets clash. Choose another model or layout.');
   if(lockedScreenClash(next,room,designState)) return fail('A selected cabinet clashes with the locked screen. Choose another model or layout.');
-  return {valid:true,unchanged:false,instances:next};
+  return {valid:true,unchanged:false,instances:next,frontCabinetClash:frontCabinetClash(next,frontCfg,designState)};
 }
