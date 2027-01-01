@@ -120,7 +120,7 @@ function metrics(o){
    events:o.preliminaryAcoustics.occupied.filter(e=>e.scope==='seat'&&e.priority==='primary').map(({seatId,centreHz,depthDb,widthHz})=>({seatId,centreHz,depthDb,widthHz}))};
 }
 test('actual seven-seat reconstruction: exact 0/10/30/50 mm responses, graphs and honest endorsements',()=>{
- const initial=physicalOption(context,centres,'start',true);
+ const initial=physicalOption(context,centres,'start',true); console.log('DEBUG baseline',JSON.stringify(initial.preliminaryAcoustics.occupied));
  for(const mm of [0,10,30,50]){
   const xyz=centres.map(p=>({...p,x:p.x<2.5?p.x+mm/1000:p.x-mm/1000}));
   const b=physicalOption(context,xyz,'four');assert.ok(near(initial,b));
@@ -128,6 +128,7 @@ test('actual seven-seat reconstruction: exact 0/10/30/50 mm responses, graphs an
   // Preserve the actual current / candidate response evidence in the graph.
   const previews=normalisePreviewsForDisplay(options.map(buildStage1PreviewFromQualification));
   assert.equal(previews.previews.length,2);
+  console.log('DEBUG seven',mm,JSON.stringify({metrics:metrics(b),occupied:b.preliminaryAcoustics.occupied,advice:[...advice(options,true).cards]}));
   const expected=mm<=10?['start','four']:['start'];
   const r=renderCheck(options,expected,{previews});
   console.log('ACTUAL seven-seat',mm+'mm',JSON.stringify({before:metrics(initial),after:metrics(b),endorsed:marked(r),copy:[...r.cards.values()],message:r.message}));
@@ -146,6 +147,7 @@ test('actual Cinema A reconstruction: official generated coordinates and height 
   const b=physicalOption(input,xyz.map(p=>({...p,z:p.z+mm/1000})),'four');
   assert.equal(near(a,b),mm<=50);
   const options=[a,b],previews=normalisePreviewsForDisplay(options.map(buildStage1PreviewFromQualification));
+  console.log('DEBUG A',mm,JSON.stringify({before:metrics(a),after:metrics(b),beforeEvents:a.preliminaryAcoustics.occupied,afterEvents:b.preliminaryAcoustics.occupied,advice:[...advice(options,true).cards]}));
   const r=renderCheck(options,['start','four'],{input,previews});
   console.log('ACTUAL Cinema A height',mm+'mm',JSON.stringify({before:metrics(a),after:metrics(b),endorsed:marked(r),copy:[...r.cards.values()]}));
  }
