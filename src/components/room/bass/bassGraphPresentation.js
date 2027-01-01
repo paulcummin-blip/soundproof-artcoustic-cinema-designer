@@ -12,7 +12,7 @@ const valid = s => Array.isArray(s?.data) && s.data.length > 0;
 const finite = n => n != null && Number.isFinite(n);
 const present = (s, label, color, strokeDasharray, strokeWidth = 2.5) =>
   ({ ...s, label, tooltipLabel: label, color, strokeDasharray, strokeWidth });
-const metricText = d => d ? [d.grade, d.displayVariationText, d.displayFrequencyText && "at " + d.displayFrequencyText].filter(Boolean).join(" · ") : "Unavailable";
+const metricText = d => d ? [d.grade, d.displayVariationText].filter(Boolean).join(" · ") + (d.displayFrequencyText ? " at " + d.displayFrequencyText : "") : "Unavailable";
 export function resolveBassGraphView(metric) {
   return BASS_GRAPH_VIEWS.some(v => v.id === metric) ? metric : "p19";
 }
@@ -23,7 +23,7 @@ export function bassGraphPositionLabel(ids, all) {
   return formatSeatLabel(ids[0]).replace(/\s*-\s*/g, " · ");
 }
 export function buildBassPresentation({ view, selectedSeatIds = [], allSeats = false,
-  compare = false, series = [], rspSeries = [], markers = {}, p14 = {}, p14Headroom = null }) {
+  compare = false, series = [], rspSeries = [], markers = {}, p14 = {}, p14Headroom = null, p18PublishedLevel = null, p18PublishedExplanation = null }) {
   const metric = resolveBassGraphView(view);
   const selection = bassGraphPositionLabel(selectedSeatIds, allSeats);
   const realIds = selectedSeatIds.filter(id => id !== "rsp");
@@ -90,13 +90,14 @@ export function buildBassPresentation({ view, selectedSeatIds = [], allSeats = f
     position = "RSP · system extension";
     addTarget(); addRsp("RSP · after calibration");
     if (maximum) plot.push(present(maximum, "Usable in-room maximum", "#B45309", "3 4", 2.5));
-    const p18 = markers?.p18Explanation;
+    const p18 = p18PublishedExplanation || markers?.p18Explanation;
     if (finite(markers?.p18FrequencyHz)) {
       summary.push("Achieved extension: " + Math.floor(markers.p18FrequencyHz) + " Hz");
       marker = { frequencyHz: markers.p18FrequencyHz, label: "Achieved extension" };
     } else summary.push("Qualified bass extension unavailable.");
-    if (finite(p18?.measuredAtLevel)) summary.push("RP22 level: L" + p18.measuredAtLevel);
+    if (p18PublishedLevel) summary.push("RP22 level: " + p18PublishedLevel);
     if (finite(p18?.selectedP14TargetDb)) summary.push("Assessed at " + formatSplDisplay(p18.selectedP14TargetDb) + " output target");
+    else summary.push("Assessed output target not recorded in this result.");
     if (p18?.limitingStatement) summary.push(p18.limitingStatement);
     if (markers?.p18Bounded) summary.push("Exact crossing is below the valid calculated range.");
     description = "Bass extension (P18) is the qualified low-frequency result at its assessed output level. Both the room response and available product capability matter; the curves provide context, not a new extension calculation.";

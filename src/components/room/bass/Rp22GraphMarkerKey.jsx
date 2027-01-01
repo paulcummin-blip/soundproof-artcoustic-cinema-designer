@@ -58,7 +58,7 @@ export default function Rp22GraphMarkerKey({ markers, wholeFrequencies = false }
             </MarkerItem>
             {p18Label.detail && (
               <span style={{ color: "#64748B" }}>
-                {p18Label.detail}
+                {wholeFrequencies ? p18Label.detail.replace(/(\d+)\.\d+(?= Hz)/g, "$1") : p18Label.detail}
               </span>
             )}
           </>

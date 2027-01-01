@@ -28,6 +28,7 @@ import ProtectedNullWarningSummary from "@/components/room/bass/ProtectedNullWar
 import { finalOptimisedBassAuthorityMatches } from "@/components/room/bass/finalOptimisedBassResponse";
 import { BassGraphViewControls, BassGraphViewHeading, BassGraphLegend, BassGraphViewSummary } from "@/components/room/bass/BassGraphPresentation";
 import { buildBassPresentation, bassPresentationDomain, bassGraphPositionLabel, resolveBassGraphView } from "@/components/room/bass/bassGraphPresentation";
+import { assessP18Extension } from "@/components/utils/p18ExtensionAuthority";
 import { formatSeatPillLabel } from "@/components/utils/seatLabel";
 import { DEFAULT_BASS_CURVE_VISIBILITY } from "@/components/room/bass/BassCurveVisibilityControls";
 import { buildRp22GraphMarkers } from "@/components/room/bass/rp22GraphMarkers";
@@ -497,7 +498,6 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // result's own seatCurves when the focused seat has one. See
   // previewSeatCurveAuthority.js — no markers, grading or authority here.
   const previewSeatId = resolvePreviewSeatId({
-    interactionSeatId: graphInteraction?.selectedSeatId,
     selectedSeatIds,
   });
 
@@ -606,15 +606,15 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // earlier from a P20 pill, so the preview follows what the designer clicked.
   // Outside preview the existing handlers are used untouched.
   const previewAwareSelectSeat = (sid) => {
-    setGraphInteraction({ selectedSeatId: sid });
+    if (roomPreviewActive) setGraphInteraction({ selectedSeatId: sid });
     selectSeat(sid);
   };
   const previewAwareSelectRsp = () => {
-    setGraphInteraction({ selectedSeatId: null });
+    if (roomPreviewActive) setGraphInteraction({ selectedSeatId: null });
     selectRsp();
   };
   const previewAwareSelectAllSeats = () => {
-    setGraphInteraction({ selectedSeatId: null });
+    if (roomPreviewActive) setGraphInteraction({ selectedSeatId: null });
     selectAllSeats();
   };
 
@@ -646,7 +646,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // focus curves, and explanation all show the seat that caused the published
   // P19 grade. This is the critical P19 validation — the designer immediately
   // sees why the grade was awarded without manually selecting a seat.
-  const explicitSeatId = isAllSeatsSelected ? null : graphInteraction?.selectedSeatId || selectedSeatIds[0] || null;
+  const explicitSeatId = isAllSeatsSelected ? null : selectedSeatIds[0] || null;
   const selectedSeatForMarkers = useMemo(() => {
     // P19 is RSP-only — no per-seat P19 worst seat to select.
     return explicitSeatId;
@@ -708,12 +708,14 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
       ? Math.max(1, Math.min(4, Math.round(Number(rawLevel))))
       : null;
     const targetDb = Number.isFinite(selectedP14TargetDb) ? selectedP14TargetDb : null;
-    const availableCapability = optimisationResult?.availableP14CapabilityDb ?? null;
+    const publishedP14 = canonicalContract?.contract?.productAnalysis?.parameters?.p14;
+    const availableCapability = publishedP14?.achievedCapabilityDb ?? publishedP14?.availableCapabilityDb
+      ?? optimisationResult?.availableP14CapabilityDb ?? null;
     const p19Variation = optimisationResult?.achievedP19VariationDb ?? null;
     const p19Level = optimisationResult?.achievedP19Level ?? null;
     return { basis, levelNum, targetDb, availableCapability, p19Variation, p19Level };
   }, [authoritative.requested, splConfig?.selectedP14TargetBasis, splConfig?.selectedP14Level,
-    selectedP14TargetDb, optimisationResult?.availableP14CapabilityDb,
+    selectedP14TargetDb, canonicalContract, optimisationResult?.availableP14CapabilityDb,
     optimisationResult?.achievedP19VariationDb, optimisationResult?.achievedP19Level]);
 
   // ── Parameter-focus storyteller: build graph overlays + explanation ──
@@ -749,12 +751,15 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   }, [calculatedAvailable, designEqEnabled, normalizedSeries, rspRawCurve, optimisationResult,
     hasValidDetailedResult, bassSmoothingMode, operatingLevelOffsetDb]);
   const presentationView = resolveBassGraphView(selectedGraphMetric);
+  const publishedP18 = canonicalContract?.contract?.productAnalysis?.parameters?.p18;
+  const p18PublishedLevel = publishedP18?.value != null
+    ? assessP18Extension(publishedP18.value, selectedP18TargetBasis).levelLabel : null;
   const graphPresentation = useMemo(() => buildBassPresentation({
     view: presentationView, selectedSeatIds, allSeats: isAllSeatsSelected,
     compare: compareCalibration, series: multiSeriesForGraph, rspSeries: rspReferenceSeries,
-    markers: rp22GraphMarkers, p14: p14PresentationData, p14Headroom: parameterFocus?.metric === "p14" ? parameterFocus.explanation?.lines?.find(line => line.startsWith("Headroom:")) : null,
+    markers: rp22GraphMarkers, p18PublishedLevel, p18PublishedExplanation: publishedP18?.p18SelectedTarget, p14: p14PresentationData, p14Headroom: parameterFocus?.metric === "p14" ? parameterFocus.explanation?.lines?.find(line => line.startsWith("Headroom:")) : null,
   }), [presentationView, selectedSeatIds, isAllSeatsSelected, compareCalibration, multiSeriesForGraph,
-    rspReferenceSeries, rp22GraphMarkers, p14PresentationData, parameterFocus]);
+    rspReferenceSeries, rp22GraphMarkers, p14PresentationData, parameterFocus, p18PublishedLevel, publishedP18?.p18SelectedTarget]);
   const effectiveVisibleSeries = effectiveCurveMode === "room"
     ? roomDisplay.series
     : technicalMode ? visibleMultiSeries : graphPresentation.series;
