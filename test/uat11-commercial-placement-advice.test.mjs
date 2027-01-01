@@ -36,8 +36,8 @@ const endorsed=a=>[...a.cards].filter(([,c])=>c.endorsed).map(([k])=>k);
 const copy=(a,k)=>a.cards.get(k)?.description||'';
 const cases=[
   ['A current clearly better',start({pc:1,pr:2}),alt({pc:4,pr:5}),['start'],null],
-  ['B same practical performance',start(),alt(),['start','four'],null],
-  ['C marginal numerical gain',start(),alt({pr:2.8,pc:1.8,sc:2.8,rsp:1}),['start','four'],null],
+  ['B same practical performance',start(),alt(),['start'],null],
+  ['C marginal numerical gain',start(),alt({pr:2.8,pc:1.8,sc:2.8,rsp:1}),['start'],null],
   ['D meaningful Primary cancellation improvement',start({depth:12}),alt({depth:0}),['four'],/low-bass cancellations/],
   ['E meaningful consistency improvement',start({pc:4.5,spread:5}),alt({pc:1.5,spread:2}),['four'],/consistent bass predicted at Primary seats/],
   ['F material trade-off',start({pc:4.5}),alt({pc:1.5,pr:4.5}),['start'],/but individual Primary-seat response is less smooth/],
@@ -50,6 +50,8 @@ for(const [name,a,b,expected,benefit] of cases) test(name+' — existing evidenc
   if(benefit) assert.match(copy(result,'four'),benefit);
   if(name.startsWith('G ')) {assert.match(result.message,/further bass optimisation is needed/);assert.equal(b.recommendation.status,'not_recommended');}
   assert.equal(JSON.stringify(options),snapshot,'presentation cannot alter engineering evidence');
+  assert.equal(endorsed(result).length,1);
+  assert.match(result.cards.get(expected[0]).commercialDescription,/^Recommended — /);
   const props={status:'complete',options,roomDims,seatingPositions,rspPosition,subwooferInstances:[],
     frontSubsCfg:{model:'SUB2-12'},rearSubsCfg:{model:'SUB2-12'},stage1Fingerprint:'fixed',
     projectId:'test',versionId:'test',stage1CandidateCount:158};
@@ -72,7 +74,7 @@ for(const [name,a,b,expected,benefit] of cases) test(name+' — existing evidenc
     if(commercial) assert.equal(c.findByProps({'data-stage1-benefit':'true'}).props.children,commercial);
     assert.doesNotMatch(JSON.stringify(c.findAllByProps({'data-stage1-benefit':'true'}).map(n=>n.props.children)),/cancellation|Hz|qualification|target not met|optimisation is needed/i);
   }
-  assert.equal(view.root.findAllByProps({'data-stage1-placement-advice':'true'}).length,0);
+  assert.equal(view.root.findAllByProps({'data-stage1-placement-advice':'true'}).length,result.message?1:0);
   const json=JSON.stringify(view.toJSON());
   assert.doesNotMatch(json,/Highest-ranked placement|Best available layout|Equally suitable|Comparable acoustic performance|Could be improved/);
   assert.match(json,/Predicted placement response/);
@@ -98,7 +100,7 @@ test('missing or mismatched evidence cannot be represented as equal or recommend
 });
 test('RSP-only difference does not earn a change and same-quantity output protection still applies',()=>{
   const a=start({rsp:5}),b=option('same',2,{rsp:2,output:0});
-  assert.deepEqual(endorsed(advice([a,b],true)),['start','same']);
+  assert.deepEqual(endorsed(advice([a,b],true)),['start']);
   const loss={...b,preliminaryAcoustics:{...b.preliminaryAcoustics,usefulOutputDb:-2.1}};
   assert.deepEqual(endorsed(advice([a,loss],true)),['start']);
 });

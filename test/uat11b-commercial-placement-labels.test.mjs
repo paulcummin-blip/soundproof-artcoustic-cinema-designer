@@ -13,6 +13,8 @@ test('front and rear labels accurately distinguish nominal layouts, custom and a
  assert.equal(l([1/3,2/3],[.25,.75]),'Front: ⅓ width · Rear: ¼ width');
  assert.equal(l([.25,.75],[0,1]),'Front: ¼ width · Rear: Corners');
  assert.equal(l([0,1],[1/3,2/3]),'Front: Corners · Rear: ⅓ width');
+ assert.equal(l([.25,.75],[1/3,2/3]),'Front: ¼ width · Rear: ⅓ width');
+ assert.equal(l([0,1],[.28,.72]),'Front: Corners · Rear: 28% / 72% width');
  assert.equal(l([.5],[.5]),'Front: Centre · Rear: Centre');
  assert.equal(l([], [0]),'Rear: Left corner');
  assert.equal(l([], [1]),'Rear: Right corner');
@@ -46,7 +48,7 @@ test('real evaluated positions and preference: seven-seat reconstruction, 10 mm 
   assert.equal(label(b.familyLabel,b,room),expected);
   const advice=buildCommercialPlacementAdvice([a,b],true);
   assert.equal(advice.cards.get('start').endorsed,true);
-  assert.equal(advice.cards.get('four').endorsed,mm===10);
+  assert.equal(advice.cards.get('four').endorsed,false);
   assert.doesNotMatch(advice.cards.get('start').commercialDescription,/cancellation|Hz|target not met/i);
   for(const o of [a,b]) assert.equal(o.recommendation.status,'not_recommended');
  }

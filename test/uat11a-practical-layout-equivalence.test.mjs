@@ -34,6 +34,8 @@ const alt=o=>fixture('four',o);
 function renderCheck(options,expected,{input=context,previews,selectAlternate=false}={}){
  const original=JSON.stringify(options),r=advice(options,true);
  assert.deepEqual(new Set(marked(r)),new Set(expected));
+ assert.equal(marked(r).length,1);
+ assert.match(r.cards.get(expected[0]).commercialDescription,/^Recommended — /);
  let view;
  Renderer.act(()=>{view=Renderer.create(React.createElement(Cards,{...input,status:'complete',options,stage1Previews:previews,
    subwooferInstances:[],frontSubsCfg:{model:'SUB2-12'},rearSubsCfg:{model:'SUB2-12'},stage1Fingerprint:options[0].fingerprint,
@@ -69,7 +71,7 @@ for(const mm of [0,10,30,50,60]) test('A–E: '+mm+' mm, equivalent evidence, in
  const a=start(),b=alt({dx:mm/1000});
  b.comparisonCentres.reverse(); // different order / IDs have no bearing on physical pairing
  assert.equal(near(a,b),mm<=50);
- renderCheck([a,b],['start','four']);
+ renderCheck([a,b],['start']);
 });
 test('exact three-dimensional distance and installation group bijection',()=>{
  const a=start();assert.equal(near(a,alt({dx:.03,dy:.04})),true);
@@ -87,7 +89,7 @@ test('F–H: within 50 mm is not a permission to ignore acoustic gain or loss',(
 });
 test('I–J: identical limited options endorsed relatively, qualification preserved',()=>{
  const a=start({qualified:false,depth:7}),b=alt({dx:.01,qualified:false,depth:7});
- const r=renderCheck([a,b],['start','four']);
+ const r=renderCheck([a,b],['start']);
  assert.match(r.message,/further bass optimisation is needed/);
  for(const o of [a,b]){
   assert.equal(o.recommendation.status,'not_recommended');
@@ -96,7 +98,7 @@ test('I–J: identical limited options endorsed relatively, qualification preser
 });
 test('minor qualification boundary cannot alone force a move',()=>{
  const a=start({qualified:false,pc:2.01}),b=alt({dx:.01,pc:2});
- const r=renderCheck([a,b],['start','four']);
+ const r=renderCheck([a,b],['start']);
  assert.match(r.cards.get('start').description,/Further bass optimisation/i);
 });
 test('K: genuinely missing or mismatched evidence cannot earn an endorsement',()=>{
@@ -133,7 +135,7 @@ test('actual seven-seat reconstruction: exact 0/10/30/50 mm responses, graphs an
   // Preserve the actual current / candidate response evidence in the graph.
   const previews=normalisePreviewsForDisplay(options.map(buildStage1PreviewFromQualification));
   assert.equal(previews.previews.length,2);
-  const expected=mm<=10?['start','four']:['start'];
+  const expected=['start'];
   const r=renderCheck(options,expected,{previews});
   if(mm===50) assert.match(r.cards.get('start').description,/Less pronounced upper-bass cancellations predicted at Primary seats/);
   console.log('ACTUAL seven-seat',mm+'mm',JSON.stringify({before:metrics(initial),after:metrics(b),endorsed:marked(r),copy:[...r.cards.values()],message:r.message}));
@@ -152,7 +154,7 @@ test('actual Cinema A reconstruction: official generated coordinates and height 
   const b=physicalOption(input,xyz.map(p=>({...p,z:p.z+mm/1000})),'four');
   assert.equal(near(a,b),mm<=50);
   const options=[a,b],previews=normalisePreviewsForDisplay(options.map(buildStage1PreviewFromQualification));
-  const r=renderCheck(options,['start','four'],{input,previews});
+  const r=renderCheck(options,['start'],{input,previews});
   console.log('ACTUAL Cinema A height',mm+'mm',JSON.stringify({before:metrics(a),after:metrics(b),endorsed:marked(r),copy:[...r.cards.values()]}));
  }
 });
