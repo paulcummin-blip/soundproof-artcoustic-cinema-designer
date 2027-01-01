@@ -30,6 +30,43 @@ import {
 } from '@/components/report/reportPrintWindow';
 import { preparePrintDocument } from '@/components/report/printReadiness';
 import { applyPrintHeaderLogoSizing } from '@/components/report/printHeaderLogoSizing';
+import { prepareBalancedArtworkPages } from '@/components/report/elevation/balancedArtwork';
+import { PAGE_MARGIN_MM } from '@/components/library/compositionCapture';
+
+const PAPER = { widthMm: 210 - 2 * PAGE_MARGIN_MM, heightMm: 297 - 2 * PAGE_MARGIN_MM };
+const artworkImages = (root) => [...root.querySelectorAll('image[data-balanced-artwork]')];
+
+// Browser printing is the fallback to the normal stored PDF, so it must use
+// the same approved artwork even when the mounted print-only tree is hidden.
+async function preparePrintArtwork(root) {
+  if (!root) return;
+  const originals = artworkImages(root);
+  if (!originals.length) return;
+  const hidden = root.getBoundingClientRect().width === 0;
+  const composition = hidden ? root.cloneNode(true) : root;
+  if (hidden) {
+    composition.style.setProperty('display', 'block', 'important');
+    composition.style.setProperty('position', 'fixed', 'important');
+    composition.style.setProperty('left', '-100000px', 'important');
+    composition.style.setProperty('width', PAPER.widthMm + 'mm', 'important');
+    root.parentElement.appendChild(composition);
+  }
+  try {
+    await prepareBalancedArtworkPages([...composition.querySelectorAll('.standard-drawing-page')], PAPER);
+    const treated = artworkImages(composition);
+    if (treated.length !== originals.length || treated.some(image => image.getAttribute('data-artwork-treatment') !== 'D')) {
+      throw new Error('Approved artwork did not prepare for printing.');
+    }
+    if (hidden) {
+      originals.forEach((image, index) => {
+        image.setAttribute('href', treated[index].getAttribute('href'));
+        image.removeAttribute('filter');
+        image.style.removeProperty('filter');
+        image.setAttribute('data-artwork-treatment', 'D');
+      });
+    }
+  } finally { if (hidden) composition.remove(); }
+}
 
 /** The status the report states when preparation did not complete. */
 export const TECHNICAL_PRINT_NOT_READY_STATUS = 'Print preparation failed — nothing was printed.';
@@ -73,13 +110,16 @@ export async function printTechnicalReportInWindow(win, { title, node, onDone } 
   // Size the Sound Proof logo to the ADI strapline in the print window's own
   // document, after fonts have loaded and the layout is stable, so the logo
   // and strapline are 1:1 in the exported PDF. Runs before win.print().
-  return printReportInWindow(win, {
+  try { return await printReportInWindow(win, {
     title,
     node,
     extraCss: PRINT_WINDOW_CSS,
-    prepareComposition: applyPrintHeaderLogoSizing,
+    prepareComposition: async doc => {
+      applyPrintHeaderLogoSizing(doc);
+      await preparePrintArtwork(doc.body);
+    },
     onDone,
-  });
+  }); } catch { return { printed: false, reason: 'artwork_not_ready', message: TECHNICAL_PRINT_NOT_READY_STATUS }; }
 }
 
 /**
@@ -111,6 +151,7 @@ export async function printTechnicalReportInPlace({ title, node, applyTitle, onB
   // display:none on screen, so the helper measures an off-screen clone) so the
   // in-place PDF matches the window path.
   applyPrintHeaderLogoSizing(document);
+  try { await preparePrintArtwork(node); } catch { return false; }
   if (typeof onBeforePrint === 'function') onBeforePrint();
   window.print();
   return true;
