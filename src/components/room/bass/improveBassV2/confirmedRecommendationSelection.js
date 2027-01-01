@@ -1,4 +1,4 @@
-import { validateConfirmedCandidate, validatePublishedBaseline, effectiveConfigurationKey, validateCandidateForRun } from "./confirmedCandidateValidity.js";
+import { validateConfirmedCandidate, validatePublishedBaseline, effectiveConfigurationKey, validateCandidateForRun, canonicalLevel } from "./confirmedCandidateValidity.js";
 import { isMaterialImprovement } from "./materialityGate.js";
 import { isPhysicalMaterialImprovement, isPhysicalCandidate } from "./physicalMaterialityGate.js";
 import { rankRecommendations } from "./recommendationRanker.js";
@@ -87,6 +87,23 @@ export function selectConfirmedRecommendations(results, snapshot, current) {
     if (!outputPass || hardSafety.regressed || muted.mutedCount) {
       evaluations.push({candidateId:result.candidateId,status:"safety-rejected",outputPass,level:hardSafety,muted});
       continue;
+    }
+    // The two additional placement slots must not buy consistency by losing
+    // an existing secondary-seat grade or materially worsening LF extension.
+    // This only limits the extra finalists; legacy candidates and the shared
+    // RP22, materiality and output authorities remain unchanged.
+    if (result.seatInformedPromotion) {
+      const before = new Map(baseline.perSeatP20.map(row => [String(row.seatId), row]));
+      const secondaryGradeLoss = result.perSeatP20.some(row => !row.isPrimary
+        && canonicalLevel(row.level) < canonicalLevel(before.get(String(row.seatId))?.level));
+      const extensionWorse = Number.isFinite(baseline.achievedP18Hz)
+        && Math.floor(result.achievedP18Hz) > Math.floor(baseline.achievedP18Hz);
+      if (secondaryGradeLoss || extensionWorse) {
+        evaluations.push({ candidateId: result.candidateId, status: "safety-rejected",
+          reason: "Additional placement finalist must preserve secondary-seat grades and LF extension",
+          secondaryGradeLoss, extensionWorse });
+        continue;
+      }
     }
     // ── PROTECTED PRIMARY-SEAT SAFETY (the ONE shared authority) ──────────
     // A candidate that materially worsens any protected Primary seat is NOT
