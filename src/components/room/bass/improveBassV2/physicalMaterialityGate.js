@@ -16,9 +16,9 @@
 // seat regression, new significant per-seat problems, and P14 output safety
 // (enforced in the selection layer) — are preserved unchanged.
 //
-// Full numerical precision is kept internally; no value is rounded before a
-// threshold is evaluated. RP22 level boundaries and calculation definitions
-// are not altered.
+// Full numerical precision is kept for safety and RP22 grading. Only the
+// commercial same-level improvement comparison uses the whole-dB design
+// values. RP22 level boundaries and calculation definitions are not altered.
 //
 // Pure: no React, no side effects, no acoustic calculations.
 // ---------------------------------------------------------------------------
@@ -221,11 +221,12 @@ export function isPhysicalMaterialImprovement(currentResult, candidateResult) {
 
   // ── RULE B: L1 → L1 with >= 6 dB variation improvement ──────────────────
   // The relevant parameter stays at L1 before and after, but its variation
-  // (deviation) improves by at least 6 dB. Full precision; no rounding.
+  // (deviation) improves by at least 6 dB on the agreed whole-dB design basis.
+  // Compare the two whole values, never round a raw difference or alter a grade.
   const p19BeforeDev = finite(currentResult?.achievedP19VariationDb);
   const p19AfterDev = finite(candidateResult?.achievedP19VariationDb);
   if (p19BeforeLevel === 1 && p19AfterLevel === 1 && p19BeforeDev != null && p19AfterDev != null) {
-    const improvement = p19BeforeDev - p19AfterDev;
+    const improvement = Math.floor(p19BeforeDev + 1e-9) - Math.floor(p19AfterDev + 1e-9);
     if (improvement >= PHYSICAL_L1_L1_THRESHOLD_DB) {
       return {
         material: true,
@@ -237,7 +238,7 @@ export function isPhysicalMaterialImprovement(currentResult, candidateResult) {
     }
   }
   if (p20BeforeLevel === 1 && p20AfterLevel === 1 && p20BeforeDev != null && p20AfterDev != null) {
-    const improvement = p20BeforeDev - p20AfterDev;
+    const improvement = Math.floor(p20BeforeDev + 1e-9) - Math.floor(p20AfterDev + 1e-9);
     if (improvement >= PHYSICAL_L1_L1_THRESHOLD_DB) {
       return {
         material: true,
