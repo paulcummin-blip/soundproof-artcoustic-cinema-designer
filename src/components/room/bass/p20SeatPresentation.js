@@ -81,7 +81,7 @@ export function p20BestPrimarySeat(rows = []) {
 }
 
 // Numeric rank for P20 level sorting: FAIL = 0 (worst), L1-L4 = 1-4, unknown = 5.
-// Sound Proof grades >4 dB as L1 (not FAIL) since P20 is not applicable at L1.
+// Sound Proof grades a whole deviation of 6 dB or above as L1 (not FAIL) since P20 is not applicable at L1.
 const p20LevelRank = (level) => {
   if (level === "FAIL") return 0;
   const match = String(level || "").match(/^L([1-4])$/);

@@ -29,7 +29,7 @@ test("same L4 margin is bounded; any grade drop, insufficient headroom or seat r
     ["Physical",{physicalValidation:{passed:false}}],
     ["Missing evidence",{perSeatP20:[]}],
   ]) assert.ok(integrationSafetyIssues(base,{...safer,...patch}).length,label);
-  assert.ok(integrationSafetyIssues({...base,achievedP19VariationDb:3.5},{...safer,achievedP19VariationDb:3.8}).includes("RSP P19 regression"));
+  assert.ok(integrationSafetyIssues({...base,achievedP19VariationDb:4.2},{...safer,achievedP19VariationDb:4.5}).includes("RSP P19 regression"));
 });
 test("existing level limits use the whole-dB design value",()=>{
   assert.equal(gradeP19(3.99),4);assert.equal(gradeP19(4),3);
