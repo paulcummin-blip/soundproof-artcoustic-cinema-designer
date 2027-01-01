@@ -30,6 +30,7 @@ import { QUALIFICATION_CRITERIA_VERSION } from "../stage1/stage1AcousticQualific
 import { finalistMethodCurrent } from "../stage1/stage1EvidenceMethod";
 import { allowsStage1AutomaticPlacement } from "../stage1/stage1AutomaticPlacementPolicy";
 import { selectPreliminaryPlacement } from "./stage1CancellationJudgement";
+import { stage1Installation } from "../stage1/stage1Installation";
 import { PRELIMINARY_CANCELLATION_VERSION } from './stage1PrimaryNullMarkers';
 
 const QUANTITY_BUCKETS = [
@@ -110,6 +111,24 @@ function buildCoordinates(finalist, roomDims) {
   }));
 }
 
+// UAT-11A: display-only comparison centres. Read the same installation
+// authority used for the actual transfer, not the rounded wall-plan coordinates.
+// The independently assessed current design already carries exact acoustic centres.
+function comparisonCentres(finalist, roomDims, placementKind) {
+  try {
+    const installation = stage1Installation(roomDims);
+    const centres = finalist.sources.map(source => {
+      const xyz = placementKind === "current" ? source.centreM : installation.centre(source);
+      if (!xyz || ![xyz.x, xyz.y, xyz.z].every(Number.isFinite)) return null;
+      return { x: xyz.x, y: xyz.y, z: xyz.z, placement: placementKind === "current"
+        ? (xyz.y < roomDims.lengthM / 2 ? "front" : "rear") : placementForSource(source) };
+    });
+    return centres.every(Boolean) ? centres : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Format a screening metric for display. Returns a compact, human-readable
  * comparative string without RP22 grade language.
@@ -175,6 +194,7 @@ export function buildStage1Option(finalist, quantity, placementKind, fingerprint
     familyId: finalist.familyId || null,
     familyLabel: meta.label || finalist.familyId || null,
     coordinates,
+    comparisonCentres: ready ? comparisonCentres(finalist, context.roomDims, placementKind) : null,
     fingerprint, evidenceKey: key, ready,
     screening: ready ? formatScreeningMetrics(finalist.screening) : null,
     responseEvidence: ready ? finalist.responseEvidence : null,

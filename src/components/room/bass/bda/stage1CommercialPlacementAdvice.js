@@ -1,4 +1,4 @@
-// UAT-11: presentation only. Read the existing full-precision placement
+// UAT-11/11A: presentation only. Read the existing full-precision placement
 // evidence and materiality authorities. Never write a new rank, qualification,
 // score, selected layout, source position, tuning or installed product.
 import { bestAvailableScore } from '../stage1/stage1AcousticQualification';
@@ -14,6 +14,47 @@ const events = o => o?.preliminaryAcoustics?.primary ?? o?.primaryCancellations;
 const output = o => o?.preliminaryAcoustics?.usefulOutputDb ?? o?.screening?.efficiencyIndicator;
 const entry = o => ({quantity:o.quantity,evidence:evidence(o),practical:o.practical});
 const finite = Number.isFinite;
+export const PRACTICAL_POSITION_TOLERANCE_M = 0.05;
+
+// A complete bijection, rather than array order or a greedy nearest pair.
+// This is never the matchingDesign / evidence-identity / installation authority.
+function bijection(left,right,compatible) {
+  if(left.length!==right.length) return false;
+  const matched=new Array(right.length).fill(-1);
+  function visit(i,seen) {
+    for(let j=0;j<right.length;j++) {
+      if(seen.has(j)||!compatible(left[i],right[j])) continue;
+      seen.add(j);
+      if(matched[j]===-1||visit(matched[j],seen)) {matched[j]=i;return true;}
+    }
+    return false;
+  }
+  return left.every((_,i)=>visit(i,new Set()));
+}
+
+export function samePracticalInstallation(a,b) {
+  const A=a?.comparisonCentres,B=b?.comparisonCentres;
+  const valid=p=>p&&[p.x,p.y,p.z].every(finite)&&['front','rear'].includes(p.placement);
+  return a?.quantity===b?.quantity && a.quantity>0 &&
+    Array.isArray(A)&&Array.isArray(B)&&A.length===a.quantity&&B.length===b.quantity&&
+    A.every(valid)&&B.every(valid)&&bijection(A,B,(p,q)=>p.placement===q.placement&&
+      Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<=PRACTICAL_POSITION_TOLERANCE_M+1e-12);
+}
+
+// Existing cancellation events are not rounded, discarded or re-scored.
+// For near-identical placements a tiny frequency shift within the same
+// depression must not look like a new problem merely because its band label
+// changed. Use the existing frequency-overlap convention from practical
+// differences and the existing materiality margin; require every affected seat
+// and group event to match, in both directions.
+function sameCancellationEvidence(a,b) {
+  const A=a.preliminaryAcoustics.occupied,B=b.preliminaryAcoustics.occupied;
+  const valid=e=>[e.centreHz,e.widthHz,e.depthDb].every(finite)&&e.widthHz>0;
+  return A.every(valid)&&B.every(valid)&&bijection(A,B,(p,q)=>
+    p.scope===q.scope&&String(p.seatId)===String(q.seatId)&&p.priority===q.priority&&
+    Math.abs(p.centreHz-q.centreHz)<=Math.max(p.widthHz,q.widthHz)/2&&
+    Math.abs(p.depthDb-q.depthDb)<material);
+}
 const severe = (o,previews) => events(o)?.some(e=>cancellationInBand(e,CANCELLATION_BANDS.standard)&&e.depthDb>=PRIMARY_NULL_SEVERE_DB) ||
   previews?.get(o.evidenceKey)?.nullMarkers?.some(m=>m.severe);
 
@@ -47,6 +88,8 @@ const benefitText = {
 // is not marketed as a straightforward upgrade even if the numerical order wins.
 function compare(before,after) {
   if (!hasEvidence(before)||!hasEvidence(after)) return {gain:null,concern:null,equivalent:false};
+  const sameInstallation=samePracticalInstallation(before,after);
+  const matchedEvents=sameInstallation&&sameCancellationEvidence(before,after);
   const practical=comparePracticalEvidence(before.practical,after.practical,material);
   const differences=describePracticalDifferences(before.practical,after.practical,material);
   const standings=practicalStandings(practical);
@@ -67,7 +110,7 @@ function compare(before,after) {
     .some(band=>bandDepth(after,band)-bandDepth(before,band)>=material);
   const worsens=(i,limit)=>finite(a[i])&&finite(b[i])&&b[i]-a[i]>=limit;
   const practicalConcern=standings.find(x=>x.kind==='concern');
-  const newFinding=differences?.concerns?.find(x=>x.id.startsWith('cancellation.'));
+  const newFinding=!matchedEvents&&differences?.concerns?.find(x=>x.id.startsWith('cancellation.'));
   const concernText = newFinding
     ? 'but a significant '+(newFinding.id.endsWith('foundation')?'low-bass':'upper-bass')+' cancellation is introduced'
     : practicalConcern?.side==='consistency' ? 'but low bass is less consistent across the seating area'
@@ -91,22 +134,53 @@ function compare(before,after) {
     (finite(spread.deltaDb)&&finite(spread.meanDeltaDb)&&Math.abs(spread.deltaDb)<material&&Math.abs(spread.meanDeltaDb)<material);
   const signatures=o=>o.preliminaryAcoustics.occupied.filter(e=>e.scope!=='group')
     .map(e=>[String(e.seatId),e.priority,...[CANCELLATION_BANDS.focus,CANCELLATION_BANDS.upper].map(band=>Number(cancellationInBand(e,band)))].join(':')).sort().join('|');
-  const equivalent=signatures(before)===signatures(after) && meetsSeatingCriteria(before)===meetsSeatingCriteria(after) &&
-    comparableSeats&&comparableSpread&&safe&&protectsPlacementSeats(after,before)&&
+  const acousticEquivalent=comparableSeats&&comparableSpread&&safe&&protectsPlacementSeats(after,before)&&
     (before.quantity!==after.quantity || (finite(output(before))&&finite(output(after)))) &&
     comparableCancellations(before,after) && !standings.length &&
-    !differences?.strengths?.length && !differences?.concerns?.length &&
-    !gain && !judge(entry(after),entry(before)).earned;
+    !earned && !cancellationWin && !judge(entry(after),entry(before)).earned;
+  const exactPracticalMatch=signatures(before)===signatures(after)&&
+    !differences?.strengths?.length&&!differences?.concerns?.length;
+  const equivalent=acousticEquivalent && (matchedEvents ||
+    (exactPracticalMatch&&meetsSeatingCriteria(before)===meetsSeatingCriteria(after)));
+  // Close placements can straddle a preliminary qualification boundary by a
+  // negligible fraction. Keep the actual verdict/limitation, not a claim of
+  // meaningful improvement or a reason to move cabinets by millimetres.
+  if(equivalent && gain==='seatingTargets') gain=null;
   const observedGain=gain || (focusGain?'primaryFoundation':upperGain?'primaryUpper':
     (earned?.metricId || (notEarned?.improvementDb>=material?notEarned.metricId:null)));
-  return {gain,observedGain,concern,equivalent};
+  return {gain,observedGain,concern,equivalent,sameInstallation};
 }
 
-const absoluteBenefit = o => {
-  if(!events(o).some(e=>cancellationInBand(e,CANCELLATION_BANDS.focus)))
-    return 'Good low-bass foundation for calibration at Primary seats.';
-  return 'Consistent bass predicted across the seating area.';
+// Qualification and recommendation are different things. A green outline
+// denotes relative placement preference, not an acoustic pass or RP22 result.
+const absoluteBenefit = (o,adequate) => {
+  if(!events(o).some(e=>cancellationInBand(e,CANCELLATION_BANDS.focus))) {
+    return adequate ? 'Good low-bass foundation for calibration at Primary seats.'
+      : 'No significant 30–60 Hz cancellations predicted at Primary seats.';
+  }
+  return adequate ? 'Consistent bass predicted across the seating area.'
+    : 'Preferred starting point for further bass optimisation.';
 };
+function limitation(o,previews) {
+  const q=evidence(o);
+  const cancellations=o.preliminaryAcoustics.occupied;
+  const low=cancellations.some(e=>cancellationInBand(e,CANCELLATION_BANDS.focus));
+  const upper=cancellations.some(e=>cancellationInBand(e,CANCELLATION_BANDS.upper));
+  const other=cancellations.some(e=>cancellationInBand(e,CANCELLATION_BANDS.standard));
+  if(o.recommendation.status!=='recommended'||severe(o,previews)) {
+    if(low&&upper) return 'Significant low- and upper-bass cancellations remain.';
+    if(low) return 'Significant low-bass cancellations remain.';
+    if(upper) return 'Significant upper-bass cancellations remain.';
+    if(other) return 'Significant bass cancellations remain.';
+    const groups=new Set((q.failures||[]).map(f=>f.group));
+    if(groups.has('primary')&&groups.has('secondary')) return 'Further bass optimisation is needed across the seating area.';
+    if(groups.has('primary')) return 'Further bass optimisation is needed at Primary seats.';
+    if(groups.has('secondary')) return 'Further bass optimisation is needed at Secondary seats.';
+    if(groups.has('rsp')) return 'Reference-seat response still needs optimisation.';
+    return 'Further bass optimisation is needed to meet the placement targets.';
+  }
+  return '';
+}
 const comparativeBenefit = ({gain,observedGain,concern}) => {
   const phrase=benefitText[gain || observedGain];
   if(!phrase) return '';
@@ -118,28 +192,31 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
   const list=(options||[]).filter(Boolean);
   if(!assessmentReady||!list.length) return {cards,message:''};
   const seatIdentity=o=>o.practical.seats.map(s=>[String(s.seatId),s.priority].join(':')).sort().join('|');
-  if(list.some(o=>!hasEvidence(o)) || list.some(o=>seatIdentity(o)!==seatIdentity(list[0]))) return {cards,message:'Complete the placement assessment before comparing acoustic benefits.'};
+  const scope=o=>typeof o.fingerprint==='string'?o.fingerprint.split('|')[0]:null;
+  if(list.some(o=>!hasEvidence(o)) || list.some(o=>seatIdentity(o)!==seatIdentity(list[0])) ||
+    !scope(list[0]) || list.some(o=>scope(o)!==scope(list[0]))) return {cards,message:'Complete the placement assessment before comparing acoustic benefits.'};
 
   const ranked=orderPreliminaryLayouts(list);
   const current=list.find(o=>o.isCurrent);
   const eligible=o=>meetsSeatingCriteria(o)&&!severe(o,previews);
   const suitable=ranked.filter(eligible);
+  // If nothing satisfies every preliminary seat target, keep comparing using
+  // the existing seat-led authority. Never change the qualification itself.
+  const pool=suitable.length?suitable:ranked;
   const comparisons=new Map(current?list.filter(o=>o!==current).map(o=>[o.evidenceKey,compare(current,o)]):[]);
-  // Prefer retaining the starting layout unless existing evidence earns a
-  // meaningful and unconflicted change. Order among the actual alternatives
-  // remains the existing seat-led order, not a new score.
-  let leader=suitable[0];
-  if(current&&eligible(current)) {
-    leader=suitable.find(o=>o!==current&&comparisons.get(o.evidenceKey)?.gain&&!comparisons.get(o.evidenceKey)?.concern)||current;
+  let leader=pool[0];
+  if(current&&pool.includes(current)) {
+    leader=pool.find(o=>o!==current&&comparisons.get(o.evidenceKey)?.gain&&!comparisons.get(o.evidenceKey)?.concern)||current;
   }
-  let endorsed=[];
+  const endorsed=[];
   if(leader) {
-    endorsed=[leader];
-    for(const candidate of suitable) {
+    endorsed.push(leader);
+    // A very close, acoustically equivalent installation may straddle a
+    // qualification target. Its actual limitations are shown independently.
+    for(const candidate of ranked) {
       if(candidate!==leader&&endorsed.every(peer=>compare(peer,candidate).equivalent)) {
-        // Do not promote an unresolved trade-off against the starting design.
         const againstCurrent=comparisons.get(candidate.evidenceKey);
-        if(current&&eligible(current)&&againstCurrent?.concern) continue;
+        if(current&&pool.includes(current)&&againstCurrent?.concern&&!againstCurrent.equivalent) continue;
         endorsed.push(candidate);
       }
     }
@@ -149,20 +226,20 @@ export function buildCommercialPlacementAdvice(options, assessmentReady, preview
     const relative=comparisons.get(option.evidenceKey);
     let description='';
     if(approved) {
-      description=relative?.gain&&!relative.concern?comparativeBenefit(relative):absoluteBenefit(option);
-      // A candidate newly meeting seating targets may still involve a trade-off.
-      if(relative?.concern) description=relative.gain?comparativeBenefit(relative):
-        absoluteBenefit(option).replace(/\.$/,'')+', '+relative.concern+'.';
+      description=relative?.gain&&!relative.concern?comparativeBenefit(relative):absoluteBenefit(option,eligible(option));
+      if(relative?.concern&&!relative.equivalent) description=relative.observedGain?comparativeBenefit(relative):
+        absoluteBenefit(option,eligible(option)).replace(/\.$/,'')+', '+relative.concern+'.';
     } else if(relative?.observedGain) {
       description=comparativeBenefit(relative);
     }
+    // A preferred layout with known shortcomings may be the best basis to
+    // improve; never suggest that it has passed qualification or will calibrate.
+    const caution=limitation(option,previews);
+    if(approved&&caution) description=description+' '+caution;
     cards.set(option.evidenceKey,{endorsed:approved,description});
   }
-  let message='';
-  if(!endorsed.length) {
-    message=list.some(o=>o.preliminaryAcoustics.occupied.length)
-      ? 'Significant bass cancellations remain. Review seating or placement before calibration.'
-      : 'Further placement or bass optimisation is needed to meet the seating targets.';
-  }
+  const message=endorsed.length&&!suitable.length
+    ? 'Highlighted layouts are the strongest starting points; further bass optimisation is needed.'
+    : '';
   return {cards,message};
 }
