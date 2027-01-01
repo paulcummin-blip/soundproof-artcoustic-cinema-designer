@@ -1,3 +1,4 @@
+import { artcousticHouseCurveOffsetAt } from "@/components/utils/artcousticHouseCurve";
 import { assessP18AgainstRequiredExtension } from "@/components/utils/bassDesignPhilosophyAuthority";
 import { deriveRequestedCalibrationConfig } from "@/components/room/bass/requestedCalibrationConfig";
 import { buildPostEqBassCapabilityOutcome } from "@/components/utils/postEqBassCapabilityOutcome";
@@ -6,6 +7,8 @@ import {
   gradeP18ForBasis,
   p18PerformanceMultiplier,
   resolveP18DesignHz,
+  p18ThresholdHzForLevel,
+  P18_THRESHOLDS_BY_BASIS,
 } from "@/components/utils/p18ExtensionAuthority";
 
 function assert(condition, message) {
@@ -77,9 +80,20 @@ export function runP18ExtensionAuthorityFixtures() {
   });
   assert(recommendedL3.selectedP14TargetDb === 120, "Recommended L3 must remain the fixed 120 dBC P14 request");
   assert(recommendedL3.selectedP14RequiredExtensionHz === 20, "P14 must always assess the fixed 20–120 Hz band");
-  assert(recommendedL3.selectedP18RequiredExtensionHz === 30, "Recommended P18 L1 boundary must be 30 Hz");
-  assert(recommendedL1.selectedP18RequiredExtensionHz === 30, "P18 floor must not follow a P14 L1 selection");
-  assert(recommendedL4.selectedP18RequiredExtensionHz === 30, "P18 floor must not follow a P14 L4 selection");
+  assert(recommendedL3.selectedP18RequiredExtensionHz === 18, "Recommended L3 calibration design frequency is 18 Hz");
+  assert(recommendedL1.selectedP18RequiredExtensionHz === 30, "Recommended L1 calibration design frequency is 30 Hz");
+  assert(recommendedL4.selectedP18RequiredExtensionHz === 15, "Recommended L4 calibration design frequency is 15 Hz");
+  for (const basis of ["minimum", "recommended"]) {
+    for (let level = 1; level <= 4; level++) {
+      const config = deriveRequestedCalibrationConfig({
+        ...calibrationArgs,
+        splConfig: { selectedP14TargetBasis: basis, selectedP18TargetBasis: basis, selectedP14Level: level },
+      });
+      assert(config.selectedP18RequiredExtensionHz === P18_THRESHOLDS_BY_BASIS[basis][`L${level}`], "Calibration design frequency follows the operating target");
+      assert(config.selectedP14RequiredExtensionHz === 20, "P14 output band remains fixed");
+      assert(p18ThresholdHzForLevel(basis, 1) === (basis === "minimum" ? 35 : 30), "Independent P18 Level 1 boundary remains fixed");
+    }
+  }
 
   const independentP18Pass = buildPostEqBassCapabilityOutcome({
     authority: {
@@ -116,32 +130,24 @@ export function runP18ExtensionAuthorityFixtures() {
   assert(!independentP18Fail.passesRequestedLevel, "P18 below the selected basis L1 boundary must still fail");
   assert(independentP18Fail.limitingParameter === "P18", "A genuine P18 floor miss must remain an explicit P18 limitation");
 
-  const extensionFrequencies = [15, 18, 20, 22, 25, 30, 40, 60, 80, 100, 120];
-  const targetCurve = extensionFrequencies.map((frequency) => ({ frequency, spl: 100 }));
-  const lowOutputCurve = extensionFrequencies.map((frequency) => ({
+  // Test real Method C against the same fixed response at two operating
+  // outputs; the former response-only fixture used obsolete self-reference.
+  const extensionFrequencies = Array.from({ length: 371 }, (_, i) => 15 + i * 0.5);
+  const curve = extensionFrequencies.map((frequency) => ({
     frequency,
-    spl: frequency < 18 ? 95 : frequency === 18 ? 97 : 100,
+    spl: 116 + artcousticHouseCurveOffsetAt(frequency) + Math.min(0, (frequency - 30) * 0.7),
   }));
-  const highOutputCurve = extensionFrequencies.map((frequency) => ({
-    frequency,
-    spl: frequency < 25 ? 92 : frequency === 25 ? 95 : frequency === 30 ? 97 : 100,
-  }));
+  const activeSubs = Array.from({ length: 4 }, () => ({ model: "SUB4-12" }));
   const lowOutputP18 = assessP18AgainstRequiredExtension({
-    rspPostEqCurve: lowOutputCurve,
-    canonicalTargetCurve: targetCurve,
-    selectedP14TargetDb: 109,
-    requiredExtensionHz: 20,
-    configuredUsableLfHz: 22,
+    rspPostEqCurve: curve, selectedP14TargetDb: 109, requiredExtensionHz: 35,
+    configuredUsableLfHz: 22, activeSubs,
   });
   const highOutputP18 = assessP18AgainstRequiredExtension({
-    rspPostEqCurve: highOutputCurve,
-    canonicalTargetCurve: targetCurve,
-    selectedP14TargetDb: 120,
-    requiredExtensionHz: 20,
-    configuredUsableLfHz: 22,
+    rspPostEqCurve: curve, selectedP14TargetDb: 115, requiredExtensionHz: 35,
+    configuredUsableLfHz: 22, activeSubs,
   });
-  assert(lowOutputP18.achievedExtensionHz < 22, "In-room P18 must be allowed below the nominal product -6 dB point");
-  assert(highOutputP18.achievedExtensionHz === 30, "Higher-output P18 fixture must expose the shallower extension");
+  assert(lowOutputP18.achievedExtensionHz != null && lowOutputP18.achievedExtensionHz < 22, "Qualified extension may reach below nominal product -6 dB point");
+  assert(highOutputP18.achievedExtensionHz != null && highOutputP18.achievedExtensionHz >= 22, "Higher output must expose shallower qualified extension");
   assert(lowOutputP18.achievedExtensionHz < highOutputP18.achievedExtensionHz, "Lower P14 output must be able to earn deeper P18 extension");
   return { passed: boundaries.length + minimum.length + recommended.length + 15 };
 }

@@ -90,6 +90,6 @@ export const CALC_COMPLETED_AT_MS = 1791108297487;
 export const CACHE_RECORD = {
   version_id: LEVEL_4_VERSION.id, status: 'complete', current_fingerprint: BASS_FINGERPRINT,
   completed_by_fingerprint: {
-    [BASS_FINGERPRINT]: { metricSchemaVersion: 21, job: { status: 'complete', completedAtMs: CALC_COMPLETED_AT_MS } },
+    [BASS_FINGERPRINT]: { metricSchemaVersion: 22, job: { status: 'complete', completedAtMs: CALC_COMPLETED_AT_MS } },
   },
 };

@@ -48,7 +48,7 @@ test("useParameterGridAuthority derives p18Mode from completed bass authority an
     "utf8",
   );
   // p18Mode derived from the completed bass presentation (same authority as the P18 result)
-  assert.match(src, /bassPresentation\.parameters\.p18\.targetBasis/);
+  assert.match(src, /const p18Mode = roomResultFor\(engineeringSummary, 18\)\?\.targetBasis/);
   // Threaded into resolveParamThresholds
   assert.match(src, /resolveParamThresholds\(param,\s*p12Mode,\s*p13Mode,\s*p14Mode,\s*p18Mode\)/);
 });

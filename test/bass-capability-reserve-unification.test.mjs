@@ -249,8 +249,8 @@ test("TEST 9: Optimiser feasibility uses the same 3 dB safe-capability authority
 test("TEST 10: Version constants bumped to invalidate old mixed-reserve results", () => {
   assert.equal(BASS_ANALYSIS_CONTRACT_VERSION, 24,
     `BASS_ANALYSIS_CONTRACT_VERSION should be 24, got ${BASS_ANALYSIS_CONTRACT_VERSION}`);
-  assert.equal(RP22_BASS_METRIC_SCHEMA_VERSION, 21,
-    `RP22_BASS_METRIC_SCHEMA_VERSION should be 21, got ${RP22_BASS_METRIC_SCHEMA_VERSION}`);
+  assert.equal(RP22_BASS_METRIC_SCHEMA_VERSION, 22,
+    `RP22_BASS_METRIC_SCHEMA_VERSION should be 22, got ${RP22_BASS_METRIC_SCHEMA_VERSION}`);
   assert.equal(COMPLETED_BASS_CACHE_VERSION, 14,
     `COMPLETED_BASS_CACHE_VERSION should be 14, got ${COMPLETED_BASS_CACHE_VERSION}`);
 });

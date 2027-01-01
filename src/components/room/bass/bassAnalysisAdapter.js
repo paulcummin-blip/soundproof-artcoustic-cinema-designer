@@ -523,27 +523,37 @@ export function adaptCurrentBassOptimisationResult({
   // P18 — independently grade the precise 1/3-octave-smoothed -3 dB point.
   // The favourable whole-Hz floor is applied only by the P18 authority.
   const authorityP18 = finalResponse?.finalSeatVariationData?.p18;
-  const p18Value = Number.isFinite(authorityP18?.extensionHz)
-    ? authorityP18.extensionHz
-    : Number.isFinite(selectedCandidate?.achievedP18FrequencyHz) ? selectedCandidate.achievedP18FrequencyHz : (Number.isFinite(optimisationResult?.achievedP18FrequencyHz) ? optimisationResult.achievedP18FrequencyHz : null);
+  const p18Value = authorityP18 && Object.prototype.hasOwnProperty.call(authorityP18, "extensionHz")
+    ? (Number.isFinite(authorityP18.extensionHz) ? authorityP18.extensionHz : null)
+    : selectedCandidate && Object.prototype.hasOwnProperty.call(selectedCandidate, "achievedP18FrequencyHz")
+      ? (Number.isFinite(selectedCandidate.achievedP18FrequencyHz) ? selectedCandidate.achievedP18FrequencyHz : null)
+      : Number.isFinite(optimisationResult?.achievedP18FrequencyHz) ? optimisationResult.achievedP18FrequencyHz : null;
   const selectedP18TargetBasis = normalizeP18TargetBasis(p18TargetBasis);
   const p18Assessment = assessP18Extension(p18Value, selectedP18TargetBasis);
   // P18 remains an independent achieved extension result even when the selected
   // P14 request is above the product envelope. A P14 miss must not erase a valid
   // 1/3-octave-smoothed -3 dB crossing (for example 30.65 Hz → 30 Hz → Min L2).
   const p18ResultAvailable = p18Assessment.level != null;
-  const p18NotEvaluated = !p18ResultAvailable && optimisationResult?.p18Evaluated === false
-    && !!optimisationResult?.p18NotEvaluatedReason;
-  const p18Level = p18Assessment.level;
+  const qualification = authorityP18?.authority?.qualification
+    ?? selectedCandidate?.p18AchievedAuthority?.qualification
+    ?? optimisationResult?.p18AchievedAuthority?.qualification;
+  const p18FailedQualification = !p18ResultAvailable &&
+    (qualification === "response-not-qualified" || qualification === "capability-not-qualified");
+  const p18MissingEngineering = !p18ResultAvailable &&
+    (qualification === "missing-engineering-data" || qualification === "preliminary-response-only");
+  const p18NotEvaluatedReason = p18MissingEngineering ? qualification : optimisationResult?.p18NotEvaluatedReason;
+  const p18NotEvaluated = !p18ResultAvailable && !p18FailedQualification &&
+    (p18MissingEngineering || (optimisationResult?.p18Evaluated === false && !!p18NotEvaluatedReason));
+  const p18Level = p18FailedQualification ? 0 : p18Assessment.level;
   contract.productAnalysis.parameters.p18 = {
     ...createBassParameterResult({
-      parameter: PARAM_P18, status: paramStatus(p18ResultAvailable || p18NotEvaluated), level: p18Level, value: p18Value,
-      ...(p18NotEvaluated ? { reason: optimisationResult.p18NotEvaluatedReason } : {}),
+      parameter: PARAM_P18, status: paramStatus(p18ResultAvailable || p18FailedQualification || p18NotEvaluated), level: p18Level, value: p18Value,
+      ...(p18NotEvaluated ? { reason: p18NotEvaluatedReason } : p18FailedQualification ? { reason: qualification } : {}),
       unit: "Hz", passedL1: p18Level != null ? p18Level >= 1 : false, isStale,
       targetBasis: selectedP18TargetBasis,
       targetBasisDetail: formatP18TargetBasisDetail(selectedP18TargetBasis),
     }),
-    ...(p18NotEvaluated ? { notAssessable: true, notAssessableReason: optimisationResult.p18NotEvaluatedReason } : {}),
+    ...(p18NotEvaluated ? { notAssessable: true, notAssessableReason: p18NotEvaluatedReason } : {}),
     designHz: p18Assessment.designHz,
     performanceBand: p18Assessment.performanceBand,
     performanceMultiplier: p18Assessment.performanceMultiplier,
