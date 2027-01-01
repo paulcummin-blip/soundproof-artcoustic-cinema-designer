@@ -5,7 +5,7 @@ const FONT = "'Didact Gothic', 'Century Gothic', sans-serif";
 
 // One discreet control that holds every optional graph layer and control.
 // Closed by default so the default graph stays clean. Presentation only.
-export default function GraphOptionsPanel({ children, defaultOpen = false }) {
+export default function GraphOptionsPanel({ children, defaultOpen = false, label = "Graph Options" }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div style={{ fontFamily: FONT }}>
@@ -21,7 +21,7 @@ export default function GraphOptionsPanel({ children, defaultOpen = false }) {
           }}
         >
           <SlidersHorizontal size={12} />
-          Graph Options
+          {label}
           <ChevronDown size={12} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s ease" }} />
         </button>
       </div>

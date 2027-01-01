@@ -26,7 +26,8 @@ import { buildVisibleRoomModeMarkers } from "@/components/room/bass/roomModePres
 import { buildProtectedNullAnnotations } from "@/components/room/bass/protectedNullPresentation";
 import ProtectedNullWarningSummary from "@/components/room/bass/ProtectedNullWarningSummary";
 import { finalOptimisedBassAuthorityMatches } from "@/components/room/bass/finalOptimisedBassResponse";
-import SeatResponseScopeControls from "@/components/room/bass/SeatResponseScopeControls";
+import { BassGraphViewControls, BassGraphViewHeading, BassGraphLegend, BassGraphViewSummary } from "@/components/room/bass/BassGraphPresentation";
+import { buildBassPresentation, bassPresentationDomain, bassGraphPositionLabel, resolveBassGraphView } from "@/components/room/bass/bassGraphPresentation";
 import { formatSeatPillLabel } from "@/components/utils/seatLabel";
 import { DEFAULT_BASS_CURVE_VISIBILITY } from "@/components/room/bass/BassCurveVisibilityControls";
 import { buildRp22GraphMarkers } from "@/components/room/bass/rp22GraphMarkers";
@@ -232,7 +233,9 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // Response Curves display mode: "room" (live room-only, the default) or
   // "calculated" (authoritative layers, chosen in Graph Options). The engine
   // locks to "room" while the calculated result is stale. Presentation only.
-  const [curveDisplayMode, setCurveDisplayMode] = useState("room");
+  const [curveDisplayMode, setCurveDisplayMode] = useState("calculated");
+  const [technicalMode, setTechnicalMode] = useState(false);
+  const [compareCalibration, setCompareCalibration] = useState(false);
 
   // Design EQ is part of the authoritative bass assessment path. It is fixed on;
   // the graph controls below change presentation only and never change RP22 results.
@@ -568,7 +571,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // choice is honoured. Stale calculated curves are never shown.
   const calculatedAvailable = hasCurrentBassResult && !roomPreviewExclusive;
   const { effectiveCurveMode, showPreviewLegend } = resolveBassResponseDisplay({
-    calculatedAvailable, curveDisplayMode, roomPreviewActive,
+    calculatedAvailable, curveDisplayMode: technicalMode ? curveDisplayMode : "calculated", roomPreviewActive,
   });
   const showCalculatedOverlays = effectiveCurveMode === "calculated";
 
@@ -584,29 +587,35 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // the whole response. Presentation only.
   const roomDisplay = useMemo(() => buildRoomResponseDisplay(roomOnlySeries), [roomOnlySeries]);
 
-  const effectiveVisibleSeries = effectiveCurveMode === "room"
-    ? roomDisplay.series
-    : visibleMultiSeries;
-
   // Selecting an RP22 parameter explains it on the calculated graph.
   const selectedGraphMetric = graphInteraction?.selectedMetric || null;
   useEffect(() => {
     if (selectedGraphMetric && calculatedAvailable) setCurveDisplayMode("calculated");
   }, [selectedGraphMetric, calculatedAvailable]);
 
+  // Existing seat-result pills can focus a listening position. Keep the
+  // selector and plotted curve in sync without changing any seat geometry.
+  useEffect(() => {
+    const id = graphInteraction?.selectedSeatId;
+    if (id === "rsp") { setShowRsp(true); setSelectedSeatIds(["rsp"]); }
+    else if (id && orderedSeats.some(seat => (seat.id || seat.x + "-" + seat.y) === id)) {
+      setShowRsp(false); setSelectedSeatIds([id]);
+    }
+  }, [graphInteraction?.selectedSeatId, orderedSeats]);
+
   // During preview only, an explicit pill choice must win over a seat focused
   // earlier from a P20 pill, so the preview follows what the designer clicked.
   // Outside preview the existing handlers are used untouched.
   const previewAwareSelectSeat = (sid) => {
-    if (roomPreviewActive) setGraphInteraction({ selectedSeatId: sid });
+    setGraphInteraction({ selectedSeatId: sid });
     selectSeat(sid);
   };
   const previewAwareSelectRsp = () => {
-    if (roomPreviewActive) setGraphInteraction({ selectedSeatId: null });
+    setGraphInteraction({ selectedSeatId: null });
     selectRsp();
   };
   const previewAwareSelectAllSeats = () => {
-    if (roomPreviewActive) setGraphInteraction({ selectedSeatId: null });
+    setGraphInteraction({ selectedSeatId: null });
     selectAllSeats();
   };
 
@@ -638,7 +647,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
   // focus curves, and explanation all show the seat that caused the published
   // P19 grade. This is the critical P19 validation — the designer immediately
   // sees why the grade was awarded without manually selecting a seat.
-  const explicitSeatId = graphInteraction?.selectedSeatId || selectedSeatIds[0] || null;
+  const explicitSeatId = isAllSeatsSelected ? null : graphInteraction?.selectedSeatId || selectedSeatIds[0] || null;
   const selectedSeatForMarkers = useMemo(() => {
     // P19 is RSP-only — no per-seat P19 worst seat to select.
     return explicitSeatId;
@@ -727,6 +736,55 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
     [graphInteraction?.selectedMetric, selectedSeatForMarkers, optimisationResult,
       finalBassResponse, p14PresentationData, rp22GraphMarkers, bassSmoothingMode]
   );
+
+  // Reuse the same graph builder for the authoritative RSP, independently of
+  // current seat selection. Presentation only; no worker or optimiser call.
+  const rspReferenceSeries = useMemo(() => {
+    if (!calculatedAvailable) return [];
+    return buildBassGraphSeries({
+      designEqEnabled, showHouseCurve: true, normalizedSeries, rspRawCurve,
+      optimisationResult, hasMatchingDetailedResult: hasValidDetailedResult,
+      multiSeries: [], selectedSeatIds: ["rsp"], showRealSeatOverlays: false,
+      smoothingMode: bassSmoothingMode, operatingLevelOffsetDb,
+    });
+  }, [calculatedAvailable, designEqEnabled, normalizedSeries, rspRawCurve, optimisationResult,
+    hasValidDetailedResult, bassSmoothingMode, operatingLevelOffsetDb]);
+  const presentationView = resolveBassGraphView(selectedGraphMetric);
+  const graphPresentation = useMemo(() => buildBassPresentation({
+    view: presentationView, selectedSeatIds, allSeats: isAllSeatsSelected,
+    compare: compareCalibration, series: multiSeriesForGraph, rspSeries: rspReferenceSeries,
+    markers: rp22GraphMarkers, p14: p14PresentationData, finalResponse: finalBassResponse,
+  }), [presentationView, selectedSeatIds, isAllSeatsSelected, compareCalibration, multiSeriesForGraph,
+    rspReferenceSeries, rp22GraphMarkers, p14PresentationData, finalBassResponse]);
+  const effectiveVisibleSeries = effectiveCurveMode === "room"
+    ? roomDisplay.series
+    : technicalMode ? visibleMultiSeries : graphPresentation.series;
+  // Use all available listener curves for the common response/consistency
+  // scale, so selecting a seat or before/after never changes the axis.
+  const commonResponseDomain = useMemo(() => {
+    const source = [
+      ...rspReferenceSeries.filter(s => ["raw", "post-eq", "house-curve"].includes(s.kind)),
+      ...(mergedPerSeatRawCurves || []).map(s => ({ data: s.responseData })),
+      ...(finalBassResponse?.postEqPerSeatCurves || []).map(s => ({ data: s.responseData })),
+    ];
+    return bassPresentationDomain(source, [78, 126], [15, 300]);
+  }, [rspReferenceSeries, mergedPerSeatRawCurves, finalBassResponse]);
+  const graphDomain = effectiveCurveMode === "room"
+    ? bassPresentationDomain(roomDisplay.series, roomDisplay.yDomain || [72, 144], [15, 300])
+    : technicalMode || ["p14", "p18"].includes(presentationView)
+      ? bassPresentationDomain(technicalMode ? multiSeriesForGraph : rspReferenceSeries, [72, 144], [15, 300])
+      : commonResponseDomain;
+  const chooseGraphView = (metric) => {
+    setTechnicalMode(false);
+    setCurveDisplayMode("calculated");
+    setGraphInteraction({ selectedMetric: metric });
+  };
+  // Integrated P14 figures are not frequency-specific SPL reference lines.
+  // P18's qualified authority is explained by the marker key, not the legacy
+  // median-response storyteller. Keep all recorded marker evidence available.
+  const technicalFocus = parameterFocus?.metric === "p18" ? null : parameterFocus?.metric === "p14"
+    ? { ...parameterFocus, referenceLines: (parameterFocus.referenceLines || []).filter(line => line.y == null) }
+    : parameterFocus;
 
   // C6.1A/C6.1B2: Graph boundary hash check — compare the ACTUAL rendered-series
   // source identity metadata (embedded by bassGraphDomainBuilder) with the
@@ -987,34 +1045,17 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
         </div>
         )}
 
-        <GraphOptionsPanel>
-          <SeatResponseScopeControls
-            rspPosition={rspPosition}
-            orderedSeats={orderedSeats}
-            selectedSeatIds={selectedSeatIds}
-            getSeatColor={getSeatColor}
-            onSelectRsp={previewAwareSelectRsp}
-            onSelectSeat={previewAwareSelectSeat}
-            onSelectAll={previewAwareSelectAllSeats}
-            previewActive={roomPreviewActive}
-          />
-          <ResponseCurvesPanel
-            mode={effectiveCurveMode}
-            onModeChange={setCurveDisplayMode}
-            roomAvailable={roomPreviewActive || roomPreviewExclusive || multiSeriesForGraph.some((s) => s.kind === "raw")}
-            calculatedAvailable={calculatedAvailable}
-            curveVisibility={curveVisibility}
-            onCurveVisibilityChange={setCurveVisibility}
-            layerAvailability={layerAvailability}
-            markers={showCalculatedOverlays ? rp22GraphMarkers : null}
-          />
-          {showCalculatedOverlays && (
-            <div className="mt-2">
-              <ParameterFocusBar disabled={!hasCurrentBassResult || roomPreviewExclusive} />
-            </div>
-          )}
-        </GraphOptionsPanel>
-
+        <BassGraphViewControls
+          seats={orderedSeats} ids={selectedSeatIds} rspPosition={rspPosition}
+          all={isAllSeatsSelected} onRsp={previewAwareSelectRsp} onAll={previewAwareSelectAllSeats}
+          onSeat={previewAwareSelectSeat} view={presentationView} onView={chooseGraphView}
+          position={bassGraphPositionLabel(selectedSeatIds, isAllSeatsSelected)}
+        />
+        <div className="rounded-xl border border-[#DCDBD6] p-4">
+          <BassGraphViewHeading presentation={graphPresentation} compare={compareCalibration}
+            onCompare={setCompareCalibration} technical={technicalMode}
+            isRoom={effectiveCurveMode === "room"} />
+          {showCalculatedOverlays && <BassGraphLegend series={effectiveVisibleSeries} />}
         <div className={engineeringDetailCollapsed ? "mt-2 flex-1 min-h-[400px] relative" : "mt-2"}>
           {showPreviewLegend && <div className="flex flex-wrap items-center gap-4 mb-2 text-[11px] font-semibold">
             <span style={{ color: "#1B1A1A" }}>Room Response</span>
@@ -1036,11 +1077,7 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
               </span>
             )}
           </div>}
-          {showCalculatedOverlays && (
-            <div className="mb-2 text-[11px]" style={{ color: "#8B7F76" }}>
-              Calculated curves are absolute system SPL. The normalised Room Response uses a different scale, so levels are not compared between the two.
-            </div>
-          )}
+
           {showPreviewLegend && isAllSeatsSelected && allSeatsPreviewSeries && allSeatsPreviewSeries.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 text-[11px]" style={{ color: "#3E4349" }}>
               {allSeatsPreviewSeries.map((series) => (
@@ -1057,30 +1094,37 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
               flexHeight={engineeringDetailCollapsed}
               multiSeries={effectiveVisibleSeries}
               responseData={(effectiveVisibleSeries.find((series) => series.kind === "post-eq") || effectiveVisibleSeries[0])?.data ?? []}
-              schroederFrequency={schroederFrequency}
+              schroederFrequency={technicalMode ? schroederFrequency : null}
               rp22Levels={[]}
               toggles={{}}
               crossoverFrequency={80}
               showModeMarkers={roomPreviewExclusive ? false : (engineeringDetailCollapsed ? false : showRoomModes)}
               modeMarkers={roomPreviewExclusive ? [] : (engineeringDetailCollapsed ? [] : modeMarkersForGraph)}
-              protectedNullAnnotations={showCalculatedOverlays && !engineeringDetailCollapsed ? protectedNullAnnotations : []}
+              protectedNullAnnotations={showCalculatedOverlays && technicalMode && !engineeringDetailCollapsed ? protectedNullAnnotations : []}
               linearHzAxis={false}
               rewStyleMode={true}
-              yDomain={effectiveCurveMode === "room" && roomDisplay.yDomain ? roomDisplay.yDomain : [70, 140]}
+              yDomain={graphDomain}
+              presentationMode={true}
+              showExpertTrace={technicalMode}
+              yTickStep={6}
               yAxisLabel={effectiveCurveMode === "room" ? "Relative level (dB)" : "SPL (dB)"}
               xDomain={effectiveVisibleSeries[0]?.data?.some(p => p.frequency > 200) ? [15, 300] : [15, 200]}
               showAxialOnly={false}
               refDb={85}
               disableHighlight={!showCalculatedOverlays}
               renderToken={qStrategy}
-              p14TotalDb={showCalculatedOverlays ? p14PresentationData.targetDb : null}
+              p14TotalDb={showCalculatedOverlays && technicalMode ? p14PresentationData.targetDb : null}
               operatingLevelOffsetDb={showCalculatedOverlays ? operatingLevelOffsetDb : 0}
               correctionTrace={showCalculatedOverlays ? (finalBassResponse?.correctionTrace || null) : null}
               smoothingMode={bassSmoothingMode}
-              rp22Markers={showCalculatedOverlays ? rp22GraphMarkers : null}
-              highlightFrequencyHz={showCalculatedOverlays ? (highlightFromInteraction?.frequencyHz ?? null) : null}
-              highlightLabel={showCalculatedOverlays ? (highlightFromInteraction?.label ?? null) : null}
-              parameterFocus={showCalculatedOverlays ? parameterFocus : null}
+              rp22Markers={showCalculatedOverlays && technicalMode ? rp22GraphMarkers : null}
+              highlightFrequencyHz={showCalculatedOverlays ? (technicalMode
+                ? (selectedGraphMetric === "p14" ? null : highlightFromInteraction?.frequencyHz ?? null)
+                : graphPresentation.marker?.frequencyHz ?? null) : null}
+              highlightLabel={showCalculatedOverlays ? (technicalMode
+                ? highlightFromInteraction?.label ?? null
+                : graphPresentation.marker ? graphPresentation.marker.label + " · " + Math.round(graphPresentation.marker.frequencyHz) + " Hz" : null) : null}
+              parameterFocus={showCalculatedOverlays && technicalMode ? technicalFocus : null}
             />
             {(isCalculating || isPreparingPreview) && engineeringDetailCollapsed && !showPreviewLegend && (
               <div className="absolute inset-0 flex items-center justify-center" style={{ background: "rgba(248, 247, 244, 0.6)", borderRadius: 8, pointerEvents: "none" }}>
@@ -1102,16 +1146,42 @@ export default function BassResponse({ frontSubsCfg, rearSubsCfg, subWarnings, h
                   : isCalculating
                     ? "Recalculating…"
                     : multiSeriesForGraph.length > 0
-                      ? "No graph layers selected. Turn on a layer above to inspect the response."
+                      ? "No graph layers selected or response data unavailable. Inspect Technical Analysis below."
                       : "No bass data yet. Add at least one subwoofer and one seat."}
             </div>
           )}
         </div>
         {!engineeringDetailCollapsed && showCalculatedOverlays && <ProtectedNullWarningSummary annotations={protectedNullAnnotations} />}
 
-        {!engineeringDetailCollapsed && showCalculatedOverlays && hasCurrentBassResult && (
-          <StorytellerExplanation focus={parameterFocus} />
-        )}
+        {showCalculatedOverlays && !technicalMode && <BassGraphViewSummary presentation={graphPresentation} />}
+        </div>
+
+        <div className="mt-4">
+          <GraphOptionsPanel label="Technical Analysis">
+            <p className="text-sm text-[#625143] mb-3">Calculated SPL and normalised Room Response use different references. Change the graph view above to return to the simplified presentation.</p>
+            <ResponseCurvesPanel
+              mode={effectiveCurveMode}
+              onModeChange={(mode) => { setTechnicalMode(true); setCurveDisplayMode(mode); }}
+              roomAvailable={roomPreviewActive || roomPreviewExclusive || multiSeriesForGraph.some((s) => s.kind === "raw")}
+              calculatedAvailable={calculatedAvailable}
+              curveVisibility={curveVisibility}
+              onCurveVisibilityChange={(visibility) => { setTechnicalMode(true); setCurveVisibility(visibility); }}
+              layerAvailability={layerAvailability}
+              markers={calculatedAvailable ? rp22GraphMarkers : null}
+            />
+            {calculatedAvailable && (
+              <div className="mt-3 space-y-2">
+                <button type="button" className="text-sm font-semibold text-[#213428] underline"
+                  onClick={() => { setTechnicalMode(!technicalMode); setCurveDisplayMode("calculated"); }}>
+                  {technicalMode ? "Return to simplified graph" : "Inspect all selected technical layers"}
+                </button>
+                {technicalMode && effectiveCurveMode === "calculated" && <ParameterFocusBar />}
+                {technicalMode && effectiveCurveMode === "calculated" && technicalFocus && <StorytellerExplanation focus={technicalFocus} />}
+                {technicalMode && effectiveCurveMode === "calculated" && <ProtectedNullWarningSummary annotations={protectedNullAnnotations} />}
+              </div>
+            )}
+          </GraphOptionsPanel>
+        </div>
 
         {/* P14 target inline summary removed — target is shown in Bass Target Settings above */}
         {engineeringMode && includeDiagnostics && p14IntegrationDiagnostic && p14IntegrationDiagnostic.integratedCWeightedDb != null && (() => {

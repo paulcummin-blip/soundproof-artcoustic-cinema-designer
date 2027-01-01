@@ -16,7 +16,7 @@
 //   The House Target is a comparison reference, never the inspected response.
 //
 // Layout:
-//   FREQUENCY              SPL
+//   FREQUENCY              {presentationMode && yAxisLabel.startsWith("Relative") ? "Relative level" : "SPL"}
 //   113.3 Hz               96 dBC
 //   ● FINAL EQ RESPONSE
 //
@@ -144,6 +144,9 @@ export default function BassGraphTooltip({
   correctionTrace = null,
   smoothingMode = "none",
   yDomain = [70, 140],
+  presentationMode = false,
+  showExpertTrace = true,
+  yAxisLabel = "SPL (dB)",
 }) {
   // Expert rows appear only in Engineering Mode — never in the simple readout.
   // The store hook is called before the early return so the hook order is fixed.
@@ -156,7 +159,7 @@ export default function BassGraphTooltip({
   // Frequency from cursor X — Recharts `label` is the X-axis value at the
   // cursor position, already converted through the log frequency scale.
   const freqValue = isFinite(label) ? Number(label) : null;
-  const freqDisplay = freqValue !== null ? formatHz(freqValue) : "—";
+  const freqDisplay = freqValue !== null ? (presentationMode ? Math.round(freqValue) + " Hz" : formatHz(freqValue)) : "—";
 
   // The cursor's vertical position chooses WHICH plotted curve is inspected.
   const cursorSpl = computeCursorSpl(coordinate, viewBox, yMin, yMax);
@@ -173,7 +176,7 @@ export default function BassGraphTooltip({
 
   const isPlacementPreview = series.some((s) => s?.kind === "room-response-preview");
   const inspectedSpl = authority?.responseSpl;
-  const inspectedLabel = isFinite(inspectedSpl) ? authority?.activeCurveLabel : null;
+  const inspectedLabel = isFinite(inspectedSpl) ? (presentationMode ? series.find(s => s.id === authority?.activeCurveId)?.label || authority?.activeCurveLabel : authority?.activeCurveLabel) : null;
   const inspectedColor = authority?.activeCurveColor || COLORS.green;
   const houseCurveValue = authority?.targetSpl;
   const diffFromTarget = authority?.delta;
@@ -193,10 +196,10 @@ export default function BassGraphTooltip({
     : (diffFromTarget > 0 ? COLORS.orange : COLORS.blue);
 
   // Expert detail: the persisted correction trace at the cursor frequency.
-  const traceRecord = engineeringMode && freqValue !== null
+  const traceRecord = engineeringMode && showExpertTrace && freqValue !== null
     ? readCorrectionTraceAtFrequency(correctionTrace, freqValue)
     : null;
-  const expertRows = engineeringMode
+  const expertRows = engineeringMode && showExpertTrace
     ? buildExpertTraceRows({
         trace: correctionTrace,
         record: traceRecord,
@@ -226,10 +229,10 @@ export default function BassGraphTooltip({
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: inspectedColor }}>
-            SPL
+            {presentationMode && yAxisLabel.startsWith("Relative") ? "Relative level" : "SPL"}
           </div>
           <div data-tooltip-spl="true" style={{ fontSize: 15, fontWeight: 700, color: inspectedColor, lineHeight: 1.2 }}>
-            {formatSpl(inspectedSpl)}
+            {presentationMode && isFinite(inspectedSpl) ? Math.floor(inspectedSpl) + " dB" : formatSpl(inspectedSpl)}
           </div>
         </div>
       </div>
@@ -249,7 +252,7 @@ export default function BassGraphTooltip({
         <>
           <Divider />
           <SectionLabel color={COLORS.blue}>Target</SectionLabel>
-          <Row label="Target SPL" value={formatSpl(houseCurveValue)} valueColor={COLORS.blue} />
+          <Row label="Target SPL" value={presentationMode ? Math.floor(houseCurveValue) + " dB" : formatSpl(houseCurveValue)} valueColor={COLORS.blue} />
           {residualStatement && (
             <Row label="Target" value={residualStatement} valueColor={residualColor} />
           )}
@@ -266,12 +269,12 @@ export default function BassGraphTooltip({
       )}
 
       {/* ── EXPERT: calculation trace (Engineering Mode only) ── */}
-      {engineeringMode && (
+      {engineeringMode && showExpertTrace && (
         <>
           <Divider />
           <SectionLabel color={COLORS.brown}>Calculation trace</SectionLabel>
           {expertRows.map(([label, value], index) => (
-            <Row key={index} label={label} value={value} valueColor={COLORS.brown} />
+            <Row key={index} label={label} value={presentationMode && typeof value === "string" ? value.replace(/(-?\d+)\.\d+(?=\s*dB|\s*Hz)/g, "$1") : value} valueColor={COLORS.brown} />
           ))}
           {!traceRecord && (
             <div style={{ fontSize: 10, lineHeight: 1.45, color: COLORS.muted, marginTop: 3 }}>

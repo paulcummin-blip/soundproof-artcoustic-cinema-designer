@@ -81,8 +81,8 @@ export function buildBassPresentation({ view, selectedSeatIds = [], allSeats = f
     position = "RSP · system capability";
     addTarget(); addRsp("RSP · after calibration");
     if (maximum) plot.push(present(maximum, "Usable in-room maximum", "#B45309", "3 4", 2.5));
-    if (finite(p14.targetDb)) summary.push("Required output: " + formatSplDisplay(p14.targetDb) + " dBC (integrated)");
-    if (finite(p14.availableCapability)) summary.push("Available capability: " + formatSplDisplay(p14.availableCapability) + " dBC (integrated)");
+    if (finite(p14.targetDb)) summary.push("Required output: " + formatSplDisplay(p14.targetDb) + " (integrated)");
+    if (finite(p14.availableCapability)) summary.push("Available capability: " + formatSplDisplay(p14.availableCapability) + " (integrated)");
     if (!maximum) summary.push("Maximum output curve unavailable.");
     description = "Compare available system output with the predicted response and house target. The P14 output requirement is an integrated C-weighted level, not an SPL threshold at each frequency.";
   } else {
@@ -95,7 +95,7 @@ export function buildBassPresentation({ view, selectedSeatIds = [], allSeats = f
       marker = { frequencyHz: markers.p18FrequencyHz, label: "Achieved extension" };
     } else summary.push("Qualified bass extension unavailable.");
     if (finite(p18?.measuredAtLevel)) summary.push("RP22 level: L" + p18.measuredAtLevel);
-    if (finite(p18?.selectedP14TargetDb)) summary.push("Assessed at " + formatSplDisplay(p18.selectedP14TargetDb) + " dBC output target");
+    if (finite(p18?.selectedP14TargetDb)) summary.push("Assessed at " + formatSplDisplay(p18.selectedP14TargetDb) + " output target");
     if (p18?.limitingStatement) summary.push(p18.limitingStatement);
     if (markers?.p18Bounded) summary.push("Exact crossing is below the valid calculated range.");
     description = "Bass extension (P18) is the qualified low-frequency result at its assessed output level. Both the room response and available product capability matter; the curves provide context, not a new extension calculation.";

@@ -46,6 +46,9 @@ export default function BassGraph({
   highlightFrequencyHz = null,
   highlightLabel = null,
   parameterFocus = null,
+  presentationMode = false,
+  showExpertTrace = true,
+  yTickStep = null,
 }) {
     // Merge parameter-focus additional series (e.g., Reference EQ for P19,
     // best/worst seat curves for P20) into the graph series list.
@@ -196,7 +199,7 @@ export default function BassGraph({
     const finalYMin = Array.isArray(yDomain) && Number.isFinite(yDomain[0]) ? yDomain[0] : 70;
     const finalYMax = Array.isArray(yDomain) && Number.isFinite(yDomain[1]) ? yDomain[1] : 140;
     const domainSpan = finalYMax - finalYMin;
-    const step = domainSpan <= 30 ? 5 : 10;
+    const step = yTickStep || (domainSpan <= 30 ? 5 : 10);
     const finalYTicks = [];
     for (let i = finalYMin; i <= finalYMax; i += step) {
       finalYTicks.push(i);
@@ -276,9 +279,9 @@ export default function BassGraph({
     }, [allMultiSeries]);
 
     return (
-        <div className="w-full h-[575px]" style={flexHeight ? { minHeight: 400 } : undefined}>
+        <div className={presentationMode ? "w-full h-[440px] md:h-[575px]" : "w-full h-[575px]"} style={flexHeight ? { minHeight: 400 } : undefined}>
             <ResponsiveContainer>
-                <LineChart key={chartRenderKey} data={isMulti ? multiChartData : chartData} margin={{ top: 30, right: 50, left: 20, bottom: 30 }}>
+                <LineChart key={chartRenderKey} data={isMulti ? multiChartData : chartData} margin={presentationMode ? { top: 30, right: 20, left: 5, bottom: 30 } : { top: 30, right: 50, left: 20, bottom: 30 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#DCDBD6" />
                     <XAxis
                         dataKey="frequency"
@@ -304,7 +307,7 @@ export default function BassGraph({
                         tick={{ fill: '#3E4349' }}
                         allowDecimals={false}
                     />
-                    <Tooltip content={(props) => <BassGraphTooltip {...props} series={isMulti ? allMultiSeries : []} operatingLevelOffsetDb={operatingLevelOffsetDb} correctionTrace={correctionTrace} smoothingMode={smoothingMode} yDomain={[finalYMin, finalYMax]} />} shared cursor={false} />
+                    <Tooltip content={(props) => <BassGraphTooltip {...props} series={isMulti ? allMultiSeries : []} operatingLevelOffsetDb={operatingLevelOffsetDb} correctionTrace={correctionTrace} smoothingMode={smoothingMode} presentationMode={presentationMode} showExpertTrace={showExpertTrace} yAxisLabel={yAxisLabel} yDomain={[finalYMin, finalYMax]} />} shared cursor={false} />
 
                     {/* Schroeder frequency line (on-scale only) */}
                     {Number.isFinite(schroederFrequency) && schroederFrequency >= xMin && schroederFrequency <= xMax && (
