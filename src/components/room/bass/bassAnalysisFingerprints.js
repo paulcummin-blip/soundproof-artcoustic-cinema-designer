@@ -387,6 +387,7 @@ export function buildCalibrationCanonical(inputs) {
   const productFp = computeProductFingerprint(i);
   const canonical = {
     product: productFp,
+    bassGradingPolicy: "tenth-db-inclusive-v1",
     houseCurveFingerprint: i.houseCurveFingerprint || null,
     eqConstraints: {
       maxBoostDb: num(i.eqConstraints?.maxBoostDb, 2),

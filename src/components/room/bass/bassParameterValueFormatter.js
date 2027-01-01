@@ -29,7 +29,7 @@ export function formatBassParameterValue(key, value) {
   if (key === "p20") {
     const pid = 20;
     const designVal = resolveRp22DesignValue(pid, Math.abs(number));
-    return `±${designVal} dB`;
+    return `±${designVal.toFixed(1)} dB`;
   }
   const whole = roundDbValue(number);
   return whole === null ? "" : `${whole} dB`;

@@ -1,15 +1,7 @@
-/**
- * Canonical Sound Proof P19/P20 grading and level aggregation.
- *
- * This module is the only place that floors bass deviations, maps them to
- * RP22 levels, or selects the lowest level from a set. It is dependency-free
- * so browser code, workers and persistence fixtures all use the same policy.
- *
- * Sound Proof intentionally grades practical integer values. Lower-is-better
- * values are floored; SPL/output values are ceiled. This is a product policy,
- * not a raw lab-report comparison.
- *
- * Policy: floor the full-precision value. Never round or ceil.
+/** Canonical Sound Proof P19/P20 practical grading policy.
+ * Round absolute deviation to the nearest 0.1 dB, then apply inclusive
+ * design thresholds. This is a Sound Proof convention, not RP22's literal
+ * laboratory thresholds. Raw acoustic values remain untouched.
  */
 
 export const BASS_LEVEL_RANK = Object.freeze({
@@ -22,27 +14,31 @@ export const BASS_LEVEL_RANK = Object.freeze({
 
 export const BASS_RANK_LEVEL = Object.freeze(["FAIL", "L1", "L2", "L3", "L4"]);
 
-export function floorBassDeviation(value) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? Math.floor(numeric) : null;
+export function roundBassDeviation(value) {
+  if (value == null || value === "" || typeof value === "boolean") return null;
+  const numeric = Math.abs(Number(value));
+  return Number.isFinite(numeric) ? Math.round(numeric * 10 + Number.EPSILON) / 10 : null;
 }
 
+// Legacy export retained for existing consumers; now follows the tenth-dB policy.
+export const floorBassDeviation = roundBassDeviation;
+
 export function gradeP19(value) {
-  const wholeDb = floorBassDeviation(value);
-  if (wholeDb == null) return null;
-  if (wholeDb <= 2) return 4;
-  if (wholeDb <= 3) return 3;
-  if (wholeDb <= 4) return 2;
-  if (wholeDb <= 5) return 1;
+  const db = roundBassDeviation(value);
+  if (db == null) return null;
+  if (db <= 3) return 4;
+  if (db <= 4) return 3;
+  if (db <= 5) return 2;
+  if (db <= 6) return 1;
   return 0;
 }
 
 export function gradeP20(value) {
-  const wholeDb = floorBassDeviation(value);
-  if (wholeDb == null) return null;
-  if (wholeDb <= 2) return 4;
-  if (wholeDb <= 3) return 3;
-  if (wholeDb <= 4) return 2;
+  const db = roundBassDeviation(value);
+  if (db == null) return null;
+  if (db <= 3) return 4;
+  if (db <= 4) return 3;
+  if (db <= 5) return 2;
   return 1;
 }
 

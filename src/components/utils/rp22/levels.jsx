@@ -91,11 +91,11 @@ function directBassDeviation(dB) {
 }
 
 function formatDirectBassDeviation(dB) {
-  const floored = floorBassDeviation(dB);
-  return floored == null ? '—' : String(floored);
+  const rounded = floorBassDeviation(dB);
+  return rounded == null ? '—' : rounded.toFixed(1);
 }
 
-// Backward-compatible names. Flooring and grading live only in
+// Backward-compatible names. Quantisation and grading live only in
 // bassGradingAuthority.js.
 export const floorP19Deviation = floorBassDeviation;
 export const floorP20Deviation = floorBassDeviation;

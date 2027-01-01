@@ -48,7 +48,7 @@ export function displayDeltaDb(beforeValue, afterValue) {
   const before = floorP19P20Deviation(beforeValue);
   const after = floorP19P20Deviation(afterValue);
   if (before == null || after == null) return null;
-  return before - after;
+  return Math.round((before - after) * 10) / 10;
 }
 
 /**

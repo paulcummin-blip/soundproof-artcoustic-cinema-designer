@@ -7,12 +7,9 @@
 // read their displayed value from this module. No surface rounds a P20
 // deviation itself, and no surface calculates a second P20 number.
 //
-// ROUNDING — product policy (Integer Floor Policy), not an RP22 requirement:
-// ± dB deviation values are lower-is-better, so they are FLOORED to whole
-// integers through the shared design-value authority (Group D — P19/P20).
-//   2.99 dB → 2 dB      10.6 dB → 10 dB      12.9 dB → 12 dB
-// Never Math.round. Never Math.ceil. The exact value is retained and may be
-// shown only where it is explicitly labelled exact (e.g. "exact ±12.2 dB").
+// ROUNDING — Sound Proof practical policy, not a literal RP22 requirement:
+// deviations are rounded to the nearest 0.1 dB by the shared authority.
+// Full precision remains available internally for diagnostic calculations.
 //
 // METRIC — P20 is the maximum absolute deviation between a seat's 1/3-octave
 // smoothed POST-EQ response and the RSP response, below the room transition
@@ -37,8 +34,8 @@ export const P20_SCOPE = Object.freeze({
   SEAT: "seat",
 });
 
-// Stated on every surface that shows an exact figure beside a floored one.
-export const P20_ROUNDING_METHOD = "floor to whole dB (RP22 P19/P20 design value)";
+// Stated on every surface that shows an exact figure beside a rounded one.
+export const P20_ROUNDING_METHOD = "nearest 0.1 dB (Sound Proof design value)";
 
 const seatId = (value) => String(value ?? "").trim();
 const finite = (value) => value !== null && value !== "" && Number.isFinite(Number(value));
@@ -56,7 +53,7 @@ function columnNumber(seat) {
 }
 
 /**
- * Grade text. RP22 P20 does not define Level 1, but Sound Proof grades >4 dB as
+ * Grade text. RP22 P20 does not define Level 1, but Sound Proof grades >5.0 dB as
  * L1 (not FAIL) because P20 is not applicable at Level 1. Only level 0 (genuine
  * failure / not computed) displays as "FAIL".
  */
@@ -111,7 +108,7 @@ export function resolveP20SeatDisplay(seatResult, {
     exactDeviationDb,
     displayDeviationDb,
     // Displayed text. Every surface uses these strings — never its own rounding.
-    displayVariationText: `±${displayDeviationDb} dB`,
+    displayVariationText: `±${displayDeviationDb.toFixed(1)} dB`,
     exactVariationText: `±${roundDbValue(exactDeviationDb)} dB`,
     displayDiffersFromExact: roundDbValue(exactDeviationDb) !== displayDeviationDb,
     grade: p20GradeText(seatResult?.level),
