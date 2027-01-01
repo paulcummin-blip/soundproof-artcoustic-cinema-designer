@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {layoutPlacementLabel as label} from '@/components/room/bass/bda/stage1LayoutCardCopy';
+import {layoutPlacementLabel as label,comparisonPlacementLabels} from '@/components/room/bass/bda/stage1LayoutCardCopy';
 import {stage1Installation} from '@/components/room/bass/stage1/stage1Installation';
-import {prepareStage1Context,evaluateCandidate} from '@/components/room/bass/stage1/stage1CandidateEvaluation';
-import {buildStage1Option} from '@/components/room/bass/bda/stage1RecommendationSelection';
 import {evaluateCurrentDesign} from '@/components/room/bass/bda/currentDesignEvaluation';
 import {buildCommercialPlacementAdvice} from '@/components/room/bass/bda/stage1CommercialPlacementAdvice';
 import {DEFAULT_BEST_SUB_LAYOUT_PHYSICS as physicsOptions} from '@/components/room/bass/best-layout/bestSubLayoutPhysicsSnapshot';
@@ -52,4 +50,14 @@ test('real evaluated positions and preference: seven-seat reconstruction, 10 mm 
   assert.doesNotMatch(advice.cards.get('start').commercialDescription,/cancellation|Hz|target not met/i);
   for(const o of [a,b]) assert.equal(o.recommendation.status,'not_recommended');
  }
+});
+
+test('when width placement is identical show only differing centre heights or depths in the compared labels',()=>{
+ const a={...make([.25,.75],[.25,.75]),evidenceKey:'start',quantity:4};
+ a.comparisonCentres=a.coordinates.map(c=>({...c,y:c.placement==='front'?.1375:6.0625,z:.4}));
+ const b={...a,evidenceKey:'four',comparisonCentres:a.comparisonCentres.map(c=>({...c,z:c.placement==='front'?.6:.4}))};
+ const labels=comparisonPlacementLabels([a,b],room);
+ assert.equal(labels.get('start'),'Front: ¼ width · Rear: ¼ width · Front centre height 40 cm');
+ assert.equal(labels.get('four'),'Front: ¼ width · Rear: ¼ width · Front centre height 60 cm');
+ assert.equal(comparisonPlacementLabels([a,{...a,evidenceKey:'identical'}],room).get('start'),'Front: ¼ width · Rear: ¼ width');
 });

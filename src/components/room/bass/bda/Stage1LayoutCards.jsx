@@ -44,7 +44,7 @@ import Stage1ResponseGraph from "./Stage1ResponseGraph";
 import Stage1ChallengingRoomAdvisory from "./Stage1ChallengingRoomAdvisory";
 import { showChallengingRoomAdvisory } from "./stage1RecommendationVerdict";
 import { presentationStateOf } from "./stage1PresentationState";
-import { layoutPlacementLabel } from "./stage1LayoutCardCopy";
+import { layoutPlacementLabel, comparisonPlacementLabels } from "./stage1LayoutCardCopy";
 import { buildCommercialPlacementAdvice } from "./stage1CommercialPlacementAdvice";
 import NoPrimarySeatsPrompt from "./NoPrimarySeatsPrompt";
 import Stage1DetailedAnalysis from "./Stage1DetailedAnalysis";
@@ -160,6 +160,7 @@ function Stage1Card({
   copy,
   reserveBenefitSpace,
   reserveStartingLabel,
+  placementLabel,
   onSelect,
   isApplied,
   optionKey,
@@ -185,7 +186,7 @@ function Stage1Card({
         {LAYOUT_TITLES[option.quantity] || `${option.quantity} Subwoofers`}
       </div>
       <div className="min-h-8 text-[12px] leading-4 text-muted-foreground" data-stage1-placement-label="true">
-        {layoutPlacementLabel(option.familyLabel, option, roomDims)}
+        {placementLabel || layoutPlacementLabel(option.familyLabel, option, roomDims)}
       </div>
       {reserveBenefitSpace && <div className="min-h-8">{copy.commercialDescription && <p data-stage1-benefit="true" className="text-[12px] leading-4 text-foreground">{copy.commercialDescription}</p>}</div>}
       <div className="mt-2">
@@ -283,6 +284,7 @@ export default function Stage1LayoutCards({
     status==="complete" ? basePreviews?.comparisonContext : null,baseOptions,projectId,versionId);
   const comparison=useMemo(()=>compareDesigns(current,baseOptions,seatingPositions),[current,baseOptions,seatingPositions]);
   const orderedOptions=comparison.ordered;
+  const placementLabels=useMemo(()=>comparisonPlacementLabels(orderedOptions,roomDims),[orderedOptions,roomDims]);
   const stage1Previews=useMemo(()=>current ? {
     ...normalisePreviewsForDisplay(orderedOptions.map(buildStage1PreviewFromQualification)),
     repairs:basePreviews?.repairs,
@@ -442,6 +444,7 @@ export default function Stage1LayoutCards({
                 summary={summary}
                 diagram={diagramOf(summary.snapshot)}
                 roomDims={roomDims}
+                placementLabel={placementLabels.get(summary.snapshot.option?.evidenceKey)}
                 endorsed={advice.cards.get(summary.snapshot.option?.evidenceKey)?.endorsed === true}
                 onExpand={() => presentation.toggle(true)}
               />
@@ -453,6 +456,7 @@ export default function Stage1LayoutCards({
       <CollapsibleRegion open={showFull} instant={presentation.instant} data-stage1-comparison="true">
       <div className="space-y-4 pt-3">
       <NoPrimarySeatsPrompt seatingPositions={seatingPositions} />
+      {advice.message && !advice.cards.size && <p className="text-[12px] text-muted-foreground">Placement comparison unavailable.</p>}
 
       <div className="grid gap-4" style={{gridTemplateColumns: orderedOptions.length === 4 ? "repeat(auto-fit,minmax(min(100%,max(320px,calc(50% - 8px))),1fr))" : "repeat(auto-fit,minmax(min(100%,260px),1fr))"}}>
         {discovering && [0, 1, 2].map((q) => (
@@ -477,6 +481,7 @@ export default function Stage1LayoutCards({
               copy={advice.cards.get(option?.evidenceKey) || {}}
               reserveBenefitSpace={[...advice.cards.values()].some(c=>c.commercialDescription)}
               reserveStartingLabel={orderedOptions.some(o=>o?.isCurrent)}
+              placementLabel={placementLabels.get(option?.evidenceKey)}
               highlightSelection={highlightedKey === key}
               canCancelSelection={highlightedKey === key && highlightedKey !== defaultSelection}
               onSelect={key => {
@@ -493,7 +498,7 @@ export default function Stage1LayoutCards({
         <div className="rounded-xl border border-border bg-card p-4 space-y-4" data-integrated-subwoofer-models="true">
           <div>
             <h5 className="text-[15px] font-semibold text-foreground">Select subwoofer models</h5>
-            <p className="mt-1 text-[12px] text-muted-foreground">{selectedMode==='installed'?'Current layout':'Selected layout'} · {layoutPlacementLabel(selectedOption.familyLabel,selectedOption,roomDims)}</p>
+            <p className="mt-1 text-[12px] text-muted-foreground">{selectedMode==='installed'?'Current layout':'Selected layout'} · {placementLabels.get(selectedOption.evidenceKey) || layoutPlacementLabel(selectedOption.familyLabel,selectedOption,roomDims)}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {WALL_GROUPS.filter(g=>modelCounts[g]>0).map(g=>(
@@ -536,7 +541,7 @@ export default function Stage1LayoutCards({
                 <h5 className="font-medium text-foreground">Placement comparison</h5>
                 {orderedOptions.filter(o=>advice.cards.get(o?.evidenceKey)?.description||o?.comparisonCentres?.length).map(o=>(
                   <div key={o.evidenceKey}>
-                    <div className="font-medium text-foreground">{o.isCurrent?"Starting layout · ":""}{LAYOUT_TITLES[o.quantity]} · {layoutPlacementLabel(o.familyLabel,o,roomDims)}</div>
+                    <div className="font-medium text-foreground">{o.isCurrent?"Starting layout · ":""}{LAYOUT_TITLES[o.quantity]} · {placementLabels.get(o.evidenceKey) || layoutPlacementLabel(o.familyLabel,o,roomDims)}</div>
                     {advice.cards.get(o.evidenceKey)?.description && <p>{advice.cards.get(o.evidenceKey).description}</p>}
                     {o.comparisonCentres?.length>0 && <p className="text-[11px] tabular-nums" data-stage1-placement-centres="true">
                       Acoustic centres (X / Y / Z, mm): {o.comparisonCentres.map(c=>[c.x,c.y,c.z].map(m=>Math.round(m*1000)).join(" / ")).join(" · ")}

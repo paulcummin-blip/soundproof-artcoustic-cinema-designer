@@ -72,6 +72,41 @@ export function layoutPlacementLabel(label, option, roomDims) {
     .replace(/ · fallback$/, '').replace(/Boundary custom/i, 'Custom positions');
 }
 
+// When two cards have the same width description, show only the actual
+// depth/height difference if visible in whole centimetres. Keep the ordinary
+// width labels concise; do not imply any different acoustic judgement.
+export function comparisonPlacementLabels(options,roomDims) {
+  const list=(options||[]).filter(Boolean);
+  const labels=new Map(list.map(o=>[o.evidenceKey,layoutPlacementLabel(o.familyLabel,o,roomDims)]));
+  const groups=new Map();
+  for(const o of list) {
+    const key=o.quantity+'|'+labels.get(o.evidenceKey);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(o);
+  }
+  const values=(o,group,axis)=>{
+    const c=o.comparisonCentres;
+    if(!Array.isArray(c)||c.length!==o.quantity||!c.every(p=>Number.isFinite(p[axis]))) return null;
+    return c.filter(p=>p.placement===group).map(p=>Math.round((axis==='y'&&group==='rear'?roomDims.lengthM-p.y:p[axis])*100)).sort((a,b)=>a-b);
+  };
+  for(const peers of groups.values()) {
+    if(peers.length<2 || !roomDims?.lengthM)continue;
+    const dimensions=[];
+    for(const group of ['front','rear']) for(const axis of ['y','z']) {
+      const all=peers.map(o=>values(o,group,axis));
+      if(all.every(v=>v?.length) && new Set(all.map(v=>v.join('/'))).size>1) dimensions.push({group,axis});
+    }
+    for(const o of peers) {
+      const details=dimensions.map(({group,axis})=>{
+        const v=[...new Set(values(o,group,axis))].join(' / ');
+        return (group==='front'?'Front':'Rear')+(axis==='y'?' centre depth ':' centre height ')+v+' cm';
+      });
+      if(details.length)labels.set(o.evidenceKey,labels.get(o.evidenceKey)+' · '+details.join(' · '));
+    }
+  }
+  return labels;
+}
+
 const visibleScore = o => seatLedMeasures(o).filter((_, i) => i !== 4).map(roundDb).join('|');
 
 // Existing Stage 1 acoustic ranking, evaluated by evidence identity rather than
