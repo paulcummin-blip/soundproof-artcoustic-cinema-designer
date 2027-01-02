@@ -457,7 +457,15 @@ export function evaluateCanonicalBassAuthority({
   const p14HeadroomDb = Number.isFinite(achievedP14Db) && Number.isFinite(selectedTargetDb)
     ? achievedP14Db - selectedTargetDb
     : 0;
+  // The balanced seat prediction has already established one shared trim
+  // at the requested operating output. Re-centering it against the RSP here
+  // would undo the listening-area decision. Do not trust the receipt unless
+  // the actual integrated curve is still operating at the selected target.
+  const matchedSeatOutput = canonicalResult.sharedSeatCalibration?.matchedOperatingOutput === true
+    && Number.isFinite(selectedTargetDb)
+    && Math.abs(integrateRawResponseLevelDbC({rawCurve:canonicalResult.canonicalPostEqRsp,lowerHz:20,upperHz:120})-selectedTargetDb)<=0.05;
   const globalLevelAlignment = performGlobalLevelAlignment({
+    preserveOperatingLevel: matchedSeatOutput,
     rspPostEqCurve: canonicalResult.canonicalPostEqRsp,
     canonicalTargetCurve: p19TargetCurve,
     assessmentStartHz: p19AssessmentStartHz,

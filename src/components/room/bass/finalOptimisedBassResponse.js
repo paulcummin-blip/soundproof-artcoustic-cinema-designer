@@ -31,6 +31,7 @@ export function buildFinalOptimisedBassResponse({ optimisationResult, selectedLa
     canonicalHouseCurveShape: cloneCurve(candidate.canonicalHouseCurveShape),
     canonicalTargetCurve: cloneCurve(candidate.productionHouseCurveTarget),
     practicalCalibrationTarget: cloneCurve(candidate.practicalCalibrationTarget),
+    sharedSeatCalibration: candidate.sharedSeatCalibration || null,
     p19TargetIdentity: "house-curve-target",
     canonicalVerticalOffsetDb: candidate.canonicalVerticalOffsetDb ?? null,
     operatingLevelOffsetDb: candidate.operatingLevelOffsetDb ?? 0,

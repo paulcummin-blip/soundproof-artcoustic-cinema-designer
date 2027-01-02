@@ -34,6 +34,8 @@ import {
   computeCorrectableP19Diagnostic,
   computeOfficialP20Assessment,
 } from "@/components/utils/bassAuthoritativeAssessment";
+import { chooseSharedSeatEq } from "@/components/utils/seatBalancedEqSelection";
+import { prepareSourceDomainBoostAllowance } from "@/components/utils/subwooferCapability";
 import { hasPrimarySeatRegression } from "@/components/room/bass/improveBassV2/materialityGate";
 const FIT_PROFILES = [DESIGN_EQ_FIT_PROFILES.standard, DESIGN_EQ_FIT_PROFILES.accuracy];
 // Canonical bass capability reserve — ONE shared 3 dB authority.
@@ -515,7 +517,7 @@ function buildCanonicalCandidate({
   verticalOffsetDb, protectedNullRegions, baseRequestedSystemOutputDb,
   operatingSystemOutputDb, requestedOperatingLevelOffsetDb, selectedOperatingOutputDb,
   operatingOutputDiagnostics, pairedAuthorityInputs, activeSubs, p14TargetBasis, usableLfHz,
-  practicalCalibrationTarget, p18RequiredExtensionHz, p18TargetBasis,
+  practicalCalibrationTarget, p18RequiredExtensionHz, p18TargetBasis, seatBalanceMemo,
 }) {
   const requestedPreEqCurve = (levelNormalisedRawCurve || []).map((point) => ({ ...point }));
   // The realistic post-calibration predictor works from the Product + room
@@ -560,7 +562,10 @@ function buildCanonicalCandidate({
   // avoiding repeated product/transfer interpolation for every trim trial.
   const pairedCapability = calculatePairedP14P18ProductionAuthority(pairedAuthorityInputs || {});
   const evaluateCandidate = (globalTrimDbOverride, sharedPrediction = null) => {
-    const realisticResult = predictRealisticPostCalibrationCorrection({
+    const realisticResult = sharedPrediction?.matchedEnvelope ? {
+      globalTrimDb: globalTrimDbOverride,
+      operatingPreEqCurve: maximumSplCurveBeforeEq.map(p=>({...p,spl:p.spl+globalTrimDbOverride})),
+    } : predictRealisticPostCalibrationCorrection({
       maximumCapabilityCurve: maximumSplCurveBeforeEq,
       targetCurve: predictorTargetCurve,
       assessmentStartHz: domains.p19StartHz,
@@ -583,7 +588,7 @@ function buildCanonicalCandidate({
     const achievedPre = operatingPreEqCurve.map((point) => ({ ...point }));
 
     // Build the product operating envelope from THIS candidate's correction
-    const envelope = buildProductOperatingEnvelope({
+    const envelope = sharedPrediction?.matchedEnvelope ?? buildProductOperatingEnvelope({
       frequencyGrid: operatingPreEqCurve.map((point) => point.frequency),
       targetCurve,
       activeSubs,
@@ -859,6 +864,7 @@ function buildCanonicalCandidate({
     ? refinementResult.refinedEvaluation : pass1Evaluation;
   const prioritySeats = perSeatMaximumSplCurves.filter((seat) => seat.isPrimary === true);
   let prioritySeatPrediction = { applied: false, primarySeatCount: prioritySeats.length };
+  let existingPrediction = baseline;
   if (prioritySeats.length && baseline.p14Pass && baseline.assessmentBand?.valid
       && baseline.physicalEqAuthorityPassed && baseline.operatingOutputValid) {
     const authorityFor = (evaluation) => evaluateCanonicalBassAuthority({
@@ -965,10 +971,93 @@ function buildCanonicalCandidate({
         productLimitAttenuationCurve = trial.productLimitAttenuationCurve || [];
         finalPostEqCurve = trial.finalPostEqCurve;
         perSeatPostEqCurves = trial.perSeatPostEqCurves;
+        existingPrediction = trial;
         prioritySeatPrediction = { applied: true, primarySeatCount: prioritySeats.length,
           baselinePrimaryRmsDb: baseMean, predictedPrimaryRmsDb: improvedMean, strength };
         break;
       }
+    }
+  }
+
+  // BASS-EQ-04: keep the existing ADI prediction as A, then try one
+  // physically applicable primary and secondary shared residual. The target,
+  // simulation, electronic alignment, and grading authority do not change.
+  let sharedSeatCalibration = { layer: "A", applied: false, reason: "Existing paired or physical qualification unavailable" };
+  if (prioritySeats.length && baseline.p14Pass && baseline.physicalEqAuthorityPassed) {
+    const A = { ...existingPrediction, correctionCurve: realisticCorrectionCurve,
+      rawCorrectionCurve: realisticRawCorrectionCurve, globalTrimDb: realisticGlobalTrimDb };
+    const balanceKey = buildCurveSignature(A.correctionCurve) + ":" + A.globalTrimDb;
+    let balanced = seatBalanceMemo?.get(balanceKey);
+    if (!balanced) {
+      const authorityForBalance = (evaluation, matchedOperatingOutput = false) => evaluateCanonicalBassAuthority({
+        canonicalResult: {
+          selectedCandidateId: "shared-seat-prediction",
+          canonicalPostEqRsp: evaluation.finalPostEqCurve,
+          canonicalPostEqSeatResponses: evaluation.perSeatPostEqCurves,
+          canonicalTargetCurve: targetCurve, practicalCalibrationTarget: predictorTargetCurve,
+          positiveEqDemandCurve: evaluation.correctionCurve.map(p=>({frequency:p.frequency,demandDb:Math.max(0,p.spl)})),
+          maximumSplCurveBeforeEq, maximumSplCurveAfterEq: maximumAfterEq.curve,
+          assessmentEndHz: domains.p19EndHz, protectedNullRegions,
+          sharedSeatCalibration: matchedOperatingOutput ? { matchedOperatingOutput: true } : null,
+        },
+        activeSubs, usableLfHz, p14TargetBasis, p18TargetBasis: selectedP18Basis,
+        requestedLevel: pairedAuthorityInputs?.requestedLevel,
+      });
+      const allowanceAt = prepareSourceDomainBoostAllowance({activeSubs,usableLfHz,
+        maxBoostDb:OPERATING_WINDOW_MAX_BOOST_DB,requestedSystemOutputDb:selectedOperatingOutputDb});
+      const boostLimits = new Map(A.correctionCurve.map(p=>[p.frequency,
+        allowanceAt(p.frequency,OPERATING_WINDOW_MAX_BOOST_DB).allowedBoostDb]));
+      const protectedAt = f => isProtectedFrequency(f,protectedNullRegions);
+      const clampPoint = (p,desired,trim) => {
+        if (protectedAt(p.frequency)) return p.spl;
+        const limit = Math.min(OPERATING_WINDOW_MAX_BOOST_DB,boostLimits.get(p.frequency)??0);
+        // The existing aggregate peak authority vetoes positive EQ on a raw
+        // peak. Do not create a new boost on one while balancing seats.
+        const peak = interpolateCorrection(maximumSplCurveBeforeEq,p.frequency)+trim-interpolateCorrection(targetCurve,p.frequency);
+        const peakedLimit = peak>2.5 ? Math.min(limit,Math.max(0,p.spl)) : limit;
+        return Math.max(-OPERATING_WINDOW_MAX_CUT_DB,Math.min(peakedLimit,desired));
+      };
+      // Solve a SINGLE system trim for the unchanged requested P14 output,
+      // without rebuilding the acoustic transfer or fitting a second bank.
+      const evaluateMatched = ({correctionCurve,rawCorrectionCurve}) => {
+        if (!correctionCurve.length || correctionCurve.some(p=>!Number.isFinite(p.spl)
+          || p.spl>OPERATING_WINDOW_MAX_BOOST_DB+1e-7 || p.spl< -OPERATING_WINDOW_MAX_CUT_DB-1e-7
+          || (protectedAt(p.frequency)&&p.spl>0.05))) return null;
+        const maxBoost=Math.max(0,...correctionCurve.map(p=>p.spl));
+        const envelope=buildProductOperatingEnvelope({frequencyGrid:maximumSplCurveBeforeEq.map(p=>p.frequency),
+          targetCurve,activeSubs,combinedEqCurve:correctionCurve,selectedOperatingOutputDb,targetBasis:p14TargetBasis});
+        if (envelope.operatingMarginDb < 0) return null;
+        const ceiling = maximumSplCurveBeforeEq.map(p=>({frequency:p.frequency,spl:p.spl+interpolateCorrection(correctionCurve,p.frequency)}));
+        const outputAt=trim=>integrateRawResponseLevelDbC({rawCurve:capCurveToProductOperatingEnvelope(
+          ceiling.map(p=>({...p,spl:p.spl+trim})),envelope.curve),lowerHz:20,upperHz:120});
+        let lo=-60,hi=-maxBoost;
+        if(outputAt(lo)>selectedOperatingOutputDb||outputAt(hi)<selectedOperatingOutputDb-0.01)return null;
+        for(let i=0;i<18;i++){const mid=(lo+hi)/2;if(outputAt(mid)<selectedOperatingOutputDb)lo=mid;else hi=mid;}
+        const trim=(lo+hi)/2;
+        const trial=evaluateCandidate(trim,{correctionCurve,rawCorrectionCurve,matchedEnvelope:envelope});
+        if (!trial.physicalEqAuthorityPassed || !trial.p14Pass || !trial.p18Passes
+          || Math.abs(trial.finalOperatingOutputDb-selectedOperatingOutputDb)>0.05
+          || maxBoost+trim>1e-7) return null;
+        const authority=authorityForBalance(trial,true);
+        return {evaluation:trial,authority};
+      };
+      balanced=chooseSharedSeatEq({baseline:A,nativeAuthority:authorityForBalance(A),target:targetCurve,
+        interpolate:interpolateCorrection,evaluateMatched,clampPoint,protectedAt});
+      seatBalanceMemo?.set(balanceKey,balanced);
+    }
+    sharedSeatCalibration=balanced.receipt;
+    if(balanced.selected){
+      const trial=balanced.selected;
+      realisticCorrectionCurve=trial.correctionCurve;
+      realisticRawCorrectionCurve=trial.rawCorrectionCurve;
+      realisticGlobalTrimDb=trial.globalTrimDb;
+      realisticOperatingPreEqCurve=trial.operatingPreEqCurve;
+      achievedPreEqCurve=trial.achievedPreEqCurve;
+      unconstrainedPostEqCurve=trial.unconstrainedPostEqCurve;
+      productOperatingEnvelope=trial.productOperatingEnvelope;
+      productLimitAttenuationCurve=trial.productLimitAttenuationCurve || [];
+      finalPostEqCurve=trial.finalPostEqCurve;
+      perSeatPostEqCurves=trial.perSeatPostEqCurves;
     }
   }
 
@@ -1139,6 +1228,7 @@ function buildCanonicalCandidate({
     houseCurveDiagnostics: eq.houseCurveDiagnostics || null,
     p19BoundedRefinementDiagnostics,
     prioritySeatPrediction,
+    sharedSeatCalibration,
   };
 }
 
@@ -1467,6 +1557,7 @@ export function generateCanonicalCandidatePool({
     report("Canonical deterministic prediction complete");
   }
 
+  const seatBalanceMemo = new Map();
   const eqCandidates = eqResults.map((eq) => buildCanonicalCandidate({
     rawCurve, maximumSplCurveBeforeEq, levelNormalisedRawCurve,
     operatingLevelOffsetDb: appliedOperatingLevelOffsetDb,
@@ -1475,7 +1566,7 @@ export function generateCanonicalCandidatePool({
     baseRequestedSystemOutputDb, operatingSystemOutputDb, requestedOperatingLevelOffsetDb,
     selectedOperatingOutputDb, operatingOutputDiagnostics, pairedAuthorityInputs, activeSubs, p14TargetBasis, usableLfHz,
     practicalCalibrationTarget,
-    p18RequiredExtensionHz: selectedP18RequiredExtensionHz || p18ThresholdHzForLevel(p18TargetBasis, 1),
+    seatBalanceMemo, p18RequiredExtensionHz: selectedP18RequiredExtensionHz || p18ThresholdHzForLevel(p18TargetBasis, 1),
     p18TargetBasis,
   }));
 
@@ -1554,7 +1645,7 @@ export function generateCanonicalCandidatePool({
         baseRequestedSystemOutputDb, operatingSystemOutputDb, requestedOperatingLevelOffsetDb,
         selectedOperatingOutputDb, operatingOutputDiagnostics, pairedAuthorityInputs, activeSubs, p14TargetBasis,
         usableLfHz, practicalCalibrationTarget,
-        p18RequiredExtensionHz: selectedP18RequiredExtensionHz || p18ThresholdHzForLevel(p18TargetBasis, 1),
+        seatBalanceMemo, p18RequiredExtensionHz: selectedP18RequiredExtensionHz || p18ThresholdHzForLevel(p18TargetBasis, 1),
         p18TargetBasis,
       }));
     }
@@ -1578,7 +1669,7 @@ export function generateCanonicalCandidatePool({
         baseRequestedSystemOutputDb, operatingSystemOutputDb, requestedOperatingLevelOffsetDb,
         selectedOperatingOutputDb, operatingOutputDiagnostics, pairedAuthorityInputs, activeSubs, p14TargetBasis,
         usableLfHz, practicalCalibrationTarget,
-        p18RequiredExtensionHz: selectedP18RequiredExtensionHz || p18ThresholdHzForLevel(p18TargetBasis, 1),
+        seatBalanceMemo, p18RequiredExtensionHz: selectedP18RequiredExtensionHz || p18ThresholdHzForLevel(p18TargetBasis, 1),
         p18TargetBasis,
       }));
     }
@@ -1629,7 +1720,7 @@ export function generateCanonicalCandidatePool({
     baseRequestedSystemOutputDb, operatingSystemOutputDb, requestedOperatingLevelOffsetDb,
     selectedOperatingOutputDb, operatingOutputDiagnostics, pairedAuthorityInputs, activeSubs, p14TargetBasis, usableLfHz,
     practicalCalibrationTarget,
-    p18RequiredExtensionHz: selectedP18RequiredExtensionHz || p18ThresholdHzForLevel(p18TargetBasis, 1),
+    seatBalanceMemo, p18RequiredExtensionHz: selectedP18RequiredExtensionHz || p18ThresholdHzForLevel(p18TargetBasis, 1),
     p18TargetBasis,
   });
   const candidates = annotateCandidatePoolForHouseCurveRanking([...eqCandidates, ...salvagedCandidates, identityCandidate]);

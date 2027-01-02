@@ -120,6 +120,7 @@ export function performGlobalLevelAlignment({
   p14HeadroomDb,
   protectedNullRegions = [],
   maximumOutputCurve = null,
+  preserveOperatingLevel = false,
 }) {
   // Original P19 at the as-calibrated operating level (offset = 0)
   const originalP19 = computeCorrectableP19Diagnostic({
@@ -189,7 +190,7 @@ export function performGlobalLevelAlignment({
 
   const totalRange = downwardBoundDb + upwardBoundDb;
   const stepCount = Math.round(totalRange / STEP_DB);
-  for (let i = 0; i <= stepCount; i++) {
+  for (let i = 0; !preserveOperatingLevel && i <= stepCount; i++) {
     const offset = -downwardBoundDb + i * STEP_DB;
     if (offset > upwardBoundDb + 1e-9) break;
 
@@ -229,7 +230,7 @@ export function performGlobalLevelAlignment({
   // - Otherwise, the alignment improved P19 by applying a global trim.
   let statusMessage;
   if (!aligned) {
-    statusMessage = "Current operating level already optimum";
+    statusMessage = preserveOperatingLevel ? "Shared listening-area operating level retained" : "Current operating level already optimum";
   } else if (ceilingLimited && upwardBoundDb > 0
     && Math.abs(bestOffset - upwardBoundDb) < HEADROOM_LIMITED_EPSILON_DB) {
     statusMessage = `Limited by frequency-dependent output ceiling at ${Number.isFinite(bindingFrequencyHz) ? bindingFrequencyHz.toFixed(1) : "?"} Hz`;

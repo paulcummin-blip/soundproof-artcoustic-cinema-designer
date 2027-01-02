@@ -1,8 +1,8 @@
 import { RP22_BASS_METRIC_SCHEMA_VERSION } from "@/lib/bassAuthorityVersion";
 
 export const BASS_OPTIMISER_PROTOCOL_VERSION = "bass-optimiser-protocol-v1";
-export const BASS_OPTIMISER_POOL_VERSION = "bass-optimiser-pool-v43-priority-seat-prediction";
-export const HOUSE_CURVE_ENGINE_VERSION = "house-curve-shape-fit-v43-priority-seat-prediction";
+export const BASS_OPTIMISER_POOL_VERSION = "bass-optimiser-pool-v44-shared-seat-eq-selector";
+export const HOUSE_CURVE_ENGINE_VERSION = "house-curve-shape-fit-v44-shared-seat-eq-selector";
 export const BASS_RESULT_SCHEMA_VERSION = 34;
 export const BASS_METRIC_SCHEMA_VERSION = RP22_BASS_METRIC_SCHEMA_VERSION;
 export const BASS_OPTIMISER_POOL_PROPERTY = "pool";
