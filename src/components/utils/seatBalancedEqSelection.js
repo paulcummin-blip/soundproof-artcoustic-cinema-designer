@@ -58,16 +58,14 @@ function residualCorrection(seed, primary, strength, target, low, high, interpol
   const base=seed.evaluation.correctionCurve;
   const residual=base.map(p=>{
     if(p.frequency<=low || p.frequency>=high || protectedAt(p.frequency))return 0;
-    const taper=Math.max(0,Math.min(1,Math.log2(p.frequency/low)*12,Math.log2(high/p.frequency)*12));
+    const taper=Math.max(0,Math.min(1,Math.log2(p.frequency/low)*6,Math.log2(high/p.frequency)*6));
     return (interpolate(target,p.frequency)-group.reduce((n,s)=>n+interpolate(s.smooth,p.frequency),0)/group.length)*taper;
   });
   const rawCorrectionCurve=base.map((p,i)=>({...p,spl:clampPoint(p,p.spl+strength*residual[i],seed.evaluation.globalTrimDb)}));
-  const correctionCurve=base.map((p,i)=>{
-    if(p.frequency<=low||p.frequency>=high||protectedAt(p.frequency))return {...p};
-    let sum=0,count=0;
-    for(let j=0;j<base.length;j++)if(Math.abs(Math.log2(base[j].frequency/p.frequency))<=1/12){sum+=residual[j];count++;}
-    return {...p,spl:clampPoint(p,p.spl+strength*(count?sum/count:0),seed.evaluation.globalTrimDb)};
-  });
+  // The residual is already based on the one-third-octave responses.
+  // Do not smooth it a second time; taper the edges and clamp the shared
+  // correction through the existing physical authorities.
+  const correctionCurve=rawCorrectionCurve.map(p=>({...p}));
   return {correctionCurve,rawCorrectionCurve};
 }
 const evidence = (x) => ({layer:x.layer, primaryStrength:x.b,secondaryStrength:x.s,
