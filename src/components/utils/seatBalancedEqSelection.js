@@ -57,7 +57,7 @@ function residualCorrection(seed, primary, strength, target, low, high, interpol
   if(!group.length)return null;
   const base=seed.evaluation.correctionCurve;
   const residual=base.map(p=>{
-    if(p.frequency<=low || p.frequency>=high || protectedAt(p.frequency))return 0;
+    if(p.frequency<=low || p.frequency>=high)return 0;
     const taper=Math.max(0,Math.min(1,Math.log2(p.frequency/low)*6,Math.log2(high/p.frequency)*6));
     return (interpolate(target,p.frequency)-group.reduce((n,s)=>n+interpolate(s.smooth,p.frequency),0)/group.length)*taper;
   });

@@ -1009,8 +1009,7 @@ function buildCanonicalCandidate({
         allowanceAt(p.frequency,OPERATING_WINDOW_MAX_BOOST_DB).allowedBoostDb]));
       const protectedAt = f => isProtectedFrequency(f,protectedNullRegions);
       const clampPoint = (p,desired,trim) => {
-        if (protectedAt(p.frequency)) return p.spl;
-        const limit = Math.min(OPERATING_WINDOW_MAX_BOOST_DB,boostLimits.get(p.frequency)??0);
+        const limit = protectedAt(p.frequency) ? 0 : Math.min(OPERATING_WINDOW_MAX_BOOST_DB,boostLimits.get(p.frequency)??0);
         // The existing aggregate peak authority vetoes positive EQ on a raw
         // peak. Do not create a new boost on one while balancing seats.
         const peak = interpolateCorrection(maximumSplCurveBeforeEq,p.frequency)+trim-interpolateCorrection(targetCurve,p.frequency);
