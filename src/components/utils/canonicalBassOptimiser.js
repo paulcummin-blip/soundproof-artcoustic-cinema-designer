@@ -1041,7 +1041,7 @@ function buildCanonicalCandidate({
         return {evaluation:trial,authority};
       };
       balanced=chooseSharedSeatEq({baseline:A,nativeAuthority:authorityForBalance(A),target:targetCurve,
-        interpolate:interpolateCorrection,evaluateMatched,clampPoint,protectedAt});
+        interpolate:interpolateCorrection,evaluateMatched,clampPoint});
       seatBalanceMemo?.set(balanceKey,balanced);
     }
     sharedSeatCalibration=balanced.receipt;

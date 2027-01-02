@@ -38,7 +38,7 @@ function safety(base, trial) {
       && t.level >= s.level && (!s.primary || (whole(t.rms-s.rms) < 1 && whole(t.worst-s.worst) < 1));
   });
 }
-function earnsChange(base, trial, primary) {
+export function earnsSharedSeatChange(base, trial, primary) {
   if (!safety(base, trial)) return false;
   const gains=diff(base.profile,trial.profile);
   const g=base.profile.grades, h=trial.profile.grades;
@@ -52,7 +52,7 @@ function earnsChange(base, trial, primary) {
   if(h[2]<g[2] && relevant<Math.max(1,g[2]-h[2])) return false;
   return relevant>=1 || (anyPillGain && h[2]>=g[2]);
 }
-function residualCorrection(seed, primary, strength, target, low, high, interpolate, clampPoint, protectedAt) {
+function residualCorrection(seed, primary, strength, target, low, high, interpolate, clampPoint) {
   const group=seed.profile.seats.filter(s=>s.primary===primary);
   if(!group.length)return null;
   const base=seed.evaluation.correctionCurve;
@@ -61,11 +61,12 @@ function residualCorrection(seed, primary, strength, target, low, high, interpol
     const taper=Math.max(0,Math.min(1,Math.log2(p.frequency/low)*6,Math.log2(high/p.frequency)*6));
     return (interpolate(target,p.frequency)-group.reduce((n,s)=>n+interpolate(s.smooth,p.frequency),0)/group.length)*taper;
   });
-  const rawCorrectionCurve=base.map((p,i)=>({...p,spl:clampPoint(p,p.spl+strength*residual[i],seed.evaluation.globalTrimDb)}));
   // The residual is already based on the one-third-octave responses.
   // Do not smooth it a second time; taper the edges and clamp the shared
   // correction through the existing physical authorities.
-  const correctionCurve=rawCorrectionCurve.map(p=>({...p}));
+  const correctionCurve=base.map((p,i)=>({...p,spl:clampPoint(p,p.spl+strength*residual[i],seed.evaluation.globalTrimDb)}));
+  const rawSeed=seed.evaluation.rawCorrectionCurve?.length?seed.evaluation.rawCorrectionCurve:base;
+  const rawCorrectionCurve=rawSeed.map(p=>({...p,spl:clampPoint(p,p.spl+interpolate(correctionCurve,p.frequency)-interpolate(base,p.frequency),seed.evaluation.globalTrimDb)}));
   return {correctionCurve,rawCorrectionCurve};
 }
 const evidence = (x) => ({layer:x.layer, primaryStrength:x.b,secondaryStrength:x.s,
@@ -74,7 +75,7 @@ const evidence = (x) => ({layer:x.layer, primaryStrength:x.b,secondaryStrength:x
   grades:x.profile.grades,outputDb:x.evaluation.finalOperatingOutputDb,
   p14Db:x.authority.achievedP14Db,p18Hz:x.authority.achievedP18FrequencyHz,
   p19Db:x.authority.achievedP19VariationDb,p20Db:x.authority.achievedP20VariationDb});
-export function chooseSharedSeatEq({baseline, nativeAuthority, target, interpolate, evaluateMatched, clampPoint, protectedAt}) {
+export function chooseSharedSeatEq({baseline, nativeAuthority, target, interpolate, evaluateMatched, clampPoint}) {
   const start=performance.now();
   const reject=(reason)=>({selected:null, receipt:{layer:"A",applied:false,reason,addedTimeMs:performance.now()-start}});
   if(!validAuthority(nativeAuthority))return reject("Existing published assessment not qualified");
@@ -89,7 +90,7 @@ export function chooseSharedSeatEq({baseline, nativeAuthority, target, interpola
   let B=A,C=A,attempts=0,qualified=0;
   const seeds=[A];
   function trial(seed,primary,strength){
-    const shape=residualCorrection(seed,primary,strength,target,low,high,interpolate,clampPoint,protectedAt);
+    const shape=residualCorrection(seed,primary,strength,target,low,high,interpolate,clampPoint);
     if(!shape)return null;
     attempts++;
     const x=evaluateMatched(shape);
@@ -105,7 +106,7 @@ export function chooseSharedSeatEq({baseline, nativeAuthority, target, interpola
     const t=trial(A,true,strength);
     if(!t)continue;
     seeds.push(t);
-    if(earnsChange(B,t,true))B=t;
+    if(earnsSharedSeatChange(B,t,true))B=t;
   }
   C=B;
   // Test both a direct secondary correction and a refinement of each safe
@@ -114,7 +115,7 @@ export function chooseSharedSeatEq({baseline, nativeAuthority, target, interpola
   for(const seed of seeds){
     for(const strength of strengths){
       const t=trial(seed,false,strength);
-      if(!t || !earnsChange(B,t,false) || !earnsChange(C,t,false))continue;
+      if(!t || !earnsSharedSeatChange(B,t,false) || !earnsSharedSeatChange(C,t,false))continue;
       C=t;
     }
   }

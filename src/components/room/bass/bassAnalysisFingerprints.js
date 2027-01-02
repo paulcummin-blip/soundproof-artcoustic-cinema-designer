@@ -388,7 +388,7 @@ export function buildCalibrationCanonical(inputs) {
   const canonical = {
     product: productFp,
     bassGradingPolicy: "whole-db-floor-inclusive-v2",
-    sharedPrediction: "priority-seat-v1",
+    sharedPrediction: "shared-seat-eq-selector-v2",
     seatPriorities: sortById((Array.isArray(i.seatingPositions) ? i.seatingPositions : []).map((seat) => ({
       id: normalizeSeat(seat).id,
       priority: seat?.priority === "secondary" ? "secondary" : "primary",
